@@ -5,12 +5,14 @@
 source of truth: the TypeScript types and the Java server interface are both generated from it, so
 neither side can drift without the build noticing.
 
-Version `2.0.0` · 64 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
+Version `2.1.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
 `docs/v2-research/MODELS.md` (the "v2" models of `lib-pos-integration`): same schema names without
 the Java `I` prefix, same JSON field names and types.
 
-There is one contract. The first contract (`/v1`, integer cents, Comanda's own shapes) was removed in
-pilot phase 5 (COM-149); git history has it.
+This is the totem's contract. The waiter app has its own, `contract/waiter.yaml` in the Core API
+repository, which reuses `MenuResponse`, `OrderItem`, `CheckItem`, `OrderStatus` and `Problem` from
+this one: changing a reused schema affects both. The first contract (`/v1`, integer cents, Comanda's
+own shapes) was removed in pilot phase 5 (COM-149); git history has it.
 
 ## The rules in one screen
 
@@ -39,7 +41,7 @@ pilot phase 5 (COM-149); git history has it.
 | Device | 4 | Auth, config (store, pace, terminal), heartbeat, status |
 | Kiosk | 13 | Active menu, language pack, journeys, totals, coupons, Mercado Pago payments (create, read, cancel, simulate), orders |
 | Kitchen | 7 | Open or collected orders, stream (SSE), status forward and one step back, "Acabou", close the day, pace |
-| Back office | 40 | Login, store, media and images, devices, menus and schedules, sections, items and availability, modifier groups, swap sells, badges, discount rules, owner cancel, pace, daily report |
+| Back office | 42 | Login, store, tables, media and images, devices, menus and schedules, sections, items and availability, modifier groups, swap sells, badges, discount rules, owner cancel, pace, daily report |
 
 ## Reading the file
 
@@ -140,7 +142,8 @@ What the contract expects from the implementation:
 
 The mock in `apps/web/mock/v2` is a working example of every operation (TypeScript, in memory):
 when the contract's words leave a doubt, it shows the behaviour the front end was built against.
-`apps/web/mock/smoke.ts` calls all 64 operations in order.
+`apps/web/mock/smoke.ts` calls all 64 operations that existed before 2.1.0 in order; the two table
+operations are still to be added to the mock.
 
 ## Checking the Core API against the contract
 
