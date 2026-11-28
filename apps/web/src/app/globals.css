@@ -35,6 +35,10 @@
   --color-tabs: #e6ded2;
   /* Kitchen undo toast button (K1). */
   --color-toast-button: #3d312a;
+  /* Kitchen: a light fill inside a white surface, and quiet text over the dark ground
+     (COM-178; overridden on .kitchen-stage). */
+  --color-chip: #efe9e1;
+  --color-on-dark-muted: #d9c8b8;
 
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-manrope), system-ui, sans-serif;
@@ -106,5 +110,40 @@ body {
   --font-display: var(--font-baloo), system-ui, sans-serif;
   --font-sans: var(--font-nunito), system-ui, sans-serif;
   color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* The kitchen's large-type look (COM-178, canvas KG1-KG5, option C): a dark ground so
+   the white order cards stand out, A Casa do Pastel's yellow for the main buttons, and
+   Atkinson Hyperlegible (app/kitchen/layout.tsx). `ground` is the dark page; text on it
+   is on-dark / on-dark-muted. Inside a white surface a light fill is `chip`, never
+   `ground`. Yellow (accent) is a fill with dark text (on-accent). */
+.kitchen-stage {
+  --color-ground: #2b2825;
+  --color-surface: #ffffff;
+  --color-ink: #1f1d1a;
+  --color-muted: #4a4640;
+  --color-line: #e3e0da;
+  --color-accent: #ffc72c;
+  --color-on-accent: #1f1d1a;
+  --color-on-accent-muted: #4a3a00;
+  --color-on-dark: #ffffff;
+  --color-on-dark-muted: #d9d6cf;
+  --color-chip: #efede8;
+  --color-detail: #ffc72c;
+  --color-detail-light: #ffc72c;
+  --color-detail-text: #8e1d17;
+  --color-danger: #c62d22;
+  --color-danger-bg: #fbe4e1;
+  --color-wheat: #fff3cc;
+  --color-butter: #fff6d6;
+  --color-sage: #efede8;
+  --color-leaf: #1e7a43;
+  --color-hover: #efede8;
+  --color-tray: #36322f;
+  --color-tabs: #423e3a;
+  --color-toast-button: #ffc72c;
+  --font-display: var(--font-atkinson), system-ui, sans-serif;
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
   font-family: var(--font-sans);
 }

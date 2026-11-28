@@ -45,7 +45,7 @@ const pace = (level: StorePace["pace"], changedAt: string, pausedUntil: string |
 });
 
 const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
-const header = () => screen.getByRole("button", { name: /Ritmo normal|Movimentado|Pausado/ });
+const header = () => screen.getByRole("button", { name: /Normal|Movimentado|Pausado/ });
 
 describe("KitchenBoard store pace (COM-121)", () => {
   beforeEach(() => {
@@ -76,7 +76,7 @@ describe("KitchenBoard store pace (COM-121)", () => {
 
   it("shows a pace set from Início as soon as the stream announces it", async () => {
     renderBoard();
-    expect(header().textContent).toContain("Ritmo normal");
+    expect(header().textContent).toContain("Normal");
 
     act(() =>
       FakeEventSource.last!.emit(
@@ -215,7 +215,7 @@ describe("KitchenBoard features the Core API does not serve (COM-177)", () => {
   it("shows the pace, close the day and cancel order when every feature is served", () => {
     renderBoard();
     openOrder();
-    expect(screen.queryByRole("button", { name: /Ritmo normal/ })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Normal/ })).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Encerrar o dia" })).not.toBeNull();
     expect(screen.queryByRole("button", { name: /Cancelar pedido/ })).not.toBeNull();
   });
@@ -229,7 +229,7 @@ describe("KitchenBoard features the Core API does not serve (COM-177)", () => {
   it("hides close the day when the Core API does not serve it", () => {
     renderBoard(["close-day"]);
     expect(screen.queryByRole("button", { name: "Encerrar o dia" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Ritmo normal/ })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Normal/ })).not.toBeNull();
   });
 
   it("hides cancel order in the order drawer when the Core API does not serve it", () => {

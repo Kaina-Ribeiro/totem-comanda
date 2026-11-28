@@ -7,15 +7,15 @@ import { historyRows, timesLine } from "@/lib/kitchen/detail";
 import { kitchenLines, type KitchenLine, type KitchenOrder, readyAt } from "@/lib/kitchen/order";
 
 const STATUS_CHIP = {
-  PAID: { label: "Novo", className: "bg-butter" },
-  PREPARING: { label: "Preparando", className: "bg-wheat" },
-  READY: { label: "Pronto", className: "bg-sage" },
+  PAID: { label: "Novo", className: "bg-accent text-on-accent" },
+  PREPARING: { label: "Preparando", className: "bg-chip text-ink" },
+  READY: { label: "Pronto", className: "bg-leaf text-on-dark" },
 } as const;
 
 const WAIT_CHIP = {
-  ok: "bg-sage text-ink",
-  warn: "bg-butter text-detail-text",
-  late: "bg-danger text-white",
+  ok: "bg-chip text-ink",
+  warn: "bg-ink text-on-dark",
+  late: "bg-danger text-on-dark",
 } as const;
 
 const ADVANCE_LABEL = {
@@ -25,7 +25,7 @@ const ADVANCE_LABEL = {
 } as const;
 
 const chip =
-  "flex h-[30px] items-center rounded-[15px] px-3 text-sm font-extrabold whitespace-nowrap";
+  "flex h-[42px] items-center self-start rounded-[21px] px-4 text-[24px] font-bold whitespace-nowrap";
 
 /**
  * The order detail (prototype K2): a drawer over the board with every line and
@@ -85,30 +85,48 @@ export function OrderDrawer({
         aria-label="Fechar pedido"
         tabIndex={-1}
         onClick={onClose}
-        className="absolute inset-0 animate-fade-in bg-[rgba(28,28,26,.45)]"
+        className="absolute inset-0 animate-fade-in bg-[rgba(20,18,16,.6)]"
       />
       <aside
         role="dialog"
         aria-modal="true"
         aria-label={`Pedido ${order.customerCheckNumber}`}
-        className="absolute inset-y-0 right-0 flex w-[540px] max-w-full animate-drawer-in flex-col bg-surface shadow-[-12px_0_32px_rgba(28,28,26,.18)]"
+        className={`absolute inset-y-0 right-0 flex w-[660px] max-w-full animate-drawer-in flex-col bg-surface text-ink ${
+          state === "late" ? "border-l-8 border-danger" : ""
+        }`}
       >
-        <div className="flex flex-col gap-2.5 px-7 pt-5">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-semibold text-muted">Pedido</span>
+        <div className="flex flex-col gap-2 px-7 pt-5">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-[18px]">
+              <span className="text-[100px] leading-[0.9] font-bold">{order.customerCheckNumber}</span>
+              <span className="flex flex-col gap-2">
+                {STATUS_CHIP[column] && (
+                  <span className={`${chip} ${STATUS_CHIP[column].className}`}>
+                    {STATUS_CHIP[column].label}
+                  </span>
+                )}
+                <span className={`${chip} ${WAIT_CHIP[state]}`}>
+                  {ready
+                    ? `Pronto há ${minutes} min`
+                    : state === "late"
+                      ? `Atrasado, ${waitLabel(minutes)}`
+                      : waitLabel(minutes)}
+                </span>
+              </span>
+            </div>
             <button
               ref={close}
               onClick={onClose}
               aria-label="Fechar"
-              className="flex size-12 items-center justify-center rounded-2xl bg-ground transition-transform active:scale-[.97]"
+              className="flex size-[68px] shrink-0 items-center justify-center rounded-2xl bg-ink text-on-dark transition-transform active:scale-[.97]"
             >
               <svg
-                width="22"
-                height="22"
+                width="32"
+                height="32"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.2"
+                strokeWidth="2.6"
                 strokeLinecap="round"
                 aria-hidden="true"
               >
@@ -116,43 +134,30 @@ export function OrderDrawer({
               </svg>
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-3.5">
-            <span className="text-[72px] leading-[0.9] font-extrabold tracking-[-0.03em]">
-              {order.customerCheckNumber}
-            </span>
-            {STATUS_CHIP[column] && (
-              <span className={`${chip} ${STATUS_CHIP[column].className}`}>
-                {STATUS_CHIP[column].label}
-              </span>
-            )}
-            <span className={`${chip} ${WAIT_CHIP[state]}`}>
-              {ready ? `pronto há ${minutes} min` : waitLabel(minutes)}
-            </span>
-          </div>
-          <p className="text-[15px] font-semibold text-muted">{timesLine(order)}</p>
+          <p className="text-[22px] text-muted">{timesLine(order)}</p>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto px-7 pt-[22px] pb-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-7 pt-4 pb-4">
           <section className="flex flex-col gap-1">
-            <h3 className="mb-1.5 text-lg font-bold tracking-[-0.02em]">Itens</h3>
+            <h3 className="text-[25px] font-bold text-muted">Itens</h3>
             {lines.map((line, i) => (
               <Fragment key={line.key}>
                 <div
-                  className={`flex min-h-14 items-center justify-between gap-4 py-2 ${
-                    i < lines.length - 1 ? "border-b border-line" : ""
+                  className={`flex min-h-[78px] items-center justify-between gap-4 py-2 ${
+                    i < lines.length - 1 ? "border-b-2 border-line" : ""
                   }`}
                 >
                   <span className="flex flex-col gap-0.5">
-                    <span className="text-[19px] font-bold">
+                    <span className="text-[31px] leading-[1.15] font-bold">
                       {line.quantity}× {line.name}
                     </span>
                     {line.options.length > 0 && (
-                      <span className="text-[15px] font-semibold text-muted">
-                        {line.options.join(" · ")}
-                      </span>
+                      <span className="text-[23px] text-muted">{line.options.join(" · ")}</span>
                     )}
                     {line.note && (
-                      <span className="text-[15px] font-bold text-detail-text">Obs.: {line.note}</span>
+                      <span className="mt-1 self-start rounded-[10px] border-2 border-danger bg-danger-bg px-3 py-0.5 text-[23px] font-bold text-detail-text">
+                        Obs.: {line.note}
+                      </span>
                     )}
                   </span>
                   {lineAction?.(line, i)}
@@ -162,20 +167,20 @@ export function OrderDrawer({
             ))}
           </section>
 
-          <section className="flex flex-col gap-2.5">
-            <h3 className="text-lg font-bold tracking-[-0.02em]">Histórico</h3>
+          <section className="flex flex-col gap-1.5">
+            <h3 className="text-[25px] font-bold text-muted">Histórico</h3>
             <ol className="flex flex-col">
               {history.map((row, i) => (
-                <li key={i} className="flex min-h-[38px] gap-3.5">
-                  <span className="flex w-3.5 flex-col items-center">
+                <li key={i} className="flex min-h-[44px] gap-3.5">
+                  <span className="flex w-[18px] flex-col items-center">
                     <span
-                      className={`mt-1 size-3 shrink-0 rounded-full ${row.tone === "late" ? "bg-danger" : "bg-accent"}`}
+                      className={`mt-1 size-[18px] shrink-0 rounded-full ${row.tone === "late" ? "bg-danger" : "bg-ink"}`}
                     />
-                    {i < history.length - 1 && <span className="w-0.5 grow bg-line" />}
+                    {i < history.length - 1 && <span className="w-[3px] grow bg-line" />}
                   </span>
-                  <span className="text-[15px] font-semibold text-muted">
+                  <span className="text-[23px]">
                     <span
-                      className={`font-extrabold ${row.tone === "late" ? "text-danger" : "text-ink"}`}
+                      className={`font-bold ${row.tone === "late" ? "text-danger" : "text-ink"}`}
                     >
                       {row.time}
                     </span>{" "}
@@ -188,14 +193,14 @@ export function OrderDrawer({
           {footnote}
         </div>
 
-        <div className="flex gap-3 border-t border-line px-7 pt-[18px] pb-[26px]">
+        <div className="flex gap-3 border-t-2 border-line px-7 pt-3.5 pb-[22px]">
           {secondary}
           {ADVANCE_LABEL[column] && (
             <button
               onClick={onAdvance}
               disabled={busy}
-              className={`h-16 flex-[1.3_1_0] rounded-2xl text-[19px] font-extrabold transition-transform active:scale-[.97] disabled:opacity-60 ${
-                ready ? "bg-ground text-ink" : "bg-accent text-on-accent"
+              className={`h-20 flex-[1.2_1_0] rounded-2xl text-[30px] font-bold transition-transform active:scale-[.97] disabled:opacity-60 ${
+                ready ? "border-[3px] border-ink bg-surface text-ink" : "bg-accent text-on-accent"
               }`}
             >
               {ADVANCE_LABEL[column]}
