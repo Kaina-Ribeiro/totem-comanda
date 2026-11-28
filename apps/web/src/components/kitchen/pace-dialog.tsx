@@ -26,7 +26,7 @@ export function PaceButton({ pace, onPress }: { pace: StorePace | null; onPress:
       ? "Pausado"
       : pace.pace === "BUSY"
         ? "Movimentado"
-        : "Ritmo normal";
+        : "Normal";
   const hint = !pace
     ? null
     : pace.pace === "PAUSED"
@@ -35,13 +35,13 @@ export function PaceButton({ pace, onPress }: { pace: StorePace | null; onPress:
   return (
     <button
       onClick={onPress}
-      className={`flex h-11 items-center gap-2 rounded-[14px] px-4 text-[15px] font-extrabold transition-transform active:scale-[.97] ${
-        pace?.pace === "PAUSED" ? "bg-danger-bg text-danger" : "bg-surface"
+      className={`flex h-[60px] items-center gap-2.5 rounded-[15px] px-4 text-[24px] font-bold transition-transform active:scale-[.97] ${
+        pace?.pace === "PAUSED" ? "bg-danger text-on-dark" : "bg-surface text-ink"
       }`}
     >
-      <span className={`size-2.5 rounded-full ${pace ? DOT[pace.pace] : "bg-line"}`} />
+      <span className={`size-[13px] rounded-full ${pace?.pace === "PAUSED" ? "bg-surface" : pace ? DOT[pace.pace] : "bg-line"}`} />
       {label}
-      {hint && <span className="font-semibold text-muted">{hint}</span>}
+      {hint && <span className={`font-normal ${pace?.pace === "PAUSED" ? "" : "text-muted"}`}>{hint}</span>}
     </button>
   );
 }
@@ -84,21 +84,21 @@ export function PaceDialog({
       title: "Normal",
       desc: `Pedido pronto em cerca de ${pace.waitMinutes.NORMAL} min.`,
       badge: `~${pace.waitMinutes.NORMAL} min`,
-      tone: "bg-sage",
+      tone: "bg-leaf text-on-dark",
     },
     {
       value: "BUSY",
       title: "Movimentado",
       desc: "O totem avisa que vai demorar um pouco mais.",
       badge: `~${pace.waitMinutes.BUSY} min`,
-      tone: "bg-butter",
+      tone: "bg-accent text-on-accent",
     },
     {
       value: "PAUSED",
       title: "Pausar pedidos no totem",
       desc: "O totem mostra “Estamos com muitos pedidos” e indica o balcão.",
       badge: "Pausado",
-      tone: "bg-danger-bg",
+      tone: "bg-danger text-on-dark",
     },
   ];
   const paused = picked === "PAUSED";
@@ -114,18 +114,18 @@ export function PaceDialog({
           : "Voltar ao normal";
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center bg-[rgba(28,28,26,.45)] px-4 pt-16">
+    <div className="fixed inset-0 z-40 flex items-start justify-center bg-[rgba(20,18,16,.6)] px-4 pt-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="pace-title"
-        className="flex w-[700px] max-w-full animate-fade-in flex-col gap-5 rounded-2xl bg-surface px-9 pt-8 pb-[30px] shadow-[0_24px_60px_rgba(28,28,26,.25)]"
+        className="flex max-h-[calc(100dvh-32px)] w-[920px] max-w-full animate-fade-in flex-col gap-4 overflow-y-auto rounded-[22px] bg-surface px-9 pt-7 pb-6 text-ink"
       >
         <div className="flex flex-col gap-1.5">
-          <h2 id="pace-title" className="text-[28px] font-bold tracking-[-0.02em]">
+          <h2 id="pace-title" className="text-[38px] font-bold">
             Ritmo da cozinha
           </h2>
-          <p className="text-base leading-[1.45] font-semibold text-muted">
+          <p className="text-[23px] leading-[1.4] text-muted">
             O totem mostra ao cliente quanto vai demorar. Vale para a loja toda e aparece também no
             Início do back office.
           </p>
@@ -141,26 +141,26 @@ export function PaceDialog({
                 role="radio"
                 aria-checked={on}
                 onClick={() => setPicked(option.value)}
-                className={`flex min-h-[76px] items-center gap-4 rounded-xl px-[18px] py-3 text-left transition-transform active:scale-[.99] ${
-                  on ? "border-2 border-accent bg-[#fbf8f3]" : "border-[1.5px] border-line bg-surface"
+                className={`flex min-h-[96px] items-center gap-[18px] rounded-2xl px-5 py-3 text-left transition-transform active:scale-[.99] ${
+                  on ? "border-4 border-ink bg-butter" : "border-[3px] border-line bg-surface"
                 }`}
               >
                 <span
-                  className={`flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 ${
-                    on ? "border-accent" : "border-[#b5ada3]"
+                  className={`flex size-[38px] shrink-0 items-center justify-center rounded-full border-4 ${
+                    on ? "border-ink" : "border-[#8c877f]"
                   }`}
                 >
-                  <span className={`size-3 rounded-full ${on ? "bg-accent" : ""}`} />
+                  <span className={`size-[18px] rounded-full ${on ? "bg-ink" : ""}`} />
                 </span>
-                <span className="flex grow flex-col gap-[3px]">
-                  <span className="text-[19px] font-extrabold">
+                <span className="flex grow flex-col gap-1">
+                  <span className="text-[29px] font-bold">
                     {option.title}
                     {current && (option.value === "PAUSED" && until ? ` · até ${until}` : " · agora")}
                   </span>
-                  <span className="text-[15px] font-semibold text-muted">{option.desc}</span>
+                  <span className="text-[22px] text-muted">{option.desc}</span>
                 </span>
                 <span
-                  className={`flex h-[30px] items-center rounded-[15px] px-3 text-sm font-extrabold whitespace-nowrap ${option.tone}`}
+                  className={`flex h-11 items-center rounded-[22px] px-[18px] text-[24px] font-bold whitespace-nowrap ${option.tone}`}
                 >
                   {option.badge}
                 </span>
@@ -170,8 +170,8 @@ export function PaceDialog({
         </div>
 
         {paused && (
-          <div className="flex flex-col gap-2.5 rounded-xl bg-ground px-[18px] py-4">
-            <span className="text-[15px] font-extrabold">Por quanto tempo?</span>
+          <div className="flex flex-col gap-2.5 rounded-2xl bg-chip px-[18px] py-3.5">
+            <span className="text-[25px] font-bold">Por quanto tempo?</span>
             <div role="radiogroup" aria-label="Duração da pausa" className="flex gap-2">
               {([15, 30] as const).map((m) => (
                 <button
@@ -179,17 +179,17 @@ export function PaceDialog({
                   role="radio"
                   aria-checked={m === minutes}
                   onClick={() => setMinutes(m)}
-                  className={`h-12 rounded-2xl px-5 text-[15px] font-extrabold transition-transform active:scale-[.97] ${
+                  className={`h-[64px] rounded-[14px] px-6 text-[24px] font-bold transition-transform active:scale-[.97] ${
                     m === minutes
-                      ? "bg-accent text-on-accent"
-                      : "border-[1.5px] border-line bg-surface text-ink"
+                      ? "bg-ink text-on-dark"
+                      : "border-[3px] border-line bg-surface text-ink"
                   }`}
                 >
                   {m} min
                 </button>
               ))}
             </div>
-            <span className="text-sm font-semibold text-muted">
+            <span className="text-[22px] text-muted">
               Volta sozinho para Normal às {hhmm(now + minutes * 60_000)}. Dá para retomar antes,
               aqui ou no Início.
             </span>
@@ -197,7 +197,7 @@ export function PaceDialog({
         )}
 
         {error && (
-          <p role="alert" className="text-[15px] font-bold text-danger">
+          <p role="alert" className="text-[22px] font-bold text-danger">
             {error}
           </p>
         )}
@@ -205,7 +205,7 @@ export function PaceDialog({
         <div className="flex gap-3 pt-1">
           <button
             onClick={onCancel}
-            className="h-[60px] flex-1 rounded-[30px] bg-ground text-[17px] font-extrabold transition-transform active:scale-[.97]"
+            className="h-[76px] flex-1 rounded-2xl border-[3px] border-ink bg-surface text-[27px] font-bold transition-transform active:scale-[.97]"
           >
             Cancelar
           </button>
@@ -214,7 +214,7 @@ export function PaceDialog({
               picked === pace.pace && !paused ? onCancel() : onConfirm(picked, paused ? minutes : undefined)
             }
             disabled={busy}
-            className="h-[60px] flex-[1.6_1_0] rounded-[30px] bg-accent text-[17px] font-extrabold text-on-accent transition-transform active:scale-[.97] disabled:opacity-60"
+            className="h-[76px] flex-[1.6_1_0] rounded-2xl bg-accent text-[28px] font-bold text-on-accent transition-transform active:scale-[.97] disabled:opacity-60"
           >
             {confirmLabel}
           </button>

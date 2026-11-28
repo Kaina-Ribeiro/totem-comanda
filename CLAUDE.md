@@ -75,8 +75,9 @@ Core API (Java, Bruno) ── PostgreSQL       all in Docker on one server
 
 - Next.js 16 (App Router), React 19, TypeScript `strict`.
 - Tailwind CSS v4. Fonts with `next/font`: **Fraunces** (display) and **Manrope** (text) in the
-  back office and the kitchen; the kiosk has its own, **Baloo 2** (display) and **Nunito** (text),
-  loaded in `src/app/kiosk/layout.tsx`.
+  back office; the kiosk has its own, **Baloo 2** (display) and **Nunito** (text), loaded in
+  `src/app/kiosk/layout.tsx`; the kitchen has **Atkinson Hyperlegible** (made for low vision),
+  loaded in `src/app/kitchen/layout.tsx`.
 - `openapi-typescript` + `openapi-fetch` for the Core API client, in server-only modules.
 - Serwist for the service worker (app shell and image cache). The MVP offline behaviour is a
   "temporarily offline" screen, not an offline order queue.
@@ -168,12 +169,22 @@ language.
 The prototype rules the kiosk's **layout** only. Its colours, fonts and text sizes come from
 `docs/pastelaria/SPEC.md` (COM-176, Kai and Bruno, 28 Nov 2026): white and light grey, yellow
 buttons with dark text, red details, text about 15% larger than the prototype's. The tokens are
-overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office and the kitchen keep
-the tokens of `@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
+overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office keeps the tokens of
+`@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
 it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
 no italics (Baloo 2 has none). The opening screen's phrases are the pastelaria's
 (`attract.*` in `src/lib/kiosk/strings.ts`), but its photo (`public/kiosk/hero.jpg`) is still the
 bakery's, until the pastelaria sends a large one.
+
+The kitchen has a large-type, dark look for older cooks reading from a step away (COM-178, Kai,
+28 Nov 2026): canvas row KG1–KG5 ("Cozinha com letra grande", option C), which replaces K1–K5 as
+the kitchen's visual reference. Its tokens are overridden on `.kitchen-stage` in
+`src/app/globals.css` (wrapper in `src/app/kitchen/layout.tsx`). `ground` is the dark page, and
+text on it is `on-dark` / `on-dark-muted`; inside a white surface a light fill is `chip`, never
+`ground`. Each order card says its state in colour and in words: a band and border in yellow (new),
+white (on time, a dark clock chip from 5 min), red (late, "Atrasado, 12 min") or green (ready).
+Item names are 30 px and main buttons at least 66 px tall; the header must fit 1280 px, so its
+rare actions are icon buttons ("Encerrar o dia") and the "Cozinha" title is for screen readers only.
 
 Every other screen (new kiosk states, kitchen, back office on desktop and phone, and the waiter and
 table QR code apps) is in one canvas, sources in `docs/prototype/full/project/`; the README's "Full

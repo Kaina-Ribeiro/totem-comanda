@@ -11,7 +11,7 @@ const clock = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
 });
 
-const chip = "flex h-[26px] items-center rounded-[13px] px-2.5 text-[13px] font-extrabold whitespace-nowrap";
+const chip = "flex h-[40px] items-center rounded-[20px] px-3.5 text-[21px] font-bold whitespace-nowrap";
 
 /**
  * "Retirados hoje" (plan G-K7, KDS FEAT-042, tab in prototype K3): today's
@@ -33,12 +33,12 @@ export function CollectedView({
   const typed = query.trim();
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pt-4 pb-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pt-3 pb-6">
       <div className="flex shrink-0 items-center gap-4">
-        <label className="flex h-14 w-[380px] max-w-full items-center gap-3 rounded-2xl bg-surface px-[18px] shadow-[0_1px_2px_rgba(28,28,26,.08)] focus-within:shadow-[0_0_0_2px_var(--color-accent)]">
+        <label className="flex h-[68px] w-[460px] max-w-full items-center gap-3 rounded-2xl bg-surface px-[18px] text-ink focus-within:shadow-[0_0_0_4px_var(--color-accent)]">
           <svg
-            width="22"
-            height="22"
+            width="28"
+            height="28"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -59,13 +59,13 @@ export function CollectedView({
             value={query}
             onChange={(event) => setQuery(event.target.value.replace(/\D/g, ""))}
             placeholder="Buscar pelo número"
-            className="h-full min-w-0 grow bg-transparent text-[19px] font-extrabold outline-none placeholder:font-semibold placeholder:text-muted"
+            className="h-full min-w-0 grow bg-transparent text-[28px] font-bold outline-none placeholder:font-normal placeholder:text-muted"
           />
           {query && (
             <button
               onClick={() => setQuery("")}
               aria-label="Limpar busca"
-              className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-xl text-muted transition-transform active:scale-[.95]"
+              className="-mr-2 flex size-[56px] shrink-0 items-center justify-center rounded-xl text-muted transition-transform active:scale-[.95]"
             >
               <svg
                 width="18"
@@ -82,7 +82,7 @@ export function CollectedView({
             </button>
           )}
         </label>
-        <p className="text-[15px] font-semibold text-muted">
+        <p className="text-[22px] text-on-dark-muted">
           {orders.length === 1 ? "1 pedido retirado hoje" : `${orders.length} pedidos retirados hoje`}{" "}
           · mais recentes primeiro
         </p>
@@ -90,14 +90,14 @@ export function CollectedView({
 
       <section
         aria-label="Retirados hoje"
-        className="min-h-0 flex-1 overflow-y-auto rounded-2xl bg-tray p-3"
+        className="min-h-0 flex-1 overflow-y-auto rounded-[20px] bg-tray p-3"
       >
         {shown.length === 0 ? (
           <div className="flex h-full min-h-40 flex-col items-center justify-center gap-1.5 text-center">
-            <p className="text-[19px] font-extrabold">
+            <p className="text-[30px] font-bold text-on-dark">
               {typed ? `Nenhum pedido retirado com o número ${typed}` : "Nenhum pedido retirado hoje"}
             </p>
-            <p className="text-[15px] font-semibold text-muted">
+            <p className="text-[23px] text-on-dark-muted">
               {typed
                 ? "Confira o número no comprovante do cliente."
                 : "Os pedidos marcados como Retirado aparecem aqui até o fim do dia."}
@@ -108,24 +108,24 @@ export function CollectedView({
             {shown.map((order) => (
               <li
                 key={order.number}
-                className="flex flex-col gap-3 rounded-xl bg-surface px-4 pt-3.5 pb-4 shadow-[0_1px_2px_rgba(28,28,26,.08)]"
+                className="flex flex-col gap-3 rounded-[18px] bg-surface px-4 pt-3.5 pb-3 text-ink"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2.5">
-                    <span className="text-[38px] leading-none font-extrabold tracking-[-0.02em]">
+                    <span className="text-[60px] leading-none font-bold">
                       {order.customerCheckNumber}
                     </span>
                   </span>
-                  <span className={`${chip} bg-sage`}>retirado {clock.format(Date.parse(updatedAt(order)))}</span>
+                  <span className={`${chip} bg-chip`}>retirado {clock.format(Date.parse(updatedAt(order)))}</span>
                 </div>
                 <ul className="flex flex-col gap-[7px]">
                   {kitchenLines(order).map((line) => (
                     <li key={line.key} className="flex flex-col gap-px">
-                      <span className="text-[17px] font-bold">
+                      <span className="text-[30px] leading-[1.15] font-bold">
                         {line.quantity}× {line.name}
                       </span>
                       {line.options.length > 0 && (
-                        <span className="text-sm font-semibold text-muted">{line.options.join(" · ")}</span>
+                        <span className="text-[23px] text-muted">{line.options.join(" · ")}</span>
                       )}
                     </li>
                   ))}
@@ -133,7 +133,7 @@ export function CollectedView({
                 <button
                   onClick={() => onBack(order)}
                   disabled={busyId === order.number}
-                  className="mt-auto flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-ground text-[17px] font-extrabold transition-transform active:scale-[.97] disabled:opacity-60"
+                  className="mt-auto flex h-[66px] items-center justify-center gap-2.5 rounded-2xl border-[3px] border-ink bg-surface text-[25px] font-bold transition-transform active:scale-[.97] disabled:opacity-60"
                 >
                   <svg
                     width="20"

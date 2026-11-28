@@ -10,12 +10,13 @@ export function CloseDayButton({ disabled, onPress }: { disabled: boolean; onPre
     <button
       onClick={onPress}
       disabled={disabled}
-      title={disabled ? "Nenhum pedido aberto" : undefined}
-      className="flex h-11 items-center gap-2 rounded-[14px] bg-surface px-4 text-[15px] font-extrabold transition-transform active:scale-[.97] disabled:text-muted disabled:opacity-60 disabled:active:scale-100"
+      aria-label="Encerrar o dia"
+      title={disabled ? "Nenhum pedido aberto" : "Encerrar o dia"}
+      className="flex size-[60px] items-center justify-center rounded-[15px] bg-surface text-ink transition-transform active:scale-[.97] disabled:text-muted disabled:opacity-60 disabled:active:scale-100"
     >
       <svg
-        width="20"
-        height="20"
+        width="28"
+        height="28"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -26,7 +27,6 @@ export function CloseDayButton({ disabled, onPress }: { disabled: boolean; onPre
       >
         <path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" />
       </svg>
-      Encerrar o dia
     </button>
   );
 }
@@ -56,39 +56,39 @@ export function CloseDayDialog({
   }, [busy, onCancel]);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center bg-[rgba(28,28,26,.45)] px-4 pt-16">
+    <div className="fixed inset-0 z-40 flex items-start justify-center bg-[rgba(20,18,16,.6)] px-4 pt-16">
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="close-day-title"
         aria-describedby="close-day-count"
-        className="flex w-[560px] max-w-full animate-fade-in flex-col gap-5 rounded-2xl bg-surface px-9 pt-8 pb-[30px] shadow-[0_24px_60px_rgba(28,28,26,.25)]"
+        className="flex w-[720px] max-w-full animate-fade-in flex-col gap-5 rounded-2xl bg-surface px-9 pt-8 pb-[30px] text-ink"
       >
         <div className="flex flex-col gap-1.5">
-          <h2 id="close-day-title" className="text-[28px] font-bold tracking-[-0.02em]">
+          <h2 id="close-day-title" className="text-[38px] font-bold">
             Encerrar o dia?
           </h2>
-          <p className="text-base leading-[1.45] font-semibold text-muted">
+          <p className="text-[23px] leading-[1.45] text-muted">
             Use no fim do expediente, quando ninguém mais vai buscar pedidos.
           </p>
         </div>
 
-        <div className="flex items-center gap-4 rounded-xl bg-butter px-5 py-4">
-          <span className="flex h-14 min-w-14 shrink-0 items-center justify-center rounded-2xl bg-surface px-3 text-[30px] leading-none font-extrabold tracking-[-0.02em]">
+        <div className="flex items-center gap-4 rounded-2xl border-4 border-accent bg-butter px-5 py-4">
+          <span className="flex h-[68px] min-w-[68px] shrink-0 items-center justify-center rounded-2xl bg-surface px-3 text-[42px] leading-none font-bold">
             {count}
           </span>
           <span className="flex flex-col gap-1">
-            <span id="close-day-count" className="text-[19px] font-extrabold">
+            <span id="close-day-count" className="text-[28px] font-bold">
               {closeDayQuestion(count)}
             </span>
-            <span className="text-[15px] font-semibold text-detail-text">
+            <span className="text-[22px] font-semibold text-detail-text">
               Eles saem do quadro e não contam como entregues.
             </span>
           </span>
         </div>
 
         {error && (
-          <p role="alert" className="text-[15px] font-bold text-danger">
+          <p role="alert" className="text-[22px] font-bold text-danger">
             {error}
           </p>
         )}
@@ -97,14 +97,14 @@ export function CloseDayDialog({
           <button
             onClick={onCancel}
             disabled={busy}
-            className="h-[60px] flex-1 rounded-[30px] bg-ground text-[17px] font-extrabold transition-transform active:scale-[.97] disabled:opacity-60"
+            className="h-[76px] flex-1 rounded-2xl border-[3px] border-ink bg-surface text-[27px] font-bold transition-transform active:scale-[.97] disabled:opacity-60"
           >
             Voltar
           </button>
           <button
             onClick={onConfirm}
             disabled={busy}
-            className="h-[60px] flex-[1.6_1_0] rounded-[30px] bg-accent text-[17px] font-extrabold text-on-accent transition-transform active:scale-[.97] disabled:opacity-60"
+            className="h-[76px] flex-[1.6_1_0] rounded-2xl bg-accent text-[26px] font-bold text-on-accent transition-transform active:scale-[.97] disabled:opacity-60"
           >
             {busy ? "Encerrando…" : error ? "Tentar de novo" : "Encerrar o dia"}
           </button>

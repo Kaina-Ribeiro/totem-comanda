@@ -22,7 +22,8 @@ Sources in `full/project/` (70 artboards + `canvas.json`), the same files the ca
 |:--|:--|:--|:--|
 | Kiosk | 01–12 (`Main` … `Idle`) | 720 × 1280 | ✅ approved (30 Oct) |
 | Kiosk, new | T1–T4 | 720 × 1280 | proposal |
-| Kitchen | K1–K5 | 1280 × 800 | proposal |
+| Kitchen | K1–K5 | 1280 × 800 | proposal, replaced by KG1–KG5 |
+| Kitchen, large type | KG1–KG5 (28 Nov 2026, COM-178; only on the live canvas, not in `full/project/`) | 1280 × 800 | ✅ chosen by Kai (option C), built in `/kitchen` |
 | Back office, desktop | A1–A14 | page, 1440 wide | proposal |
 | Back office, phone | M1–M14 + M0 (Mais, the phone menu) | 390 × 844 | proposal |
 | Waiter app | G1–G8 (login, tables, table check, add items, item, send, close check, paid) | 390 × 844 | proposal, outside the MVP |

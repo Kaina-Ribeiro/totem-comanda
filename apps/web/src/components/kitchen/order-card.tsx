@@ -3,21 +3,27 @@ import { kitchenLines, type KitchenOrder, readyAt } from "@/lib/kitchen/order";
 
 const BUTTON_LABEL = { PAID: "Começar", PREPARING: "Pronto", READY: "Retirado" } as const;
 
-/** Waiting chip per state (prototype K1): on time, attention from 5 min, late from 10. */
-const WAIT_CHIP = {
-  ok: "bg-sage text-ink",
-  warn: "bg-butter text-detail-text",
-  late: "bg-danger text-white",
-} as const;
+/**
+ * The card's state, in colour and in words (COM-178, canvas KG1): yellow while new,
+ * white on time (a dark clock chip from 5 min), red when late (10 min), green when ready.
+ * The band on top and the border share the colour, so a card reads from a step away.
+ */
+type Tone = "new" | "ok" | "warn" | "late" | "ready";
+const BAND: Record<Tone, string> = {
+  new: "bg-accent text-on-accent",
+  ok: "bg-surface text-ink border-b-[3px] border-line",
+  warn: "bg-surface text-ink border-b-[3px] border-line",
+  late: "bg-danger text-on-dark",
+  ready: "bg-leaf text-on-dark",
+};
+const BORDER: Record<Tone, string> = {
+  new: "border-accent",
+  ok: "border-surface",
+  warn: "border-surface",
+  late: "border-danger",
+  ready: "border-leaf",
+};
 const WAIT_NAME = { ok: "no prazo", warn: "atenção", late: "atrasado" } as const;
-
-const CARD_RING = {
-  ok: "shadow-[0_1px_2px_rgba(28,28,26,.08)]",
-  warn: "shadow-[0_1px_2px_rgba(28,28,26,.08)]",
-  late: "shadow-[0_0_0_2px_var(--color-danger)]",
-} as const;
-
-const chip = "flex h-[26px] items-center rounded-[13px] px-2.5 text-[13px] font-extrabold whitespace-nowrap";
 
 /** One order on the board: number, waiting time, lines and the next step. */
 export function OrderCard({
@@ -42,46 +48,64 @@ export function OrderCard({
   // Ready orders count from readyAt and no longer age: the guest is the one waiting.
   const minutes = waitingMinutes(ready ? (readyAt(order) ?? order.placedAt) : order.placedAt, now);
   const state = ready ? "ok" : waitState(minutes);
+  const tone: Tone = ready ? "ready" : state === "late" ? "late" : isNew ? "new" : state;
   return (
     <article
-      className={`flex shrink-0 flex-col gap-3 rounded-xl bg-surface px-4 pt-3.5 pb-4 ${
-        isNew ? "shadow-[0_0_0_3px_var(--color-detail-light)]" : CARD_RING[state]
-      }`}
+      className={`flex shrink-0 flex-col overflow-hidden rounded-[18px] border-[5px] bg-surface text-ink ${BORDER[tone]}`}
     >
       <button
         onClick={onOpen}
         aria-label={`Abrir pedido ${order.customerCheckNumber}`}
-        className="-mx-2 -mt-1.5 flex flex-col gap-3 rounded-lg px-2 pt-1.5 text-left transition-colors active:bg-hover"
+        className="flex flex-col text-left transition-opacity active:opacity-80"
       >
-        <span className="flex w-full items-center justify-between gap-2">
-          <span className="flex items-center gap-2.5">
-            <span className="text-[38px] leading-none font-extrabold tracking-[-0.02em]">
-              {order.customerCheckNumber}
-            </span>
-            {isNew && (
-              <span className="flex h-6 items-center gap-[5px] rounded-xl bg-wheat px-[9px] text-xs font-semibold">
-                <span className="size-1.5 rounded-full bg-detail" />
+        <span className={`flex h-[68px] w-full items-center justify-between gap-2.5 px-4 ${BAND[tone]}`}>
+          <span className="text-[60px] leading-none font-bold">{order.customerCheckNumber}</span>
+          <span className="flex items-center gap-2.5 text-[25px] font-bold whitespace-nowrap">
+            {isNew && !ready && (
+              <span className="flex h-[38px] items-center rounded-[19px] bg-ink px-3.5 text-[22px] text-on-dark">
                 Novo
               </span>
             )}
-          </span>
-          <span className={`${chip} ${WAIT_CHIP[state]}`}>
-            {ready ? `pronto há ${minutes} min` : waitLabel(minutes)}
-            {!ready && <span className="sr-only">, {WAIT_NAME[state]}</span>}
+            {tone === "warn" && (
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            )}
+            {ready
+              ? `Pronto há ${minutes} min`
+              : state === "late"
+                ? `Atrasado, ${waitLabel(minutes)}`
+                : waitLabel(minutes)}
+            {!ready && state !== "late" && <span className="sr-only">, {WAIT_NAME[state]}</span>}
           </span>
         </span>
-        <span className="flex flex-col gap-[7px]">
+        <span className="flex flex-col gap-2.5 px-[18px] pt-3">
           {kitchenLines(order).map((line) => (
-            <span key={line.key} className="flex flex-col gap-px">
-              <span className="text-[17px] font-bold">
-                {line.quantity}× {line.name}
+            <span key={line.key} className="flex gap-3.5">
+              <span className="min-w-[34px] shrink-0 text-[30px] leading-[1.15] font-bold">
+                {line.quantity}×
+              </span>{" "}
+              <span className="flex flex-col gap-1.5">
+                <span className="text-[30px] leading-[1.15] font-bold">{line.name}</span>
+                {line.options.length > 0 && (
+                  <span className="text-[23px] text-muted">{line.options.join(" · ")}</span>
+                )}
+                {line.note && (
+                  <span className="self-start rounded-[10px] border-2 border-danger bg-danger-bg px-3 py-0.5 text-[23px] font-bold text-detail-text">
+                    Obs.: {line.note}
+                  </span>
+                )}
               </span>
-              {line.options.length > 0 && (
-                <span className="text-sm font-semibold text-muted">{line.options.join(" · ")}</span>
-              )}
-              {line.note && (
-                <span className="text-sm font-bold text-detail-text">Obs.: {line.note}</span>
-              )}
             </span>
           ))}
         </span>
@@ -89,8 +113,8 @@ export function OrderCard({
       <button
         onClick={onAdvance}
         disabled={busy}
-        className={`h-[52px] rounded-2xl text-[17px] font-extrabold transition-transform active:scale-[.97] disabled:opacity-60 ${
-          ready ? "bg-ground text-ink" : "bg-accent text-on-accent"
+        className={`m-3 h-[66px] rounded-2xl text-[28px] font-bold transition-transform active:scale-[.97] disabled:opacity-60 ${
+          ready ? "border-[3px] border-ink bg-surface text-ink" : "bg-accent text-on-accent"
         }`}
       >
         {BUTTON_LABEL[column]}
