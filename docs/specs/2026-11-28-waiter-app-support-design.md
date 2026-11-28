@@ -21,7 +21,7 @@ This needs a change to the shared contract, which both partners approve, and cha
 
 Goals:
 
-- A pull request with the contract changes, version `2.1.0` (section 4).
+- A pull request with the contract changes, version `2.1.0` (section 4), written by Kai and approved by Bruno.
 - Kitchen: a table order shows "Mesa N" with its number, enters the first column, moves like any order, and its history says "Lançado pelo garçom".
 - Back office: a "Mesas" page to see and change the store's tables.
 - The stateful mock (`apps/web/mock/v2`) follows the new contract, so the totem still runs against it.
@@ -59,6 +59,9 @@ Decided with Bruno; the backend design has the full table.
 5. `SubmitOrderResponse` gains `tableNumber` (`x-comanda`, optional): the table of a table order, absent for kiosk orders.
 6. `ProblemCode` gains `TABLE_NOT_FOUND`, `CHECK_NOT_FOUND`, `CHECK_CHANGED` and `TABLE_HAS_OPEN_CHECK`. The first three are used only by the waiter contract. They live here because the waiter contract reuses `Problem`.
 7. The description's "This is the only contract" changes: the waiter app has its own contract in the Core API repository (`contract/waiter.yaml`), which reuses schemas from this one (`MenuResponse`, `OrderItem`, `CheckItem`, `OrderStatus`, `Problem`). Changing a reused schema affects both.
+8. `basketId` is optional on `SubmitOrderResponse`: present on kiosk orders, absent on table orders, which have no basket. `TotalsResponse` keeps it required, so the kiosk does not change. Kai picks how to restructure the schema.
+9. `cancelOrder` refuses a table order with `409 INVALID_STATUS_TRANSITION`: a sent table order cannot be cancelled. `closeKitchenDay` also moves `PLACED` orders to `NOT_COLLECTED`. The Core API does not serve either operation in this cut (its buttons stay hidden, Core API first cut design, section 11), so these are the contract rules for later.
+10. The kitchen stream (not served in this cut) announces a new table order with the same `order.paid` event. Its description becomes "an order reached the kitchen".
 
 ## 5. Kitchen
 
@@ -69,6 +72,8 @@ Decided with Bruno; the backend design has the full table.
   - the detail (`apps/web/src/lib/kitchen/detail.ts:46` and `:64`).
 - When `tableNumber` is present, the card and the drawer show "Mesa N" next to the order number (`order-card.tsx`, `order-drawer.tsx`). The ready and collected messages name the table too, for example "Mesa 7, pedido 43 pronto" (`board.ts:79-80`). (My call on the wording.)
 - History: `PLACED` by `WAITER` reads "Lançado pelo garçom".
+- A table order cannot be cancelled: hide "Cancelar pedido" when `tableNumber` is present.
+- `basketId` may be absent on kitchen orders. Nothing in the kitchen may depend on it.
 - Regenerate `apps/web/src/lib/core-api.d.ts` from the new contract.
 
 ## 6. Back office: "Mesas" page
@@ -79,6 +84,7 @@ Decided with Bruno; the backend design has the full table.
 - `409 TABLE_HAS_OPEN_CHECK`: show which tables still have an open check and cannot be removed (from `errors[].field`). Nothing was saved.
 - `422 VALIDATION_FAILED`: show the bad numbers.
 - The layout is Kai's call.
+- The QR menu's server signs in as a seeded device, `MENU-QR-001`. Nothing to do for it here: the Core API answers `listDevices` with `[]` in this cut, so it never shows in the back office.
 
 ## 7. Mock
 
@@ -92,7 +98,7 @@ Decided with Bruno; the backend design has the full table.
 
 ## 9. Order of work
 
-1. Open the contract pull request first. Bruno reviews and approves it, and the Core API builds against it.
+1. Write and open the contract pull request first. Bruno reviews and approves it, and the Core API builds against its branch until it merges.
 2. Kitchen and "Mesas" page, against the mock.
 3. Test against the real Core API once Bruno's work lands.
 
