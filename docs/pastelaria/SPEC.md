@@ -96,10 +96,14 @@ light colour.
 
 ## Open, needs Kai or Bruno
 
-- **Opening screen.** Its photo (`public/kiosk/hero.jpg`) and its texts ("Fornada fresca, sem
-  fila.", "Pães, doces e café") are the bakery's and are fixed in the code. They need one good
-  photo from the pastelaria and the phrases, in her words. Until then the screen is recoloured but
-  keeps the bakery content.
+- **Opening screen photo.** `public/kiosk/hero.jpg` is still the bakery's (bread on a counter)
+  and is fixed in the code. It needs one good, large photo from the pastelaria; the Instagram
+  crops are too small for a 1080x1920 background.
+
+The opening screen's phrases changed on 28 Nov 2026 (Kai: "tira esse fornada fresca, agora é
+pastel"): the title is the pastelaria's own Instagram line, "O melhor pastel da cidade."; the
+tagline ("Pastéis, lanches e salgados") uses the words of its flyers; the body ("Escolha aqui e
+retire no balcão, sem fila.") is Claude's wording, for Kai to correct.
 
 ## Done when
 

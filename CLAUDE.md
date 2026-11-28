@@ -164,8 +164,9 @@ buttons with dark text, red details, text about 15% larger than the prototype's.
 overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office and the kitchen keep
 the tokens of `@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
 it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
-no italics (Baloo 2 has none). The opening screen still has the bakery's photo and phrases, fixed
-in the code, until the pastelaria sends its own.
+no italics (Baloo 2 has none). The opening screen's phrases are the pastelaria's
+(`attract.*` in `src/lib/kiosk/strings.ts`), but its photo (`public/kiosk/hero.jpg`) is still the
+bakery's, until the pastelaria sends a large one.
 
 Every other screen (new kiosk states, kitchen, back office on desktop and phone, and the waiter and
 table QR code apps) is in one canvas, sources in `docs/prototype/full/project/`; the README's "Full
