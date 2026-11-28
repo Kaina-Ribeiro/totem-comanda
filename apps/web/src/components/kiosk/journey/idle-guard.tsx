@@ -95,7 +95,7 @@ function IdleDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2b211c]/75 px-[72px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/75 px-[72px]"
       role="alertdialog"
       aria-modal
       aria-labelledby="idle-title"
@@ -104,18 +104,17 @@ function IdleDialog({
         <div className="flex items-center gap-[51px]">
           <div className="relative size-[210px] shrink-0">
             <svg viewBox="0 0 210 210" className="size-full -rotate-90" aria-hidden="true">
-              <circle cx="105" cy="105" r={radius} fill="none" stroke="#f3efe8" strokeWidth="12" />
+              <circle cx="105" cy="105" r={radius} fill="none" className="stroke-line" strokeWidth="12" />
               <circle
                 cx="105"
                 cy="105"
                 r={radius}
                 fill="none"
-                stroke="#b07a3a"
                 strokeWidth="12"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
                 strokeDashoffset={circumference * gone}
-                className="transition-[stroke-dashoffset] duration-1000 ease-linear"
+                className="stroke-detail transition-[stroke-dashoffset] duration-1000 ease-linear"
               />
             </svg>
             <span className="absolute inset-0 flex items-center justify-center font-display text-[84px] font-semibold">
@@ -126,19 +125,19 @@ function IdleDialog({
             <h2 id="idle-title" className="font-display text-[69px] leading-none font-semibold">
               {strings["idle.title"]}
             </h2>
-            <p className="text-[28.5px] leading-[1.4] text-muted">{strings["idle.body"]}</p>
+            <p className="text-[33px] leading-[1.4] text-muted">{strings["idle.body"]}</p>
           </div>
         </div>
         <div className="flex flex-col gap-[21px]">
           <button
             onClick={onContinue}
-            className="h-[150px] rounded-full bg-accent text-[33px] font-bold text-on-accent"
+            className="h-[150px] rounded-full bg-accent text-[38px] font-bold text-on-accent"
           >
             {strings["idle.continue"]}
           </button>
           <button
             onClick={onCancel}
-            className="h-[126px] rounded-full bg-ground text-[31.5px] font-bold"
+            className="h-[126px] rounded-full bg-ground text-[36px] font-bold"
           >
             {strings["idle.cancel"]}
           </button>

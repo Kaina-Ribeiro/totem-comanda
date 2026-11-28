@@ -67,15 +67,15 @@ export function PausedScreen({
   return (
     <main
       lang={language}
-      className="relative flex flex-1 flex-col justify-end gap-[54px] bg-night px-[84px] pb-[168px] text-on-accent"
+      className="relative flex flex-1 flex-col justify-end gap-[54px] bg-night px-[84px] pb-[168px] text-on-dark"
     >
       <div className="absolute top-[84px] right-[84px] left-[84px] flex items-center justify-between">
-        <span className="font-display text-[51px] font-medium tracking-[-0.01em] italic">{brand}</span>
+        <span className="font-display text-[51px] font-medium tracking-[-0.01em]">{brand}</span>
         {languages.includes(other) && (
           <button
             onClick={() => setLanguage(other)}
             aria-label={copy.otherLabel}
-            className="h-[78px] rounded-full border-[2.25px] border-on-accent/30 px-[30px] text-[27px] font-extrabold transition-transform active:scale-[.97]"
+            className="h-[78px] rounded-full border-[2.25px] border-on-dark/30 px-[30px] text-[31px] font-extrabold transition-transform active:scale-[.97]"
           >
             {copy.other}
           </button>
@@ -85,13 +85,13 @@ export function PausedScreen({
         <h1 className="font-display text-[132px] leading-[0.94] font-semibold tracking-[-0.03em] text-balance">
           {copy.title}
         </h1>
-        <p className="max-w-[810px] text-[37.5px] leading-[1.4] text-[#e6dacb]">{copy.body}</p>
+        <p className="max-w-[810px] text-[43px] leading-[1.4] text-on-dark/80">{copy.body}</p>
       </div>
       <div className="flex flex-wrap gap-[21px]">
-        <span className="rounded-full bg-on-accent/10 px-[48px] py-[27px] text-[36px] font-bold text-detail-light">
+        <span className="rounded-full bg-on-dark/10 px-[48px] py-[27px] text-[41.5px] font-bold text-detail-light">
           {time ? copy.back.replace("{time}", time) : copy.soon}
         </span>
-        <span className="rounded-full bg-on-accent/10 px-[48px] py-[27px] text-[36px] font-bold text-detail-light">
+        <span className="rounded-full bg-on-dark/10 px-[48px] py-[27px] text-[41.5px] font-bold text-detail-light">
           {copy.counter}
         </span>
       </div>

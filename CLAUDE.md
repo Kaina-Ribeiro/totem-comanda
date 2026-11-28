@@ -1,6 +1,9 @@
 # CLAUDE.md — Comanda
 
-Comanda is a self-service ordering kiosk ("totem") for a single bakery, the first real test.
+Comanda is a self-service ordering kiosk ("totem") for a single shop, the first real test:
+**A Casa do Pastel**, a simple pastelaria in the Mercado Municipal of Campos do Jordão, run by
+Bruno's mother (Kai and Bruno, 28 Nov 2026; until then the first client was a bakery, and older
+docs still say "bakery").
 Guests order on a vertical touch screen, pay, and pick up at the counter. There is also a
 kitchen screen and a back office for the owner.
 
@@ -64,7 +67,9 @@ Core API (Java, Bruno) ── PostgreSQL       all in Docker on one server
 ## Stack
 
 - Next.js 16 (App Router), React 19, TypeScript `strict`.
-- Tailwind CSS v4. Fonts with `next/font`: **Fraunces** (display) and **Manrope** (text).
+- Tailwind CSS v4. Fonts with `next/font`: **Fraunces** (display) and **Manrope** (text) in the
+  back office and the kitchen; the kiosk has its own, **Baloo 2** (display) and **Nunito** (text),
+  loaded in `src/app/kiosk/layout.tsx`.
 - `openapi-typescript` + `openapi-fetch` for the Core API client, in server-only modules.
 - Serwist for the service worker (app shell and image cache). The MVP offline behaviour is a
   "temporarily offline" screen, not an offline order queue.
@@ -153,6 +158,15 @@ tokens, type scale and per-screen notes. It is drawn at 720x1280; the real scree
 so multiply prototype sizes by 1.5. Kiosk UI copy is pt-BR first, with English as the second
 language.
 
+The prototype rules the kiosk's **layout** only. Its colours, fonts and text sizes come from
+`docs/pastelaria/SPEC.md` (COM-176, Kai and Bruno, 28 Nov 2026): white and light grey, yellow
+buttons with dark text, red details, text about 15% larger than the prototype's. The tokens are
+overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office and the kitchen keep
+the tokens of `@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
+it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
+no italics (Baloo 2 has none). The opening screen still has the bakery's photo and phrases, fixed
+in the code, until the pastelaria sends its own.
+
 Every other screen (new kiosk states, kitchen, back office on desktop and phone, and the waiter and
 table QR code apps) is in one canvas, sources in `docs/prototype/full/project/`; the README's "Full
 canvas" section lists them. Only the 12 kiosk screens are approved: the rest is a proposal, and
@@ -175,9 +189,11 @@ npm run mock:orders -- 3 --days-ago 7   # ...on the same weekday last week (Iní
 # /kiosk). In dev with the mock, "Totem" and "Cozinha" on / pair this browser as the mock's
 # device of that kind first.
 # Extend apps/web/mock with the operations each story needs; Prism flags any drift from the contract.
-# The mock's menu is Abigail Coffee's (mock/v2/seed-abigail.ts, photos in mock/media/abigail, invented
-# prices) in front of the MODELS 5.20 reference menu; MOCK_MENU=reference keeps only the reference menu,
-# which is how vitest runs (vitest.config.mts), so tests assert on MODELS 5.20 alone.
+# The mock's menu is A Casa do Pastel's (mock/v2/seed-casa-do-pastel.ts, photos in
+# mock/media/casa-do-pastel cropped from its Instagram, invented prices and some invented flavours)
+# in front of the MODELS 5.20 reference menu; MOCK_MENU=abigail puts Abigail Coffee's menu there
+# instead (mock/v2/seed-abigail.ts); MOCK_MENU=reference keeps only the reference menu, which is
+# how vitest runs (vitest.config.mts), so tests assert on MODELS 5.20 alone.
 # Mercado Pago is simulated: MOCK_PAYMENT_OUTCOME=APPROVED|DECLINED|EXPIRED|NONE (default APPROVED)
 # after MOCK_PAYMENT_DELAY_MS (3000); POST /__mock/payments/{id} {"outcome": …} decides one session.
 # To see a Pix or card outcome, run the mock with MOCK_PAYMENT_OUTCOME=NONE and decide the waiting

@@ -14,7 +14,7 @@ export function CancelDialog({
 }) {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#2b211c]/75 px-[72px]"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-ink/75 px-[72px]"
       role="dialog"
       aria-modal
     >
@@ -23,20 +23,20 @@ export function CancelDialog({
           <h2 className="font-display text-[72px] leading-none font-semibold tracking-[-0.02em]">
             {strings["cancel.title"]}
           </h2>
-          <p className="text-[30px] leading-[1.45] text-muted">
+          <p className="text-[34.5px] leading-[1.45] text-muted">
             {units === 1 ? strings["cancel.bodyOne"] : format(strings["cancel.body"], { n: units })}
           </p>
         </div>
         <div className="flex flex-col gap-[21px]">
           <button
             onClick={onKeep}
-            className="h-[150px] rounded-full bg-ink text-[33px] font-bold text-on-accent"
+            className="h-[150px] rounded-full bg-ink text-[38px] font-bold text-on-dark"
           >
             {strings["cancel.keep"]}
           </button>
           <button
             onClick={onConfirm}
-            className="h-[150px] rounded-full bg-ground text-[33px] font-bold text-danger"
+            className="h-[150px] rounded-full bg-ground text-[38px] font-bold text-danger"
           >
             {strings["cancel.confirm"]}
           </button>
