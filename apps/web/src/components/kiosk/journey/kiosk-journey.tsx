@@ -288,16 +288,16 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
         );
       case "startFailed":
         return (
-          <main className="flex flex-1 flex-col justify-end gap-[54px] bg-[#2a1c16] px-[84px] pb-[168px] text-on-accent">
+          <main className="flex flex-1 flex-col justify-end gap-[54px] bg-night px-[84px] pb-[168px] text-on-dark">
             <h1 className="font-display text-[110px] leading-[0.98] font-semibold tracking-[-0.03em] text-balance">
               {strings["startFailed.title"]}
             </h1>
-            <p className="max-w-[810px] text-[37.5px] leading-[1.4] text-[#e6dacb]">{strings["startFailed.body"]}</p>
+            <p className="max-w-[810px] text-[43px] leading-[1.4] text-on-dark/80">{strings["startFailed.body"]}</p>
             <div className="flex gap-6">
-              <button onClick={start} className="h-button flex-1 rounded-full bg-on-accent text-[40px] font-bold text-ink">
+              <button onClick={start} className="h-button flex-1 rounded-full bg-accent text-[40px] font-bold text-on-accent">
                 {strings.startOver}
               </button>
-              <button onClick={reset} className="h-button rounded-full px-16 text-[36px] font-bold text-detail-light">
+              <button onClick={reset} className="h-button rounded-full px-16 text-[41.5px] font-bold text-detail-light">
                 {strings["nav.home"]}
               </button>
             </div>
@@ -397,7 +397,7 @@ function LanguageButton({ label, onPress }: { label: string; onPress: () => void
   return (
     <button
       onClick={onPress}
-      className="flex h-[84px] items-center gap-4 rounded-full bg-surface/90 pr-9 pl-6 text-[28px] font-bold text-ink"
+      className="flex h-[84px] items-center gap-4 rounded-full bg-surface/90 pr-9 pl-6 text-[32px] font-bold text-ink"
     >
       <Globe size={36} />
       {label}
@@ -418,7 +418,7 @@ function LanguageErrorNotice({
   return (
     <div
       role="alert"
-      className="fixed inset-x-12 bottom-12 z-40 flex items-center justify-between gap-6 rounded-card-sm bg-ink px-[42px] py-[33px] text-[28.5px] font-semibold text-on-accent"
+      className="fixed inset-x-12 bottom-12 z-40 flex items-center justify-between gap-6 rounded-card-sm bg-ink px-[42px] py-[33px] text-[33px] font-semibold text-on-dark"
     >
       <span>{message}</span>
       <button onClick={onRetry} className="shrink-0 font-bold text-detail-light underline">
@@ -431,10 +431,10 @@ function LanguageErrorNotice({
 function LoadingOverlay({ label }: { label: string }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2a1c16]/70"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-night/70"
       role="status"
     >
-      <div className="flex items-center gap-8 rounded-full bg-on-accent px-[60px] py-[36px] text-[36px] font-bold text-ink">
+      <div className="flex items-center gap-8 rounded-full bg-surface px-[60px] py-[36px] text-[41.5px] font-bold text-ink">
         <span className="size-[42px] animate-spin rounded-full border-[5px] border-line border-t-accent" />
         {label}
       </div>

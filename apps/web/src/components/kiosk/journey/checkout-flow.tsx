@@ -443,7 +443,7 @@ function MethodScreen({
     <main className="flex h-full flex-col bg-ground px-[66px] pt-[42px] pb-[96px] text-ink">
       <button
         onClick={onBack}
-        className="flex h-[84px] items-center gap-3 self-start rounded-full bg-surface pr-[33px] pl-[21px] text-[28.5px] font-bold"
+        className="flex h-[84px] items-center gap-3 self-start rounded-full bg-surface pr-[33px] pl-[21px] text-[33px] font-bold"
       >
         <ChevronLeft size={36} />
         {strings["pay.back"]}
@@ -451,7 +451,7 @@ function MethodScreen({
       <h1 className="mt-[66px] font-display text-[96px] leading-[1.02] font-semibold tracking-[-0.03em] whitespace-pre-line">
         {strings["pay.title"]}
       </h1>
-      <p className="mt-[18px] flex items-baseline gap-[18px] text-[33px] text-muted">
+      <p className="mt-[18px] flex items-baseline gap-[18px] text-[38px] text-muted">
         {strings["pay.totalOf"]}
         <span className="font-display text-[54px] font-semibold text-ink">{formatMoney(total)}</span>
       </p>
@@ -484,12 +484,12 @@ function MethodScreen({
                   <span className="flex items-center gap-[18px]">
                     <span className="font-display text-[60px] leading-none font-semibold">{strings[`pay.${method}`]}</span>
                     {method === "PIX" && (
-                      <span className="rounded-[12px] bg-butter px-[15px] py-[6px] text-[21px] font-bold text-detail-text">
+                      <span className="rounded-[12px] bg-butter px-[15px] py-[6px] text-[24px] font-bold text-detail-text">
                         {strings["pay.PIX.badge"]}
                       </span>
                     )}
                   </span>
-                  <span className="text-[27px] text-muted">
+                  <span className="text-[31px] text-muted">
                     {off ? strings["pay.CARD.off"] : strings[`pay.${method}.body`]}
                   </span>
                 </span>
@@ -499,7 +499,7 @@ function MethodScreen({
           );
         })}
       </ul>
-      <p className="mt-auto text-[27px] text-muted">{strings["pay.cash"]}</p>
+      <p className="mt-auto text-[31px] text-muted">{strings["pay.cash"]}</p>
     </main>
   );
 }
@@ -549,13 +549,13 @@ function PixScreen({
   const left = useCountdown(session);
   return (
     <main className="flex h-full flex-col bg-ground px-[84px] pt-[96px] pb-[72px] text-ink">
-      <span className="text-[30px] font-semibold text-muted">
+      <span className="text-[34.5px] font-semibold text-muted">
         {strings["pay.PIX"]}, {formatMoney(session.amount)}
       </span>
       <h1 className="mt-[21px] font-display text-[96px] leading-[1] font-semibold tracking-[-0.03em]">
         {strings["pix.title"]}
       </h1>
-      <p className="mt-[24px] max-w-[810px] text-[33px] leading-[1.45] text-muted">{strings["pix.body"]}</p>
+      <p className="mt-[24px] max-w-[810px] text-[38px] leading-[1.45] text-muted">{strings["pix.body"]}</p>
 
       <div className="mt-[54px] flex flex-col items-center gap-[30px] rounded-[54px] bg-surface px-[54px] pt-[54px] pb-[42px]">
         <div className="relative size-[540px] overflow-hidden rounded-[24px] bg-surface">
@@ -570,14 +570,14 @@ function PixScreen({
           )}
         </div>
         {left && (
-          <span className="rounded-full bg-butter px-[30px] py-[12px] text-[28.5px] font-bold text-detail-text" role="timer">
+          <span className="rounded-full bg-butter px-[30px] py-[12px] text-[33px] font-bold text-detail-text" role="timer">
             {format(strings["pix.expiresIn"], { time: left })}
           </span>
         )}
         {session.copyPaste && (
           <div className="flex w-full flex-col gap-[9px]">
-            <span className="text-[22.5px] font-bold text-muted">{strings["pix.copyPaste"]}</span>
-            <span className="line-clamp-2 font-mono text-[21px] leading-[1.4] break-all text-muted">
+            <span className="text-[26px] font-bold text-muted">{strings["pix.copyPaste"]}</span>
+            <span className="line-clamp-2 font-mono text-[24px] leading-[1.4] break-all text-muted">
               {session.copyPaste}
             </span>
           </div>
@@ -585,21 +585,21 @@ function PixScreen({
       </div>
 
       <div className="mt-auto flex flex-col gap-[21px]">
-        <div className="flex items-center justify-center gap-[21px] pb-[18px] text-[30px] font-bold" role="status">
+        <div className="flex items-center justify-center gap-[21px] pb-[18px] text-[34.5px] font-bold" role="status">
           <span className="size-[36px] animate-spin rounded-full border-[4.5px] border-line border-t-accent" />
           {cancelling ? strings["pay.cancelling"] : strings["pay.waiting"]}
         </div>
         <button
           onClick={onNew}
           disabled={cancelling}
-          className="h-[138px] rounded-full bg-surface text-[31.5px] font-bold disabled:opacity-50"
+          className="h-[138px] rounded-full bg-surface text-[36px] font-bold disabled:opacity-50"
         >
           {strings["pix.new"]}
         </button>
         <button
           onClick={onOther}
           disabled={cancelling}
-          className="h-[138px] rounded-full border-[3px] border-line text-[31.5px] font-bold disabled:opacity-50"
+          className="h-[138px] rounded-full border-[3px] border-line text-[36px] font-bold disabled:opacity-50"
         >
           {strings["pix.other"]}
         </button>
@@ -622,34 +622,34 @@ function TerminalScreen({
 }) {
   return (
     <main className="flex h-full flex-col bg-accent px-[84px] pt-[108px] pb-[72px] text-on-accent">
-      <span className="text-[30px] font-semibold text-on-accent-muted">
+      <span className="text-[34.5px] font-semibold text-on-accent-muted">
         {strings["pay.CARD"]}, {formatMoney(total)}
       </span>
       <h1 className="mt-[27px] font-display text-[108px] leading-[0.98] font-semibold tracking-[-0.03em] whitespace-pre-line">
         {strings["pay.terminalTitle"]}
       </h1>
-      <p className="mt-[30px] max-w-[780px] text-[33px] leading-[1.45] text-on-accent-muted">{strings["pay.terminalBody"]}</p>
+      <p className="mt-[30px] max-w-[780px] text-[38px] leading-[1.45] text-on-accent-muted">{strings["pay.terminalBody"]}</p>
       <div className="mt-auto flex flex-col items-center gap-[54px]">
-        <div className="flex w-[396px] flex-col gap-[24px] rounded-[54px] bg-[#231a16] p-[33px] pb-[78px]">
+        <div className="flex w-[396px] flex-col gap-[24px] rounded-[54px] bg-night p-[33px] pb-[78px]">
           <div className="flex flex-col items-center gap-[12px] rounded-[30px] bg-ground py-[42px] text-ink">
-            <span className="text-[22px] text-muted">{strings["pay.terminalValue"]}</span>
+            <span className="text-[25.5px] text-muted">{strings["pay.terminalValue"]}</span>
             <span className="font-display text-[54px] font-semibold">{formatMoney(total)}</span>
-            <span className="text-[20px] text-muted">{strings["pay.terminalHint"]}</span>
+            <span className="text-[23px] text-muted">{strings["pay.terminalHint"]}</span>
           </div>
           <div className="grid grid-cols-3 gap-[15px]">
             {Array.from({ length: 9 }, (_, i) => (
-              <span key={i} className={`h-[60px] rounded-[18px] ${i === 8 ? "bg-detail-light" : "bg-[#3b2d26]"}`} />
+              <span key={i} className={`h-[60px] rounded-[18px] ${i === 8 ? "bg-accent" : "bg-on-dark/15"}`} />
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-[21px] text-[30px] font-bold" role="status">
-          <span className="size-[36px] animate-spin rounded-full border-[4.5px] border-on-accent/20 border-t-detail-light" />
+        <div className="flex items-center gap-[21px] text-[34.5px] font-bold" role="status">
+          <span className="size-[36px] animate-spin rounded-full border-[4.5px] border-on-accent/20 border-t-on-accent" />
           {status}
         </div>
       </div>
       <div className="mt-[96px] h-[138px]">
         {onCancel && (
-          <button onClick={onCancel} className="h-full w-full rounded-full border-[3px] border-on-accent/40 text-[31.5px] font-bold">
+          <button onClick={onCancel} className="h-full w-full rounded-full border-[3px] border-on-accent/40 text-[36px] font-bold">
             {strings["pay.cancel"]}
           </button>
         )}
@@ -662,13 +662,13 @@ function WorkingScreen({ label }: { label: string }) {
   return (
     <main className="flex h-full flex-col items-center justify-center gap-[42px] bg-ground text-ink" role="status">
       <span className="size-[72px] animate-spin rounded-full border-[6px] border-line border-t-accent" />
-      <span className="text-[36px] font-bold">{label}</span>
+      <span className="text-[41.5px] font-bold">{label}</span>
     </main>
   );
 }
 
 const TONE = {
-  problem: { bg: "bg-danger text-on-accent", path: <path d="M18 6L6 18M6 6l12 12" /> },
+  problem: { bg: "bg-danger text-on-dark", path: <path d="M18 6L6 18M6 6l12 12" /> },
   info: { bg: "bg-butter text-ink", path: <path d="M12 7v6M12 17h.01" /> },
   paid: { bg: "bg-sage text-ink", path: <path d="M5 12.5l4.5 4.5L19 7.5" /> },
 } as const;
@@ -698,7 +698,7 @@ function ProblemScreen({
 }) {
   return (
     <main className="flex h-full flex-col bg-ground px-[84px] pt-[108px] pb-[72px] text-ink">
-      <span className="flex items-center gap-[21px] text-[31.5px] font-bold">
+      <span className="flex items-center gap-[21px] text-[36px] font-bold">
         <span className={`flex size-[66px] items-center justify-center rounded-full ${TONE[tone].bg}`}>
           <svg
             width="30"
@@ -719,23 +719,23 @@ function ProblemScreen({
       <h1 className="mt-auto font-display text-[120px] leading-[0.95] font-semibold tracking-[-0.03em] whitespace-pre-line">
         {title}
       </h1>
-      <p className="mt-[36px] max-w-[810px] text-[33px] leading-[1.45] text-muted">{body}</p>
+      <p className="mt-[36px] max-w-[810px] text-[38px] leading-[1.45] text-muted">{body}</p>
       {note && (
-        <p className="mt-[36px] self-start rounded-[24px] bg-surface px-[36px] py-[24px] font-mono text-[33px] font-bold">
+        <p className="mt-[36px] self-start rounded-[24px] bg-surface px-[36px] py-[24px] font-mono text-[38px] font-bold">
           {note}
         </p>
       )}
       <div className="mt-auto flex flex-col items-center gap-[21px]">
-        <button onClick={primary.onPress} className="h-button w-full rounded-full bg-ink text-[39px] font-bold text-on-accent">
+        <button onClick={primary.onPress} className="h-button w-full rounded-full bg-ink text-[45px] font-bold text-on-dark">
           {primary.label}
         </button>
         {secondary && (
-          <button onClick={secondary.onPress} className="h-[138px] w-full rounded-full bg-surface text-[31.5px] font-bold">
+          <button onClick={secondary.onPress} className="h-[138px] w-full rounded-full bg-surface text-[36px] font-bold">
             {secondary.label}
           </button>
         )}
         {onCancelOrder && (
-          <button onClick={onCancelOrder} className="mt-[24px] text-[28.5px] font-bold text-danger">
+          <button onClick={onCancelOrder} className="mt-[24px] text-[33px] font-bold text-danger">
             {cancelLabel}
           </button>
         )}
@@ -748,7 +748,7 @@ function ProblemScreen({
 function VerifyingScreen({ tag, title, body, slow }: { tag: string; title: string; body: string; slow: string | null }) {
   return (
     <main className="flex h-full flex-col bg-ground px-[84px] pt-[108px] pb-[72px] text-ink">
-      <span className="flex items-center gap-[21px] text-[31.5px] font-bold">
+      <span className="flex items-center gap-[21px] text-[36px] font-bold">
         <span className="flex size-[66px] items-center justify-center rounded-full bg-sage text-ink">
           <svg
             width="30"
@@ -769,10 +769,10 @@ function VerifyingScreen({ tag, title, body, slow }: { tag: string; title: strin
       <h1 className="mt-auto font-display text-[120px] leading-[0.95] font-semibold tracking-[-0.03em] whitespace-pre-line">
         {title}
       </h1>
-      <p className="mt-[36px] max-w-[810px] text-[33px] leading-[1.45] text-muted">{body}</p>
+      <p className="mt-[36px] max-w-[810px] text-[38px] leading-[1.45] text-muted">{body}</p>
       <div className="mt-auto flex min-h-[200px] flex-col items-center gap-[36px]" role="status">
         <span className="size-[72px] animate-spin rounded-full border-[6px] border-line border-t-accent" />
-        {slow && <p className="max-w-[810px] text-center text-[30px] leading-[1.45] font-semibold">{slow}</p>}
+        {slow && <p className="max-w-[810px] text-center text-[34.5px] leading-[1.45] font-semibold">{slow}</p>}
       </div>
     </main>
   );

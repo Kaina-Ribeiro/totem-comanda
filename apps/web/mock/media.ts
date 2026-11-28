@@ -1,4 +1,5 @@
 import { ABIGAIL_MEDIA } from "./v2/seed-abigail.ts";
+import { PASTEL_MEDIA } from "./v2/seed-casa-do-pastel.ts";
 
 // Multipart upload parsing and image size sniffing for POST /v2/admin/media.
 
@@ -51,10 +52,12 @@ export function imageSize(bytes: Buffer): { width: number; height: number } {
 
 const PROTOTYPE = new URL("../../../docs/prototype/assets/", import.meta.url);
 const ABIGAIL = new URL("./media/abigail/", import.meta.url);
+const PASTEL = new URL("./media/casa-do-pastel/", import.meta.url);
 
 /**
  * Media files the mock serves under /media: the prototype's photos
- * (docs/prototype/assets) and Abigail Coffee's (mock/media/abigail). The Core
+ * (docs/prototype/assets), A Casa do Pastel's (mock/media/casa-do-pastel) and
+ * Abigail Coffee's (mock/media/abigail). The Core
  * API will serve uploads the same way.
  */
 export const SEED_MEDIA: Record<string, URL> = {
@@ -77,6 +80,7 @@ export const SEED_MEDIA: Record<string, URL> = {
     }).map(([name, file]) => [name, new URL(file, PROTOTYPE)]),
   ),
   ...Object.fromEntries(ABIGAIL_MEDIA.map((name) => [name, new URL(name, ABIGAIL)])),
+  ...Object.fromEntries(PASTEL_MEDIA.map((name) => [name, new URL(name, PASTEL)])),
 };
 
 /** Content type of a seed media file, by extension. */

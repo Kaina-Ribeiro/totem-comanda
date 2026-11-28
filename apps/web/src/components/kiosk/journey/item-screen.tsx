@@ -62,7 +62,7 @@ export function ItemScreen({
           )}
           <button
             onClick={onBack}
-            className="absolute top-[42px] left-12 flex h-[84px] items-center gap-3 rounded-full bg-surface pr-[33px] pl-[21px] text-[28.5px] font-bold"
+            className="absolute top-[42px] left-12 flex h-[84px] items-center gap-3 rounded-full bg-surface pr-[33px] pl-[21px] text-[33px] font-bold"
           >
             <ChevronLeft size={36} />
             {backLabel}
@@ -74,9 +74,9 @@ export function ItemScreen({
           <div className="flex flex-col gap-6">
             <div className="flex items-baseline justify-between gap-8">
               <h1 className="font-display text-[72px] leading-[1.05] font-semibold tracking-[-0.02em]">{product.name}</h1>
-              <span className="shrink-0 text-[39px] font-bold text-price">{productPrice(product, strings)}</span>
+              <span className="shrink-0 text-[45px] font-bold text-price">{productPrice(product, strings)}</span>
             </div>
-            {product.description && <p className="text-[30px] leading-[1.45] text-muted">{product.description}</p>}
+            {product.description && <p className="text-[34.5px] leading-[1.45] text-muted">{product.description}</p>}
           </div>
 
           {product.groups.map((group) => (
@@ -102,7 +102,7 @@ export function ItemScreen({
         <button
           onClick={() => onSave(draftToLine(product, draft, editing?.guid ?? crypto.randomUUID()))}
           disabled={!ready}
-          className="flex h-button flex-1 items-center justify-center rounded-full bg-accent px-[54px] text-[39px] font-bold text-on-accent transition-opacity disabled:opacity-50"
+          className="flex h-button flex-1 items-center justify-center rounded-full bg-accent px-[54px] text-[45px] font-bold text-on-accent transition-opacity disabled:opacity-50"
         >
           {editing ? strings["item.updateOrder"] : strings["item.addToOrder"]}
         </button>
@@ -145,7 +145,7 @@ function GroupSection({
         <h2 className="font-display text-[45px] font-semibold">
           {group.kind === "SIZE" ? strings["item.size"] : group.name}
         </h2>
-        <span className={`shrink-0 text-[24px] font-bold ${hint.strong ? "text-detail-text" : "text-muted"}`}>{hint.text}</span>
+        <span className={`shrink-0 text-[27.5px] font-bold ${hint.strong ? "text-detail-text" : "text-muted"}`}>{hint.text}</span>
       </div>
 
       {chips ? (
@@ -159,15 +159,15 @@ function GroupSection({
                 onClick={() => onChange(toggleOption(draft, group, option))}
                 disabled={!option.available}
                 aria-pressed={on}
-                className={`flex min-h-[114px] flex-col items-center justify-center rounded-[24px] px-4 py-3 text-center text-[27px] font-bold ${
+                className={`flex min-h-[114px] flex-col items-center justify-center rounded-[24px] px-4 py-3 text-center text-[31px] font-bold ${
                   on ? "bg-accent text-on-accent" : option.available ? "bg-wheat text-ink" : "bg-ground text-muted opacity-75"
                 }`}
               >
                 {option.name}
                 {!option.available ? (
-                  <span className="text-[22px] font-semibold">{strings["item.unavailable"]}</span>
+                  <span className="text-[25.5px] font-semibold">{strings["item.unavailable"]}</span>
                 ) : (
-                  price && <span className="text-[22px] font-semibold opacity-80">{price}</span>
+                  price && <span className="text-[25.5px] font-semibold opacity-80">{price}</span>
                 )}
               </button>
             );
@@ -212,19 +212,19 @@ function OptionRow({
   const price = optionPriceLabel(group, option);
   const ingredient = group.modifierType === "INGR";
   const right: ReactNode = !option.available ? (
-    <span className="ml-auto text-[24px] font-bold text-muted">{strings["item.unavailable"]}</span>
+    <span className="ml-auto text-[27.5px] font-bold text-muted">{strings["item.unavailable"]}</span>
   ) : ingredient && quantity === 0 ? (
-    <span className="ml-auto text-[24px] font-bold text-danger">{format(strings["item.without"], { name: option.name })}</span>
+    <span className="ml-auto text-[27.5px] font-bold text-danger">{format(strings["item.without"], { name: option.name })}</span>
   ) : price ? (
-    <span className="ml-auto text-[25.5px] text-muted">{price}</span>
+    <span className="ml-auto text-[29.5px] text-muted">{price}</span>
   ) : null;
 
   if (option.maxChoices > 1 && option.available) {
     return (
-      <li className="flex h-[114px] items-center justify-between gap-6 border-b border-line text-[30px] font-semibold last:border-0">
+      <li className="flex h-[114px] items-center justify-between gap-6 border-b border-line text-[34.5px] font-semibold last:border-0">
         <span>{option.name}</span>
         <span className="flex items-center gap-6">
-          {price && <span className="text-[25.5px] text-muted">{price}</span>}
+          {price && <span className="text-[29.5px] text-muted">{price}</span>}
           <span className="flex items-center gap-3 rounded-full bg-ground p-2">
             <StepButton
               small
@@ -234,7 +234,7 @@ function OptionRow({
             >
               <Minus size={27} />
             </StepButton>
-            <span className="w-12 text-center text-[30px] font-bold">{quantity}</span>
+            <span className="w-12 text-center text-[34.5px] font-bold">{quantity}</span>
             <StepButton
               small
               label={strings["item.more"]}
@@ -255,7 +255,7 @@ function OptionRow({
         onClick={() => onChange(toggleOption(draft, group, option))}
         disabled={blocked && quantity === 0}
         aria-pressed={quantity > 0}
-        className="flex h-[114px] w-full items-center gap-[27px] text-left text-[30px] font-semibold disabled:opacity-40"
+        className="flex h-[114px] w-full items-center gap-[27px] text-left text-[34.5px] font-semibold disabled:opacity-40"
       >
         <CheckBox on={quantity > 0} />
         <span className={ingredient && quantity === 0 ? "text-muted line-through" : ""}>{option.name}</span>
@@ -269,7 +269,7 @@ function CheckBox({ on }: { on: boolean }) {
   return (
     <span
       className={`flex size-[54px] shrink-0 items-center justify-center rounded-[15px] ${
-        on ? "bg-detail text-on-accent" : "border-[3px] border-[#c9c0b5] bg-surface"
+        on ? "bg-detail text-on-dark" : "border-[3px] border-muted/40 bg-surface"
       }`}
     >
       {on && <Check size={33} strokeWidth={3} />}

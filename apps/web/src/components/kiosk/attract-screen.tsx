@@ -17,7 +17,7 @@ export function AttractScreen({
 }) {
   const t = BUNDLED[language];
   return (
-    <main className="relative flex flex-1 flex-col justify-end overflow-hidden bg-[#2a1c16] text-on-accent">
+    <main className="relative flex flex-1 flex-col justify-end overflow-hidden bg-night text-on-dark">
       <Image
         src={hero}
         alt=""
@@ -27,8 +27,8 @@ export function AttractScreen({
         placeholder="blur"
         className="object-cover object-[42%_50%]"
       />
-      <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(42,28,22,0.95)_0%,rgba(42,28,22,0.75)_30%,rgba(42,28,22,0.12)_58%,rgba(42,28,22,0)_75%)]" />
-      <div className="absolute inset-x-0 top-0 h-[330px] bg-[linear-gradient(to_bottom,rgba(42,28,22,0.55),rgba(42,28,22,0))]" />
+      <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(20,20,20,0.95)_0%,rgba(20,20,20,0.75)_30%,rgba(20,20,20,0.12)_58%,rgba(20,20,20,0)_75%)]" />
+      <div className="absolute inset-x-0 top-0 h-[330px] bg-[linear-gradient(to_bottom,rgba(20,20,20,0.55),rgba(20,20,20,0))]" />
 
       <div className="absolute top-[84px] left-[84px] flex flex-col gap-2">
         {logo ? (
@@ -42,11 +42,11 @@ export function AttractScreen({
             />
           </div>
         ) : (
-          <div className="font-display text-[51px] font-medium italic tracking-[-0.01em]">
+          <div className="font-display text-[51px] font-medium tracking-[-0.01em]">
             {brand}
           </div>
         )}
-        <div className="text-[25.5px] font-semibold text-[#e6dacb]">
+        <div className="text-[29.5px] font-semibold text-on-dark/80">
           {t["attract.brandTagline"]}
         </div>
       </div>
@@ -56,13 +56,13 @@ export function AttractScreen({
           <h1 className="font-display text-[150px] font-semibold leading-[0.94] tracking-[-0.03em] whitespace-pre-line text-balance">
             {t["attract.title"]}
           </h1>
-          <p className="max-w-[810px] text-[37.5px] leading-[1.4] text-[#e6dacb]">
+          <p className="max-w-[810px] text-[43px] leading-[1.4] text-on-dark/80">
             {t["attract.body"]}
           </p>
         </div>
-        <div className="flex h-[180px] items-center justify-between rounded-full bg-on-accent pr-6 pl-[66px] text-ink">
+        <div className="flex h-[180px] items-center justify-between rounded-full bg-accent pr-6 pl-[66px] text-on-accent">
           <span className="text-[48px] font-bold tracking-[-0.01em]">{t["attract.cta"]}</span>
-          <span className="flex size-[132px] items-center justify-center rounded-full bg-accent text-on-accent">
+          <span className="flex size-[132px] items-center justify-center rounded-full bg-ink text-on-dark">
             <svg
               width="57"
               height="57"

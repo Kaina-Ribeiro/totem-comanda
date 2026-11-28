@@ -4,6 +4,11 @@ Approved visual design for the kiosk, 12 screens. `screens/` has a PNG of each; 
 design-tool source (`.dc.html`) for exact sizes, spacing and copy. The source files need the
 design tool's runtime to render, so read them as reference, do not run them.
 
+**Since 28 Nov 2026 (COM-176) the prototype rules the kiosk's layout only.** The kiosk's colours,
+fonts and text sizes are in `docs/pastelaria/SPEC.md` (the look of the first client, A Casa do
+Pastel); the colour tokens and the type scale below describe the back office, the kitchen and the
+original kiosk design.
+
 Interactive version (for people, not agents): https://claude.ai/artifact/FRBZKfuwy1FeUKVXZeeG2G
 
 Canvas size: 720 × 1280. Real screen: 1080 × 1920, so **× 1.5** on every size.

@@ -9,9 +9,9 @@ import { guestMenu, validateCatalogue } from "./menu";
 import { ABIGAIL_CATEGORY_IDS, ABIGAIL_MEDIA } from "./seed-abigail";
 import { v2 } from "./state";
 
-describe("Abigail Coffee demo menu (MOCK_MENU unset)", () => {
+describe("Abigail Coffee demo menu (MOCK_MENU=abigail)", () => {
   beforeEach(() => {
-    delete process.env.MOCK_MENU;
+    process.env.MOCK_MENU = "abigail";
     applyScenario("afternoon");
   });
   afterEach(() => {

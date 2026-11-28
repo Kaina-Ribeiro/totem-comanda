@@ -60,8 +60,8 @@ export function MenuScreen({
     <div className="flex h-full flex-col bg-ground text-ink">
       <header className="flex shrink-0 items-center justify-between px-12 pt-[42px] pb-[30px]">
         <div className="flex items-center gap-[30px]">
-          <div className="font-display text-[39px] font-medium italic">{brand}</div>
-          <span className="flex h-[72px] items-center rounded-full bg-surface px-[27px] text-[25.5px] font-bold">
+          <div className="font-display text-[45px] font-medium">{brand}</div>
+          <span className="flex h-[72px] items-center rounded-full bg-surface px-[27px] text-[29.5px] font-bold">
             {strings["menu.dineIn"]}
           </span>
         </div>
@@ -84,8 +84,8 @@ export function MenuScreen({
                 key={s.id}
                 onClick={() => onPickSection(s.id)}
                 aria-pressed={on}
-                className={`flex min-h-[108px] w-full items-center gap-[18px] rounded-[27px] px-[21px] text-left text-[27px] ${
-                  on ? `${sTint} font-extrabold text-ink` : "font-semibold text-muted"
+                className={`flex min-h-[108px] w-full items-center gap-[18px] rounded-[27px] px-[21px] text-left text-[29px] ${
+                  on ? "bg-accent font-extrabold text-on-accent" : "font-semibold text-muted"
                 }`}
               >
                 <span className={`size-[15px] shrink-0 rounded-full ${sTint} shadow-[inset_0_0_0_1.5px_rgba(43,33,28,0.15)]`} />
@@ -98,12 +98,12 @@ export function MenuScreen({
         <main className="flex min-w-0 flex-1 flex-col gap-9 overflow-y-auto rounded-tl-[48px] bg-surface pt-12 pr-[42px] pb-12 pl-12">
           <div className="flex items-baseline justify-between gap-6">
             <h1 className="font-display text-[72px] font-semibold tracking-[-0.02em]">{section?.name}</h1>
-            <div className="shrink-0 text-[25.5px] font-semibold text-muted">
+            <div className="shrink-0 text-[29.5px] font-semibold text-muted">
               {count === 1 ? strings["menu.option"] : format(strings["menu.options"], { n: count })}
             </div>
           </div>
-          {section?.description && <p className="-mt-6 text-[28.5px] text-muted">{section.description}</p>}
-          {!section && <p className="text-[30px] text-muted">{strings["menu.empty"]}</p>}
+          {section?.description && <p className="-mt-6 text-[33px] text-muted">{section.description}</p>}
+          {!section && <p className="text-[34.5px] text-muted">{strings["menu.empty"]}</p>}
           {section && (
             <SectionGrid
               section={section}
@@ -124,14 +124,14 @@ export function MenuScreen({
           className="flex h-button w-full items-center justify-between rounded-full bg-accent px-[66px] text-on-accent transition-opacity disabled:opacity-60"
         >
           <span className="flex flex-col items-start gap-[3px]">
-            <span className="text-[24px] font-semibold text-on-accent-muted">
+            <span className="text-[27.5px] font-semibold text-on-accent-muted">
               {units === 0
                 ? strings["basketBar.empty"]
                 : units === 1
                   ? strings["basketBar.item"]
                   : format(strings["basketBar.items"], { n: units })}
             </span>
-            <span className="text-[39px] font-bold">{strings["basketBar.cta"]}</span>
+            <span className="text-[45px] font-bold">{strings["basketBar.cta"]}</span>
           </span>
           {units > 0 && shown !== null && (
             <span
@@ -237,7 +237,7 @@ function ProductCell({
             <span className="font-display text-[96px] font-semibold text-ink/25">{product.name.charAt(0)}</span>
           )}
           {off ? (
-            <span className="absolute top-[18px] left-[18px] rounded-[18px] bg-surface px-[18px] py-[9px] text-[21px] font-bold text-muted">
+            <span className="absolute top-[18px] left-[18px] rounded-[18px] bg-surface px-[18px] py-[9px] text-[24px] font-bold text-muted">
               {strings["menu.unavailable"]}
             </span>
           ) : (
@@ -245,8 +245,8 @@ function ProductCell({
           )}
         </div>
         <div className={`flex flex-col gap-[6px] ${off ? "" : "pr-[81px]"}`}>
-          <div className={`text-[30px] leading-[1.2] font-bold ${off ? "text-muted" : ""}`}>{product.name}</div>
-          <div className={`text-[28.5px] font-semibold ${off ? "text-muted" : "text-price"}`}>
+          <div className={`text-[34.5px] leading-[1.2] font-bold ${off ? "text-muted" : ""}`}>{product.name}</div>
+          <div className={`text-[33px] font-semibold ${off ? "text-muted" : "text-price"}`}>
             {off ? strings["menu.unavailable"] : productPrice(product, strings)}
           </div>
         </div>
@@ -255,7 +255,7 @@ function ProductCell({
         <button
           onClick={onAdd}
           aria-label={format(strings["menu.add"], { name: product.name })}
-          className="absolute top-[258px] right-0 flex size-[66px] items-center justify-center rounded-full border-[3px] border-ink bg-surface"
+          className="absolute top-[258px] right-0 flex size-[66px] items-center justify-center rounded-full bg-accent text-on-accent"
         >
           <Plus size={30} strokeWidth={2.6} />
         </button>
@@ -270,7 +270,7 @@ export function Badges({ badges, large }: { badges: Badge[]; large?: boolean }) 
       {badges.map((badge) => (
         <span
           key={badge.id}
-          className={`font-bold ${large ? "rounded-[18px] px-[21px] py-[10px] text-[24px]" : "rounded-[18px] px-[18px] py-[9px] text-[21px]"}`}
+          className={`font-bold ${large ? "rounded-[18px] px-[21px] py-[10px] text-[27.5px]" : "rounded-[18px] px-[18px] py-[9px] text-[24px]"}`}
           style={{ color: badge.textColour, backgroundColor: badge.backgroundColour }}
         >
           {badge.name}
