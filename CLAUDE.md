@@ -25,8 +25,15 @@ it as "the Core API". The contract itself does not depend on the language.
 
 **Where it stands (11 Nov 2026, `v0.4.9` in prod, `release/v0.5` open):** the kiosk, the kitchen screen, the back office and the
 BFF are built and run end to end against the stateful mock, on contract `2.0.0` (64 operations, all
-answered by the mock through Prism). The Core API is not started. Next: Bruno implements the
-contract, then `CORE_API_URL` points at it instead of the mock (`contract/README.md`, "Back end").
+answered by the mock through Prism).
+
+**Core API (28 Nov 2026):** Bruno's first cut is running on `itodev` (app `comanda/itodev/core-api`)
+and the `itodev` `web` app points at it; prod still runs on the mock. It serves 45 of the 64
+operations: the order flow (menu, basket, simulated payment, order, kitchen, daily report) and the
+menu editor passed there end to end. Left for the first version, on Bruno's side: badges, device
+management and coupons (`docs/plans/core-api-first-version.md`). Left out of the first version
+(Kai and Bruno, 28 Nov 2026): store pace, forcing a menu, closing the day and owner cancel; the app
+hides their controls where `CORE_UNSERVED` names them (below, "Working agreements").
 
 Talk to Kai in Brazilian Portuguese, casual and direct. Code, comments, commits and docs in English.
 
@@ -236,6 +243,14 @@ npm run typecheck && npm run lint && npm test
   menu through those readers (`MOCK_API_URL=http://localhost:4010` runs it through Prism). Catalogue
   saves go through `attemptCatalogue()` (`src/lib/admin/catalogue.ts`), which lists each
   `MENU_INVALID` rule by entity name.
+- What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
+  (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, separated by
+  commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
+  deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
+  brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,
+  `asDevice` or `connection()`), never in a prerendered shell: the build has no such variable.
+  A client component gets the answer as a prop (`KitchenBoard`'s `unserved`). A new control for an
+  operation the Core API lacks goes behind a name in that list, not behind a new variable.
 - Back office loading (COM-140, COM-141): a page part that loads data goes in
   `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
   `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a
@@ -318,8 +333,11 @@ Follow these rules exactly. If a request conflicts with them, stop and say which
   without answers are accepted. The itodev volume is not needed and stays only until Kai removes
   it in the Cubeship panel (no tool removes a volume).
   `DEPLOY_TEST_APPS="comanda/itodev/mock comanda/itodev/web"`, so every new rc deploys there by
-  itself (mock first). `web` reaches `http://cubeship-comanda-itodev-mock:4010`/`:4020`, has its own
-  `DEVICE_COOKIE_SECRET`, and `mock` runs with `MOCK_AUTO_DEVICES=1`.
+  itself (mock first). `web` has its own `DEVICE_COOKIE_SECRET`. Since 28 Nov 2026 it reaches the
+  Core API (`comanda/itodev/core-api`, internal host `cubeship-comanda-itodev-core-api`, port 8080,
+  deployed by Bruno from his own repository, not by this flow) instead of the mock, so a browser
+  pairs at `/setup` with the Core API's seeded devices (the README's test logins) and
+  `MOCK_AUTO_DEVICES` no longer applies; the `mock` app still deploys there and is unused.
 - `v0.1.0` is an annotated tag created by hand (Kai, 30 Oct 2026) on `b230cce`, before this flow;
   it has no rc, so the gate refuses it for prod.
 

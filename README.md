@@ -139,6 +139,7 @@ Set in `apps/web/.env.local`. `.env.example` has every one with a comment.
 | `CORE_STREAM_URL` | `http://localhost:4020` | Where the kitchen event stream is opened. Defaults to `CORE_API_URL` |
 | `MOCK_CONTROL_URL` | `http://localhost:4020/__mock` | Control endpoint of the mock, for `/dev/mock` and the pairing buttons. Development only |
 | `DEV_DEVICE_ID`, `DEV_DEVICE_SECRET` | `KIOSK-TBT-001`, empty | Device used by `/api/dev/core`, a development smoke test. Optional |
+| `CORE_UNSERVED` | not set | What the Core API does not serve yet, separated by commas: `pace`, `force-menu`, `close-day`, `cancel-order`. The app hides those controls. Optional |
 
 `CORE_MEDIA_URL` and `CORE_STREAM_URL` exist only because Prism cannot pass pictures or a stream
 through. With the mock they point past Prism, at the mock's own port.
@@ -155,10 +156,18 @@ When a Core API is running (say on port 8080), no code changes. In `.env.local`:
 
 1. Set `CORE_API_URL=http://localhost:8080`.
 2. Remove `CORE_MEDIA_URL`, `CORE_STREAM_URL` and `MOCK_CONTROL_URL`.
-3. Restart `npm run dev`.
+3. Set `CORE_UNSERVED` to what that Core API does not serve yet. For Bruno's first cut:
+   `CORE_UNSERVED=pace,force-menu,close-day,cancel-order`. The app then leaves out the pace
+   controls (home, store and kitchen), "Forçar" on the menus page, "Encerrar o dia" and
+   "Cancelar pedido" on the kitchen screen, instead of showing buttons that fail.
+4. Restart `npm run dev`.
 
-Without the mock there are no pairing buttons: sign in to `/admin` with an owner that exists in the
-Core API, create the devices there, and pair each browser at `/setup`.
+Without the mock there are no pairing buttons: pair each browser at `/setup` with a device that
+exists in the Core API, and sign in to `/admin` with its owner. Bruno's first cut has no device
+management yet, so its devices and owner come from its seed (the same test logins as above).
+
+This is how the `itodev` stage runs since 28 Nov 2026: its `web` app points at the Core API app
+`comanda/itodev/core-api`.
 
 To have every call checked against the contract while the Core API is being built, put Prism
 between the two and point `CORE_API_URL` at Prism instead (port 4010 below):

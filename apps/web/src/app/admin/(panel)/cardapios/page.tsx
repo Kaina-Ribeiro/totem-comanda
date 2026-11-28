@@ -8,6 +8,7 @@ import { type AdminMenu, type Hours, readHours, readMenu, type Section } from "@
 import { type FormState, load, saveBoth, text } from "@/lib/admin/form";
 import { asOwner } from "@/lib/admin/session";
 import { coreApi } from "@/lib/core/client";
+import { isServed } from "@/lib/core/served";
 
 const FORCE_HOURS = [1, 2, 4, 8];
 
@@ -119,10 +120,12 @@ async function MenuList() {
   });
   if ("error" in loaded) return <LoadError message={loaded.error} />;
   const { menus, sections } = loaded.data;
+  // Read per request, after the owner calls above (COM-177).
+  const canForce = isServed("force-menu");
   return (
     <div className="flex flex-col gap-4">
       {menus.map(({ menu, windows }) => (
-        <MenuCard key={menu.id} menu={menu} windows={windows} sections={sections} />
+        <MenuCard key={menu.id} menu={menu} windows={windows} sections={sections} canForce={canForce} />
       ))}
     </div>
   );
@@ -134,7 +137,18 @@ const untilFormat = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 });
 
-function MenuCard({ menu, windows, sections }: { menu: AdminMenu; windows: Hours[]; sections: Section[] }) {
+function MenuCard({
+  menu,
+  windows,
+  sections,
+  canForce,
+}: {
+  menu: AdminMenu;
+  windows: Hours[];
+  sections: Section[];
+  /** False when the Core API does not serve forcing a menu: the form is left out. */
+  canForce: boolean;
+}) {
   const names = new Map(sections.map((s) => [s.id, s.name]));
   return (
     <Card className="flex flex-col gap-5">
@@ -164,26 +178,28 @@ function MenuCard({ menu, windows, sections }: { menu: AdminMenu; windows: Hours
         </div>
       </ActionForm>
 
-      <ActionForm action={forceMenu} className="flex flex-wrap items-end gap-3 border-t border-line pt-4">
-        <input type="hidden" name="menuId" value={menu.id} />
-        <Field label="Forçar este cardápio agora por">
-          <select name="hours" defaultValue={2} className={inputClass}>
-            {FORCE_HOURS.map((h) => (
-              <option key={h} value={h}>
-                {h} h
-              </option>
-            ))}
-          </select>
-        </Field>
-        <SubmitButton variant="secondary" name="intent" value="force">
-          Forçar
-        </SubmitButton>
-        {menu.forcedUntil && (
-          <SubmitButton variant="secondary" name="intent" value="clear">
-            Voltar ao horário
+      {canForce && (
+        <ActionForm action={forceMenu} className="flex flex-wrap items-end gap-3 border-t border-line pt-4">
+          <input type="hidden" name="menuId" value={menu.id} />
+          <Field label="Forçar este cardápio agora por">
+            <select name="hours" defaultValue={2} className={inputClass}>
+              {FORCE_HOURS.map((h) => (
+                <option key={h} value={h}>
+                  {h} h
+                </option>
+              ))}
+            </select>
+          </Field>
+          <SubmitButton variant="secondary" name="intent" value="force">
+            Forçar
           </SubmitButton>
-        )}
-      </ActionForm>
+          {menu.forcedUntil && (
+            <SubmitButton variant="secondary" name="intent" value="clear">
+              Voltar ao horário
+            </SubmitButton>
+          )}
+        </ActionForm>
+      )}
 
       <div className="border-t border-line pt-4">
         <DeleteButton kind="menu" id={menu.id} label="Apagar cardápio" />

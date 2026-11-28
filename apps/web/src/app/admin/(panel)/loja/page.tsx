@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { connection } from "next/server";
 import Image from "next/image";
 
 import { ActionForm, SubmitButton } from "@/components/admin/form";
@@ -15,6 +16,7 @@ import { attempt, checked, type FormState, load, text } from "@/lib/admin/form";
 import { uploadImage } from "@/lib/admin/media";
 import { asOwner } from "@/lib/admin/session";
 import { coreApi } from "@/lib/core/client";
+import { isServed } from "@/lib/core/served";
 import type { components } from "@/lib/core-api";
 
 type Language = components["schemas"]["LanguageCode"];
@@ -91,10 +93,24 @@ export default function StorePage() {
       <Streamed fallback={<FormSkeleton cards={1} />}>
         <StoreForm />
       </Streamed>
-      <Streamed fallback={<FormSkeleton cards={1} fields={3} />}>
-        <WaitTimesForm />
+      <Streamed fallback={null}>
+        <WaitTimes />
       </Streamed>
     </>
+  );
+}
+
+/**
+ * The wait times card, left out when the Core API does not serve the pace (COM-177). The
+ * variable is read per request, so the page's shell holds neither the card nor its skeleton.
+ */
+async function WaitTimes() {
+  await connection();
+  if (!isServed("pace")) return null;
+  return (
+    <Streamed fallback={<FormSkeleton cards={1} fields={3} />}>
+      <WaitTimesForm />
+    </Streamed>
   );
 }
 
