@@ -167,3 +167,76 @@ describe("KitchenBoard orders on contract v2 (COM-148)", () => {
     expect(screen.getByRole("region", { name: "Preparando" }).textContent).toContain("42");
   });
 });
+
+describe("KitchenBoard features the Core API does not serve (COM-177)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.resetAllMocks();
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })),
+    );
+    actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const order = {
+    number: "20261110-0042",
+    customerCheckNumber: "42",
+    orderType: "DINEIN" as const,
+    status: "PAID" as const,
+    version: 1,
+    placedAt: new Date().toISOString(),
+    history: [{ status: "PAID" as const, at: new Date().toISOString(), by: "KIOSK" as const }],
+    basketId: "B-1",
+    subTotal: 12,
+    tax: 0,
+    total: 12,
+    orderItems: [{ id: "it-pastel-carne", name: "Pastel de Carne", quantity: 1 }],
+  };
+
+  function renderBoard(unserved?: ("pace" | "force-menu" | "close-day" | "cancel-order")[]) {
+    render(
+      <KitchenBoard
+        initial={[order]}
+        initialCollected={[]}
+        initialPace={pace("NORMAL", "2026-11-05T10:00:00Z")}
+        unserved={unserved}
+      />,
+    );
+    act(() => FakeEventSource.last!.onopen?.());
+  }
+  const openOrder = () => act(() => screen.getByRole("button", { name: "Abrir pedido 42" }).click());
+
+  it("shows the pace, close the day and cancel order when every feature is served", () => {
+    renderBoard();
+    openOrder();
+    expect(screen.queryByRole("button", { name: /Ritmo normal/ })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Encerrar o dia" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /Cancelar pedido/ })).not.toBeNull();
+  });
+
+  it("hides the pace button when the Core API does not serve the pace", () => {
+    renderBoard(["pace"]);
+    expect(screen.queryByRole("button", { name: /Ritmo/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Encerrar o dia" })).not.toBeNull();
+  });
+
+  it("hides close the day when the Core API does not serve it", () => {
+    renderBoard(["close-day"]);
+    expect(screen.queryByRole("button", { name: "Encerrar o dia" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ritmo normal/ })).not.toBeNull();
+  });
+
+  it("hides cancel order in the order drawer when the Core API does not serve it", () => {
+    renderBoard(["cancel-order"]);
+    openOrder();
+    const drawer = screen.getAllByRole("dialog").find((d) => d.textContent?.includes("Pastel de Carne"));
+    expect(drawer).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Cancelar pedido/ })).toBeNull();
+  });
+});

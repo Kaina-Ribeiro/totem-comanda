@@ -1,0 +1,36 @@
+/**
+ * Parts of the contract the Core API in this environment does not serve yet (COM-177).
+ * `CORE_UNSERVED` names them, separated by commas or spaces; the app then hides their
+ * controls instead of showing buttons that fail. Nothing is deleted: with the variable
+ * unset (the mock serves all 64 operations) every screen is as before, and taking a
+ * name out of the list brings its controls back.
+ *
+ * Read it on the server, per request (after a dynamic call such as `asOwner` or
+ * `connection()`), never in a prerendered shell: the build has no such variable.
+ */
+export const FEATURES = [
+  /** `PUT /v2/admin/pace`, `PUT /v2/admin/pace/wait-minutes`, `PUT /v2/kitchen/pace`. */
+  "pace",
+  /** `POST` and `DELETE /v2/admin/menus/{menuId}/force`. */
+  "force-menu",
+  /** `POST /v2/kitchen/close-day`. */
+  "close-day",
+  /** `POST /v2/admin/orders/{number}/cancel`. */
+  "cancel-order",
+] as const;
+
+export type Feature = (typeof FEATURES)[number];
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+const isFeature = (name: string): name is Feature => (FEATURES as readonly string[]).includes(name);
+
+/** The features `CORE_UNSERVED` names, in the order written. Unknown names are ignored. */
+export function unservedFeatures(env: Env = process.env): Feature[] {
+  return (env.CORE_UNSERVED ?? "").split(/[\s,]+/).filter(isFeature);
+}
+
+/** False when this environment's Core API does not serve `feature`. */
+export function isServed(feature: Feature, env: Env = process.env): boolean {
+  return !unservedFeatures(env).includes(feature);
+}

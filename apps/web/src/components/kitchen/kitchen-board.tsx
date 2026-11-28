@@ -25,6 +25,7 @@ import {
 } from "@/lib/kitchen/board";
 import { closeDayError, closedDayLabel } from "@/lib/kitchen/close-day";
 import { applyCollected } from "@/lib/kitchen/collected";
+import type { Feature } from "@/lib/core/served";
 import { kitchenLines, type KitchenOrder } from "@/lib/kitchen/order";
 import { newerPace } from "@/lib/kitchen/pace";
 
@@ -88,13 +89,17 @@ export function KitchenBoard({
   initial,
   initialCollected,
   initialPace,
+  unserved = [],
 }: {
   initial: KitchenOrder[];
   /** Today's collected orders, newest first ("Retirados", G-K7). */
   initialCollected: KitchenOrder[];
   /** Null when Go did not answer; the header then shows a plain "Ritmo". */
   initialPace: StorePace | null;
+  /** What this Core API does not serve yet (COM-177): its controls are left out. */
+  unserved?: readonly Feature[];
 }) {
+  const serves = (feature: Feature) => !unserved.includes(feature);
   const [orders, setOrders] = useState(initial);
   const [collected, setCollected] = useState(initialCollected);
   const [live, setLive] = useState(true);
@@ -474,22 +479,26 @@ export function KitchenBoard({
           })}
         </nav>
         <div className="flex items-center gap-2.5">
-          <PaceButton
-            pace={pace}
-            onPress={() => {
-              setPaceError(null);
-              setPaceOpen(true);
-              void reloadPace();
-            }}
-          />
+          {serves("pace") && (
+            <PaceButton
+              pace={pace}
+              onPress={() => {
+                setPaceError(null);
+                setPaceOpen(true);
+                void reloadPace();
+              }}
+            />
+          )}
           <SoundButton on={alert.soundOn} onPress={alert.openDialog} />
-          <CloseDayButton
-            disabled={orders.length === 0}
-            onPress={() => {
-              setCloseError(null);
-              setCloseOpen(true);
-            }}
-          />
+          {serves("close-day") && (
+            <CloseDayButton
+              disabled={orders.length === 0}
+              onPress={() => {
+                setCloseError(null);
+                setCloseOpen(true);
+              }}
+            />
+          )}
           <button
             onClick={refreshNow}
             disabled={refreshing}
@@ -600,15 +609,17 @@ export function KitchenBoard({
           busy={pending && busy === opened.number}
           onClose={() => openOrder(null)}
           footnote={
-            <button
-              onClick={() => {
-                setCancelError(null);
-                setCancelling(opened);
-              }}
-              className="self-start rounded-xl px-1 py-2 text-[15px] font-extrabold text-danger underline-offset-4 transition-colors hover:underline active:text-detail-text"
-            >
-              Não dá para fazer? Cancelar pedido
-            </button>
+            serves("cancel-order") && (
+              <button
+                onClick={() => {
+                  setCancelError(null);
+                  setCancelling(opened);
+                }}
+                className="self-start rounded-xl px-1 py-2 text-[15px] font-extrabold text-danger underline-offset-4 transition-colors hover:underline active:text-detail-text"
+              >
+                Não dá para fazer? Cancelar pedido
+              </button>
+            )
           }
           lineAction={(line, index) => (
             <SoldOutButton
