@@ -17,8 +17,8 @@
 | 1 · contract + mock (COM-179) | 1. Contract 2.1.0 | ✅ done |
 | 1 | 2. Mock: tables, `PLACED`, table orders | ✅ done |
 | 1 | 3. Smoke, docs, PR A | ✅ done (approved by Bruno and Luiz, Kai, 28 Nov 2026) |
-| 2 · kitchen (COM-180) | 4. Kitchen rules | ⏳ pending |
-| 2 | 5. Kitchen screens, PR B | ⏳ pending |
+| 2 · kitchen (COM-180) | 4. Kitchen rules | ✅ done |
+| 2 | 5. Kitchen screens, PR B | ✅ done (PR B into `release/v0.8`) |
 | 3 · back office (COM-181) | 6. Table list rules | ⏳ pending |
 | 3 | 7. "Mesas" page, PR C | ⏳ pending |
 | 4 · real Core API | 8. Run on itodev against Bruno's cut | ⏳ blocked on Bruno |
@@ -229,7 +229,7 @@ Branch: `git switch -c feat/COM-180-kitchen-table-orders feat/COM-179-contract-w
   - `board.ts`: `type Column = (typeof COLUMNS)[number]`; `columnOf(status: KitchenOrder["status"]): Column | null` (`PLACED` and `PAID` → `"PAID"`, `PREPARING`, `READY` → themselves, anything else → `null`). `COLUMNS` and `NEXT_STATUS` keep their keys.
   - `order.ts`: `tableLabel(order: KitchenOrder): string | null` (`"Mesa 7"`); `orderLabel(order: KitchenOrder): string` (`"Mesa 7, pedido 43"` or `"Pedido 43"`).
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
 
 ```ts
 // board.test.ts
@@ -271,16 +271,16 @@ expect(historyRows(table, Date.parse(at("10:33"))).at(-1)).toMatchObject({ time:
 // production.test.ts: an order("1", "PLACED", [line]) counts in scope "new" and in scope "open"
 ```
 
-- [ ] **Step 2: Run.** `npm test -- src/lib/kitchen` → the new assertions fail.
+- [x] **Step 2: Run.** `npm test -- src/lib/kitchen` → the new assertions fail.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `board.ts`: `columnOf`; `applyOrder` drops when `columnOf(order.status) === null`; `movedLabel` builds on `orderLabel` (lower-case "pedido" after a table, as the tests show).
   - `detail.ts`: `RANK.PLACED = 0`; first entry: `PLACED` → "Lançado pelo garçom", `PAID` → "Pago no totem"; the "Agora" row when `columnOf(order.status)` is `"PAID"` or `"PREPARING"`; `timesLine` starts with "Lançado pelo garçom às" when the order has a `tableNumber`.
   - `production.ts`: filter by `columnOf(o.status)` instead of `o.status`.
 
-- [ ] **Step 4: Run.** `npm test -- src/lib/kitchen` → pass.
+- [x] **Step 4: Run.** `npm test -- src/lib/kitchen` → pass.
 
-- [ ] **Step 5: Commit.** `git commit -am "feat(COM-180): treat a table order like a paid one on the board"`
+- [x] **Step 5: Commit.** `git commit -am "feat(COM-180): treat a table order like a paid one on the board"`
 
 ### Task 5: Kitchen screens
 
@@ -291,24 +291,24 @@ expect(historyRows(table, Date.parse(at("10:33"))).at(-1)).toMatchObject({ time:
 **Interfaces:**
 - Consumes: `columnOf`, `NEXT_STATUS`, `tableLabel`, `orderLabel`, `movedLabel` (Task 4).
 
-- [ ] **Step 1: Failing tests** in `kitchen-board.test.tsx`, with the file's own order fixture plus `status: "PLACED"`, `tableNumber: "7"`, `history: [{ status: "PLACED", by: "WAITER" }]` and no `basketId`:
+- [x] **Step 1: Failing tests** in `kitchen-board.test.tsx`, with the file's own order fixture plus `status: "PLACED"`, `tableNumber: "7"`, `history: [{ status: "PLACED", by: "WAITER" }]` and no `basketId`:
   - the card is inside the region named "Novos" and shows the text "Mesa 7";
   - "Começar" calls `moveOrder` with that number and `"PREPARING"`;
   - opening it shows a dialog named "Mesa 7, pedido 43", the text "Lançado pelo garçom", and no "Cancelar pedido" button, while a kiosk order still has it;
   - a table order that arrives after the first render raises the new-order alert, the way the existing new-order test does for `PAID`.
 
-- [ ] **Step 2: Run.** `npm test -- kitchen-board` → the four fail.
+- [x] **Step 2: Run.** `npm test -- kitchen-board` → the four fail.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `kitchen-board.tsx`: column lists and `newPaid` use `columnOf(o.status)`; `advance` reads `NEXT_STATUS[columnOf(order.status)]`; the "voltou para Prontos" toast uses `orderLabel(moved)`; the `footnote` is rendered only when `serves("cancel-order") && !opened.tableNumber`.
   - `order-card.tsx`: `column = columnOf(order.status)`; when `tableLabel(order)`, a strip under the band (full width, `bg-chip text-ink`, 28 px bold, 44 px tall); `aria-label` becomes `` `Abrir ${orderLabel(order).toLowerCase()}` `` ("Abrir mesa 7, pedido 43").
   - `order-drawer.tsx`: `column = columnOf(order.status)`; `aria-label={orderLabel(order)}`; the table as the first chip (`bg-ink text-on-dark`).
 
-- [ ] **Step 4: Run.** `npm test -- src/components/kitchen src/lib/kitchen` → pass. `npm run typecheck && npm run lint` → pass.
+- [x] **Step 4: Run.** `npm test -- src/components/kitchen src/lib/kitchen` → pass. `npm run typecheck && npm run lint` → pass.
 
-- [ ] **Step 5: See it.** `npm run mock`, `npm run dev`, pair the browser as "Cozinha", then `npm run mock:orders -- 2` and `npm run mock:orders -- 2 --table 7`. Screenshot the board at 1280 and 1920 px wide with: a new table order, a late one (`POST /__mock/kitchen/backdate`, 12 min), a ready one, and the open drawer. Check: no overflow in the band, the strip reads from a step away, the kiosk cards did not change. Fix what is off, then send the screenshots to Kai.
+- [x] **Step 5: See it.** `npm run mock`, `npm run dev`, pair the browser as "Cozinha", then `npm run mock:orders -- 2` and `npm run mock:orders -- 2 --table 7`. Screenshot the board at 1280 and 1920 px wide with: a new table order, a late one (`POST /__mock/kitchen/backdate`, 12 min), a ready one, and the open drawer. Check: no overflow in the band, the strip reads from a step away, the kiosk cards did not change. Fix what is off, then send the screenshots to Kai.
 
-- [ ] **Step 6: Commit, and PR B once PR A has merged** (rebase as in Global Constraints). `CLAUDE.md`, Design section: one line on the "Mesa N" strip and `columnOf`. PR description lists what the cook sees.
+- [x] **Step 6: Commit, and PR B once PR A has merged** (rebase as in Global Constraints). `CLAUDE.md`, Design section: one line on the "Mesa N" strip and `columnOf`. PR description lists what the cook sees.
 
 ---
 
