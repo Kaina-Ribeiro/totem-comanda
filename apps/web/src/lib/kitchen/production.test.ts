@@ -71,4 +71,10 @@ describe("productionTotals", () => {
       ["item-espresso", 1],
     ]);
   });
+
+  it("counts a table order as a new one", () => {
+    const placed = [order("1", "PLACED", [[1, "Pastel de carne", []]])];
+    expect(productionTotals(placed, "new").orders).toEqual(["1"]);
+    expect(productionTotals(placed, "open").orders).toEqual(["1"]);
+  });
 });

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { kitchenLines, type KitchenOrder, readyAt, updatedAt } from "./order";
+import {
+  kitchenLines,
+  type KitchenOrder,
+  orderLabel,
+  readyAt,
+  tableLabel,
+  updatedAt,
+} from "./order";
 
 type Line = NonNullable<KitchenOrder["orderItems"]>[number];
 
@@ -93,5 +100,19 @@ describe("order times", () => {
   it("readyAt is the last READY while the order is ready", () => {
     expect(readyAt({ ...order([], history), status: "READY" })).toBe("2026-11-10T12:09:00Z");
     expect(readyAt({ ...order([], history), status: "PREPARING" })).toBeNull();
+  });
+});
+
+describe("table labels", () => {
+  it("names the table of a table order only", () => {
+    expect(tableLabel(order([]))).toBeNull();
+    expect(tableLabel({ ...order([]), tableNumber: "7" })).toBe("Mesa 7");
+  });
+
+  it("puts the table before the order number", () => {
+    expect(orderLabel(order([]))).toBe("Pedido 42");
+    expect(orderLabel({ ...order([]), tableNumber: "7", customerCheckNumber: "43" })).toBe(
+      "Mesa 7, pedido 43",
+    );
   });
 });

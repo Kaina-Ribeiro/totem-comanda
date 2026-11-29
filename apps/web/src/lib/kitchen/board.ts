@@ -1,9 +1,21 @@
 import type { components } from "@/lib/core-api";
 
-import type { KitchenOrder } from "./order";
+import { type KitchenOrder, orderLabel } from "./order";
 
-/** Statuses the board shows, in column order. COLLECTED leaves the board. */
+/** The board's columns, in order, named by status. COLLECTED leaves the board. */
 export const COLUMNS = ["PAID", "PREPARING", "READY"] as const;
+export type Column = (typeof COLUMNS)[number];
+
+/**
+ * The column an order sits in. A table order (PLACED, sent by a waiter and
+ * paid when its check closes) waits in Novos with the paid kiosk orders. A
+ * status the board does not show, or does not know yet (a later contract),
+ * has no column, so the order leaves the board instead of breaking it.
+ */
+export function columnOf(status: KitchenOrder["status"]): Column | null {
+  if (status === "PLACED") return "PAID";
+  return (COLUMNS as readonly string[]).includes(status) ? (status as Column) : null;
+}
 
 const byPlacedAt = (a: KitchenOrder, b: KitchenOrder) =>
   Date.parse(a.placedAt) - Date.parse(b.placedAt);
@@ -11,7 +23,7 @@ const byPlacedAt = (a: KitchenOrder, b: KitchenOrder) =>
 /** The board after an event or a status answer: upsert, drop collected, oldest first. */
 export function applyOrder(orders: KitchenOrder[], order: KitchenOrder): KitchenOrder[] {
   const rest = orders.filter((o) => o.number !== order.number);
-  if (!(COLUMNS as readonly string[]).includes(order.status)) return rest;
+  if (columnOf(order.status) === null) return rest;
   return [...rest, order].sort(byPlacedAt);
 }
 
@@ -74,10 +86,13 @@ export const NEXT_STATUS = {
 /** One step back (plan decision 2): only these two, and only the same business day (Go checks). */
 export const PREVIOUS_STATUS = { READY: "PREPARING", COLLECTED: "READY" } as const;
 
-/** Toast after a move that can be undone (prototype K1): "Pedido 38 retirado". */
+/**
+ * Toast after a move that can be undone (prototype K1): "Pedido 38 retirado",
+ * "Mesa 7, pedido 43 pronto".
+ */
 export function movedLabel(order: KitchenOrder): string | null {
-  if (order.status === "READY") return `Pedido ${order.customerCheckNumber} pronto`;
-  if (order.status === "COLLECTED") return `Pedido ${order.customerCheckNumber} retirado`;
+  if (order.status === "READY") return `${orderLabel(order)} pronto`;
+  if (order.status === "COLLECTED") return `${orderLabel(order)} retirado`;
   return null;
 }
 

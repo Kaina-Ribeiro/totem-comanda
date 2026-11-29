@@ -76,3 +76,15 @@ export const updatedAt = (order: KitchenOrder): string => order.history.at(-1)?.
 /** When a ready order became ready; null while it is not ready. */
 export const readyAt = (order: KitchenOrder): string | null =>
   order.status === "READY" ? (order.history.findLast((c) => c.status === "READY")?.at ?? null) : null;
+
+/** "Mesa 7" for an order a waiter sent to a table; null for a kiosk order. */
+export const tableLabel = (order: KitchenOrder): string | null =>
+  order.tableNumber ? `Mesa ${order.tableNumber}` : null;
+
+/** How the kitchen names an order: "Pedido 43", or "Mesa 7, pedido 43". */
+export function orderLabel(order: KitchenOrder): string {
+  const table = tableLabel(order);
+  return table
+    ? `${table}, pedido ${order.customerCheckNumber}`
+    : `Pedido ${order.customerCheckNumber}`;
+}
