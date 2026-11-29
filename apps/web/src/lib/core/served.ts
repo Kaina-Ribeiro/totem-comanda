@@ -2,7 +2,7 @@
  * Parts of the contract the Core API in this environment does not serve yet (COM-177).
  * `CORE_UNSERVED` names them, separated by commas or spaces; the app then hides their
  * controls instead of showing buttons that fail. Nothing is deleted: with the variable
- * unset (the mock serves all 64 operations) every screen is as before, and taking a
+ * unset (the mock serves all 66 operations) every screen is as before, and taking a
  * name out of the list brings its controls back.
  *
  * Read it on the server, per request (after a dynamic call such as `asOwner` or

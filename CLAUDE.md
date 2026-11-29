@@ -11,8 +11,15 @@ kitchen screen and a back office for the owner.
 dine-in kiosk on the v2 data models of `docs/v2-research/MODELS.md`: see the menu, choose, pay with
 Pix or card (Mercado Pago Pix + Point, called only by the Core API), and the order reaches the kitchen after
 payment. Every order is `DINEIN`. No NFC-e: the success screen shows the invoice notice ("Se quiser
-nota fiscal, dirija-se ao caixa."). No tax. Availability is plain on/off. The waiter app, tables,
-open checks and the table QR menu come **after the pilot**.
+nota fiscal, dirija-se ao caixa."). No tax. Availability is plain on/off.
+
+**The waiter app and the table QR menu** are a second front end, `comanda_app`, built by Luiz on the
+same Core API, with its own contract in the Core API repository (`contract/waiter.yaml`; Kai,
+28 Nov 2026). Waiters send orders to a table's check. For this repository that means contract
+`2.1.0`: the kitchen shows table orders (status `PLACED`, with `tableNumber`), and the back office
+edits the store's tables (`listTables` / `replaceTables`). Checks, payment of checks and staff stay
+in the Core API and the waiter app, out of this repository. The plan is
+`docs/plans/waiter-app-support.md` (spec `docs/specs/2026-11-28-waiter-app-support-design.md`).
 
 Two people build it:
 - **Kai** (you work with him): the Next.js app — kiosk, kitchen and back-office screens, and the BFF.
@@ -24,11 +31,11 @@ written. `contract/openapi.yaml`, older docs and code comments still say "Go" fo
 it as "the Core API". The contract itself does not depend on the language.
 
 **Where it stands (11 Nov 2026, `v0.4.9` in prod, `release/v0.5` open):** the kiosk, the kitchen screen, the back office and the
-BFF are built and run end to end against the stateful mock, on contract `2.0.0` (64 operations, all
-answered by the mock through Prism).
+BFF are built and run end to end against the stateful mock, on contract `2.1.0` (66 operations, all
+answered by the mock through Prism; `2.1.0` added tables and table orders, 28 Nov 2026).
 
 **Core API (28 Nov 2026):** Bruno's first cut is running on `itodev` (app `comanda/itodev/core-api`)
-and the `itodev` `web` app points at it; prod still runs on the mock. It serves 45 of the 64
+and the `itodev` `web` app points at it; prod still runs on the mock. It serves 45 of the 66
 operations: the order flow (menu, basket, simulated payment, order, kitchen, daily report) and the
 menu editor passed there end to end. Left for the first version, on Bruno's side: badges, device
 management and coupons (`docs/plans/core-api-first-version.md`). Left out of the first version
@@ -123,17 +130,22 @@ simulates Mercado Pago (`POST /v2/payments/{id}/simulate` and `/__mock/payments/
 
 The `x-phase` field on each contract operation is **not** a phase of this table: it is the phase of
 the pilot plan (`docs/plans/pilot-v2.md`) that moved the app onto that operation (2 kiosk, 3 menu
-editor, 4 kitchen, store, devices, orders, report). The Core API needs all 64.
+editor, 4 kitchen, store, devices, orders, report; 6 waiter app support). The Core API needs all 66.
 
 ## Contract rules (short version; full list in `contract/README.md`)
 
-- One contract, `contract/openapi.yaml` (v2 models); every path is under `/v2`. There is no v1.
+- The totem's contract is `contract/openapi.yaml` (v2 models); every path is under `/v2`. There is
+  no v1. The waiter app's contract lives in the Core API repository and reuses `MenuResponse`,
+  `OrderItem`, `CheckItem`, `OrderStatus` and `Problem` from ours: changing one changes both.
 - Money is a JSON number in decimal BRL (`9.50` = R$ 9,50), never cents. Display it with
   `formatMoney()` (`src/lib/format/money.ts`); the Core API computes every amount.
 - The kiosk sends entity ids, never prices; the Core API prices the basket (`POST /v2/totals`).
 - Errors are `application/problem+json`; switch on `code`, never on `title`.
 - `POST /v2/payments` and `POST /v2/orders` need an `Idempotency-Key` (UUID per attempt).
 - Dine-in only: `orderType` is always `DINEIN`; no take-out screen or report split.
+- A kiosk order starts `PAID`. A table order (sent by a waiter, paid when its check closes) starts
+  `PLACED`, with `tableNumber` and no `basketId`; the kitchen moves it like a paid one, and it cannot
+  be cancelled. The totem computes nothing about tables or checks.
 - Config and menu return an `ETag`; send `If-None-Match`.
 - Guest endpoints take `language` (`pt-BR` or `en`) and return resolved text.
 
@@ -189,7 +201,7 @@ rare actions are icon buttons ("Encerrar o dia") and the "Cozinha" title is for 
 Every other screen (new kiosk states, kitchen, back office on desktop and phone, and the waiter and
 table QR code apps) is in one canvas, sources in `docs/prototype/full/project/`; the README's "Full
 canvas" section lists them. Only the 12 kiosk screens are approved: the rest is a proposal, and
-the waiter and QR apps come after the pilot. A desktop screen and its phone version share the number
+the waiter and QR apps are Luiz's front end (`comanda_app`), not this repository. A desktop screen and its phone version share the number
 (`A2-Pedidos` ↔ `M2-Pedidos`).
 
 ## Commands
@@ -204,6 +216,9 @@ npm run mock        # one Prism on :4010 (contract/openapi.yaml): CORE_API_URL=h
                     # MOCK_CONTROL_URL=http://localhost:4020/__mock; routes live in mock/v2
 npm run mock:orders -- 3                # with the mock running: 3 paid kiosk orders now (kitchen, report)
 npm run mock:orders -- 3 --days-ago 7   # ...on the same weekday last week (Início, Relatório)
+npm run mock:orders -- 2 --table 7      # 2 table orders on table 7 (PLACED by WAITER, no payment),
+                                        # through POST /__mock/table-orders {"tableNumber", "items"};
+                                        # the table then has an open check until the scenario resets
 # A browser is one device and opens only its area (a kiosk browser sent to /kitchen lands on
 # /kiosk). In dev with the mock, "Totem" and "Cozinha" on / pair this browser as the mock's
 # device of that kind first.
@@ -278,8 +293,8 @@ npm run typecheck && npm run lint && npm test
   `src/app/media/[...path]/route.ts`), where the device secret lives on the Core side, and the
   fiscal fields (no NFC-e in the pilot). Do not guess an answer into the code; ask Kai, or isolate
   it behind one clearly named function.
-- Out of scope for the pilot (SPEC D-7, D-10, D-13, D-14): take-out, NFC-e, tax, the waiter app,
-  tables and the table QR menu (after the pilot), loyalty, Scan-and-Go and staff age approval,
+- Out of scope for the pilot (SPEC D-7, D-10, D-13, D-14): take-out, NFC-e, tax, checks and
+  staff (the waiter app's, in the Core API), loyalty, Scan-and-Go and staff age approval,
   split bill, guest walks away, accessibility mode, tips, other payment methods, digital receipts,
   multi-brand.
 - Keep changes small and phase by phase. After each step, say what changed and how to check it.

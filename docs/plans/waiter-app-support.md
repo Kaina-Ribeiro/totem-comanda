@@ -16,7 +16,7 @@
 |:--|:--|:--|
 | 1 · contract + mock (COM-179) | 1. Contract 2.1.0 | ✅ done |
 | 1 | 2. Mock: tables, `PLACED`, table orders | ✅ done |
-| 1 | 3. Smoke, docs, PR A | ⏳ pending |
+| 1 | 3. Smoke, docs, PR A | ⏳ committed; push and PR A wait for Kai's yes |
 | 2 · kitchen (COM-180) | 4. Kitchen rules | ⏳ pending |
 | 2 | 5. Kitchen screens, PR B | ⏳ pending |
 | 3 · back office (COM-181) | 6. Table list rules | ⏳ pending |
@@ -196,18 +196,18 @@ it("a table order cannot be cancelled; closing the day takes it", () => {
 **Files:**
 - Modify: `apps/web/mock/smoke.ts`, `apps/web/src/lib/core/served.ts` (comment "64" → "66"), `CLAUDE.md`, `README.md`
 
-- [ ] **Step 1: `smoke.ts`,** in the owner block: `GET /v2/admin/tables` 200; `PUT` the same list 200; `PUT` with `{ number: "0" }` 422; `control("/table-orders", …)` for table 7; `GET /v2/kitchen/orders` 200; move that order `PREPARING` 200; `PUT` a list without 7 → 409; `POST /v2/admin/orders/{number}/cancel` → 409.
+- [x] **Step 1: `smoke.ts`,** in the owner block: `GET /v2/admin/tables` 200; `PUT` the same list 200; `PUT` with `{ number: "0" }` 422; `control("/table-orders", …)` for table 7; `GET /v2/kitchen/orders` 200; move that order `PREPARING` 200; `PUT` a list without 7 → 409; `POST /v2/admin/orders/{number}/cancel` → 409.
 
-- [ ] **Step 2: Run through Prism.** Terminal 1: `npm run mock`. Terminal 2: `npm run mock:smoke` → "all operations answered", no `sl-violations` line.
+- [x] **Step 2: Run through Prism.** Terminal 1: `npm run mock`. Terminal 2: `npm run mock:smoke` → "all operations answered", no `sl-violations` line.
 
-- [ ] **Step 3: `CLAUDE.md` and `README.md`.**
+- [x] **Step 3: `CLAUDE.md` and `README.md`.**
   - Intro: the waiter app and the table QR menu are a second front end, `comanda_app` by Luiz, on the same Core API, with its own contract in the Core API repository (28 Nov 2026). They leave the "after the pilot" and "out of scope" lists; checks and staff stay out of this repository.
   - "Where it stands": contract `2.1.0`, 66 operations; "45 of the 66".
   - Contract rules: a kiosk order starts `PAID`, a table order `PLACED` with `tableNumber` and no `basketId`.
   - Commands: `npm run mock:orders -- 2 --table 7` and the control route.
   - `README.md`: the same command where `mock:orders` is listed.
 
-- [ ] **Step 4: Checks.** `npm run typecheck && npm run lint && npm test` → all pass.
+- [x] **Step 4: Checks.** `npm run typecheck && npm run lint && npm test` → all pass.
 
 - [ ] **Step 5: Commit and stop for Kai.** `git commit -am "docs(COM-179): describe the waiter app support"`. Show Kai the contract diff. With his yes: push, open PR A into `release/v0.8` (description = spec section 4 item by item, plus decisions 1–4 above for Bruno), no auto-merge. Report the PR link.
 
