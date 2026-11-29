@@ -274,13 +274,19 @@ npm run typecheck && npm run lint && npm test
   saves go through `attemptCatalogue()` (`src/lib/admin/catalogue.ts`), which lists each
   `MENU_INVALID` rule by entity name.
 - What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
-  (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, separated by
-  commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
+  (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`,
+  separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
   deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
   brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,
   `asDevice` or `connection()`), never in a prerendered shell: the build has no such variable.
   A client component gets the answer as a prop (`KitchenBoard`'s `unserved`). A new control for an
   operation the Core API lacks goes behind a name in that list, not behind a new variable.
+- Back office "Mesas" (COM-181): the store's tables for the waiter app. The list rules (one
+  number, a range of at most 200, the contract's `^[1-9][0-9]{0,3}$`) and the messages of a refused
+  save live in `src/lib/admin/tables.ts`; the editor (`components/admin/tables-editor.tsx`) keeps
+  the list in its own state and "Salvar" sends it whole in one `PUT /v2/admin/tables`. A `409
+  TABLE_HAS_OPEN_CHECK` or a `422` saves nothing: the owner's edited list stays on screen with the
+  tables named. Behind `tables` in `CORE_UNSERVED`: no menu entry and `/admin/mesas` is a 404.
 - Back office loading (COM-140, COM-141): a page part that loads data goes in
   `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
   `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a

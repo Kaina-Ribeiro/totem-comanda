@@ -29,3 +29,13 @@ describe("isServed (COM-177)", () => {
     expect(unservedFeatures(env)).toEqual(["pace"]);
   });
 });
+
+describe("isServed: tables (COM-181)", () => {
+  it("hides the tables page when CORE_UNSERVED names it", () => {
+    expect(isServed("tables", { CORE_UNSERVED: "pace,tables" })).toBe(false);
+  });
+
+  it("serves the tables page when CORE_UNSERVED is not set", () => {
+    expect(isServed("tables", {})).toBe(true);
+  });
+});

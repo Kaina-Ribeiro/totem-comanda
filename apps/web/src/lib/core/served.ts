@@ -17,6 +17,8 @@ export const FEATURES = [
   "close-day",
   /** `POST /v2/admin/orders/{number}/cancel`. */
   "cancel-order",
+  /** `GET` and `PUT /v2/admin/tables`: the back office's "Mesas" page (COM-181). */
+  "tables",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];
