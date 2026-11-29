@@ -422,7 +422,7 @@ export interface paths {
         };
         /**
          * Open orders oldest first, or today's collected orders newest first
-         * @description `open` (default): PAID, PREPARING and READY orders, oldest `placedAt` first.
+         * @description `open` (default): PLACED, PAID, PREPARING and READY orders, oldest `placedAt` first.
          *     `collected`: COLLECTED orders of the current business day, newest change first, so
          *     the kitchen can find one and move it back to READY. Lines are `orderItems`
          *     (`CheckItem` with nested `modifiers`), in pt-BR.
@@ -445,8 +445,9 @@ export interface paths {
         };
         /**
          * Server-Sent Events for the kitchen screen
-         * @description One event per change. `event: order.paid` and `event: order.status_changed`, each
-         *     with a `SubmitOrderResponse` as JSON in `data`; a cancelled or not-collected order is
+         * @description One event per change. `event: order.paid`: an order reached the kitchen (a paid kiosk
+         *     order or a table order). `event: order.status_changed`: an order moved. Each carries
+         *     a `SubmitOrderResponse` as JSON in `data`; a cancelled or not-collected order is
          *     an `order.status_changed` with that status. `event: store.pace_changed` carries a
          *     `StorePace` whenever the pace changes, including the automatic resume after a pause.
          *     A `: ping` comment every 15 s keeps the connection open. If the stream drops, the
@@ -474,7 +475,8 @@ export interface paths {
         put?: never;
         /**
          * Move an order to PREPARING, READY or COLLECTED, forward or one step back
-         * @description Forward: PAID → PREPARING → READY → COLLECTED (PAID → READY is allowed too).
+         * @description Forward: PLACED or PAID → PREPARING → READY → COLLECTED (PLACED → READY and
+         *     PAID → READY are allowed too).
          *     Back one step ("Desfazer", "Voltar uma etapa"): READY → PREPARING and
          *     COLLECTED → READY, only while the order's business day is the current one. Anything
          *     else is `409 INVALID_STATUS_TRANSITION`.
@@ -525,7 +527,7 @@ export interface paths {
         put?: never;
         /**
          * "Encerrar o dia": every open order of today becomes NOT_COLLECTED
-         * @description Moves every PAID, PREPARING and READY order of the current business day to
+         * @description Moves every PLACED, PAID, PREPARING and READY order of the current business day to
          *     NOT_COLLECTED, with a history entry, and sends one `order.status_changed` per order.
          *     Calling it again with nothing open returns `count: 0`.
          */
@@ -630,6 +632,34 @@ export interface paths {
         /** Every uploaded picture (IMAGE entities) */
         get: operations["listImages"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/admin/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's tables, where the waiter app places orders
+         * @description Every table, sorted by `number` as an integer (`2` before `10`).
+         */
+        get: operations["listTables"];
+        /**
+         * Replace the whole list of tables
+         * @description The list sent replaces the saved one: a table left out is removed, a new number is
+         *     added. Answers the saved list, sorted as in `listTables`. Removing a table whose check
+         *     is still open is `409 TABLE_HAS_OPEN_CHECK`, and then nothing is saved. A bad or
+         *     repeated number is `422 VALIDATION_FAILED`, one `errors` entry per bad number, with
+         *     `field` set to `tables[i].number` (`i` is the index in the list sent).
+         */
+        put: operations["replaceTables"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1054,6 +1084,7 @@ export interface paths {
          *     is `409 INVALID_STATUS_TRANSITION`. Sets CANCELLED with a history entry by OWNER and
          *     sends `order.status_changed`. The refund is done in the Mercado Pago panel, outside
          *     Comanda. Cancelled orders count on their own line in the report, never in revenue.
+         *     A table order (`tableNumber` present) cannot be cancelled: `409 INVALID_STATUS_TRANSITION`.
          */
         post: operations["cancelOrder"];
         delete?: never;
@@ -1139,10 +1170,11 @@ export interface components {
         };
         /**
          * @description v1 codes that still apply, plus the pilot's payment and menu codes (SPEC 4.7). Each
-         *     has pt-BR and en copy in the kiosk.
+         *     has pt-BR and en copy in the kiosk. `TABLE_NOT_FOUND`, `CHECK_NOT_FOUND` and
+         *     `CHECK_CHANGED` are used only by the waiter contract, which reuses `Problem`.
          * @enum {string}
          */
-        ProblemCode: "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "DEVICE_DISABLED" | "NOT_FOUND" | "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED" | "NO_ACTIVE_MENU" | "ITEM_UNAVAILABLE" | "ORDER_TYPE_UNAVAILABLE" | "BASKET_ITEM_LIMIT_EXCEEDED" | "INVALID_COUPON" | "COUPON_ALREADY_APPLIED" | "ORDER_NOT_AWAITING_PAYMENT" | "PAYMENT_IN_PROGRESS" | "PAYMENT_NOT_CANCELLABLE" | "PAYMENT_NOT_AUTHORISED" | "SIMULATION_DISABLED" | "INVALID_STATUS_TRANSITION" | "SCHEDULE_OVERLAP" | "DISCOUNT_CODE_TAKEN" | "STALE_ORDER_VERSION" | "BASKET_CHANGED" | "BASKET_ALREADY_PAID" | "DISCOUNT_INVALID" | "DISCOUNT_LIMIT_REACHED" | "PAYMENT_DECLINED" | "PAYMENT_EXPIRED" | "PAYMENT_NOT_APPROVED" | "PAYMENT_TERMINAL_UNAVAILABLE" | "MENU_INVALID";
+        ProblemCode: "UNAUTHORIZED" | "INVALID_CREDENTIALS" | "DEVICE_DISABLED" | "NOT_FOUND" | "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED" | "NO_ACTIVE_MENU" | "ITEM_UNAVAILABLE" | "ORDER_TYPE_UNAVAILABLE" | "BASKET_ITEM_LIMIT_EXCEEDED" | "INVALID_COUPON" | "COUPON_ALREADY_APPLIED" | "ORDER_NOT_AWAITING_PAYMENT" | "PAYMENT_IN_PROGRESS" | "PAYMENT_NOT_CANCELLABLE" | "PAYMENT_NOT_AUTHORISED" | "SIMULATION_DISABLED" | "INVALID_STATUS_TRANSITION" | "SCHEDULE_OVERLAP" | "DISCOUNT_CODE_TAKEN" | "STALE_ORDER_VERSION" | "BASKET_CHANGED" | "BASKET_ALREADY_PAID" | "DISCOUNT_INVALID" | "DISCOUNT_LIMIT_REACHED" | "PAYMENT_DECLINED" | "PAYMENT_EXPIRED" | "PAYMENT_NOT_APPROVED" | "PAYMENT_TERMINAL_UNAVAILABLE" | "MENU_INVALID" | "TABLE_NOT_FOUND" | "CHECK_NOT_FOUND" | "CHECK_CHANGED" | "TABLE_HAS_OPEN_CHECK";
         /**
          * @description Which catalogue rule an entry of `MENU_INVALID` breaks (see the `MenuInvalid` response).
          * @enum {string}
@@ -1921,9 +1953,11 @@ export interface components {
             value?: components["schemas"]["Money"];
             locked?: boolean;
         };
-        /** @description MODELS 9.4. `tax` is `0` and `taxes` is `[]` in the pilot. Comanda always returns `basketId`. */
-        TotalsResponse: {
-            basketId: string;
+        /**
+         * @description The totals of MODELS 9.4 without `basketId`, shared by `TotalsResponse` and
+         *     `SubmitOrderResponse`. `tax` is `0` and `taxes` is `[]` in the pilot.
+         */
+        OrderTotals: {
             subTotal: components["schemas"]["Money"];
             discount?: components["schemas"]["Money"];
             serviceChargeTotal?: components["schemas"]["Money"];
@@ -1933,12 +1967,23 @@ export interface components {
             taxes?: components["schemas"]["Tax"][];
             discounts?: components["schemas"]["ResponseDiscount"][];
         };
+        /** @description MODELS 9.4. `tax` is `0` and `taxes` is `[]` in the pilot. Comanda always returns `basketId`. */
+        TotalsResponse: components["schemas"]["OrderTotals"] & {
+            basketId: string;
+        };
         /**
          * @description MODELS 9.5 plus the kitchen lifecycle (`x-comanda`). `number` is the order id in this
          *     API; `customerCheckNumber` is the short number on the success screen. Also the kitchen's
          *     order. Fiscal fields stay empty in the pilot.
          */
-        SubmitOrderResponse: components["schemas"]["TotalsResponse"] & {
+        SubmitOrderResponse: components["schemas"]["OrderTotals"] & {
+            /** @description Present on kiosk orders, absent on table orders. */
+            basketId?: string;
+            /**
+             * @description The table of a table order; absent on kiosk orders.
+             * @example 7
+             */
+            tableNumber?: string;
             /** @example 20261110-0042 */
             number: string;
             /** @example 42 */
@@ -1954,29 +1999,40 @@ export interface components {
             version: number;
             /** Format: date-time */
             placedAt: string;
-            /** @description Every status the order had, oldest first. Starts with PAID. */
+            /** @description Every status the order had, oldest first. Starts with PAID (kiosk) or PLACED (table). */
             history: components["schemas"]["OrderStatusChange"][];
         };
         /**
-         * @description An order exists only once paid. NOT_COLLECTED: still open when the kitchen closed the
-         *     day. CANCELLED: cancelled by the owner (refund in the Mercado Pago panel).
+         * @description A kiosk order exists only once paid and starts as PAID. A table order, sent by a
+         *     waiter and paid when its check closes, starts as PLACED. NOT_COLLECTED: still open
+         *     when the kitchen closed the day. CANCELLED: cancelled by the owner (refund in the
+         *     Mercado Pago panel).
          * @enum {string}
          */
-        OrderStatus: "PAID" | "PREPARING" | "READY" | "COLLECTED" | "NOT_COLLECTED" | "CANCELLED";
+        OrderStatus: "PLACED" | "PAID" | "PREPARING" | "READY" | "COLLECTED" | "NOT_COLLECTED" | "CANCELLED";
         OrderStatusChange: {
             status: components["schemas"]["OrderStatus"];
             /** Format: date-time */
             at: string;
             /**
-             * @description KIOSK for the payment, SYSTEM for automatic changes (webhook placement, resume).
+             * @description KIOSK for the payment, SYSTEM for automatic changes (webhook placement, resume),
+             *     WAITER for a table order.
              * @enum {string}
              */
-            by: "KIOSK" | "KITCHEN" | "OWNER" | "SYSTEM";
+            by: "KIOSK" | "KITCHEN" | "OWNER" | "SYSTEM" | "WAITER";
         };
         KitchenStatusUpdate: {
             /** @enum {string} */
             status: "PREPARING" | "READY" | "COLLECTED";
             expectedVersion?: number;
+        };
+        /** @description A table of the store, where the waiter app places orders. */
+        Table: {
+            /** @example 7 */
+            number: string;
+        };
+        TableList: {
+            tables: components["schemas"]["Table"][];
         };
         CloseDayResult: {
             /**
@@ -3452,6 +3508,79 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    listTables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tables. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    replaceTables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableList"];
+            };
+        };
+        responses: {
+            /** @description Saved. The saved list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /**
+             * @description `TABLE_HAS_OPEN_CHECK`: a removed table has an open check. Nothing is saved; one
+             *     entry per table, the table number in `field`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "/problems/table-has-open-check",
+                     *       "title": "A table has an open check",
+                     *       "status": 409,
+                     *       "code": "TABLE_HAS_OPEN_CHECK",
+                     *       "errors": [
+                     *         {
+                     *           "field": "7",
+                     *           "message": "table 7 has an open check"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     listDevices: {
         parameters: {
             query?: never;
@@ -4242,7 +4371,10 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description Already collected, cancelled or not collected (`INVALID_STATUS_TRANSITION`). */
+            /**
+             * @description Already collected, cancelled or not collected, or a table order
+             *     (`INVALID_STATUS_TRANSITION`).
+             */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -1,6 +1,6 @@
 // Back-office routes. Catalogue saves are PUT upserts with the id in the
 // path, validated as a whole catalogue (422 MENU_INVALID). Owner login and
-// devices are in ./routes-devices.ts, the store pace in ../pace.ts.
+// devices are in ./routes-devices.ts, the store pace in ../pace.ts, tables in ./tables.ts.
 
 import { randomBytes } from "node:crypto";
 
@@ -15,6 +15,7 @@ import { cancelOrder, dailyReport, setAvailability } from "./orders.ts";
 import { deviceAdminRoutes } from "./routes-devices.ts";
 import { storeNow } from "./routes-guest.ts";
 import { v2, type MockMenuV2 } from "./state.ts";
+import { listTables, replaceTables } from "./tables.ts";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
@@ -151,6 +152,9 @@ export const adminRoutes: Route[] = [
       ),
     ),
   ],
+
+  ["GET", /^\/v2\/admin\/tables$/, owner(() => ok(listTables()))],
+  ["PUT", /^\/v2\/admin\/tables$/, owner((req) => replaceTables(req.body))],
 
   ["GET", /^\/v2\/admin\/menus$/, owner(() => ok(v2().menus.map(adminMenu)))],
   [

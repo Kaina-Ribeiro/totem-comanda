@@ -94,6 +94,7 @@ secret: `KIOSK-TBT-001` / `s3cr3t-from-provisioning` or `KITCHEN-TBT-001` / `kit
 ```bash
 npm run mock:orders -- 3                # 3 paid kiosk orders now (kitchen board, daily report)
 npm run mock:orders -- 3 --days-ago 7   # ...on the same weekday last week (home, report)
+npm run mock:orders -- 2 --table 7      # 2 table orders on table 7, as the waiter app would send them
 npm run mock:smoke                      # calls every operation through the contract validator
 ```
 
