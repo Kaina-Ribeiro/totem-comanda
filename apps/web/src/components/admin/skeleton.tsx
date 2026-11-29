@@ -227,7 +227,7 @@ export function TablesSkeleton() {
     <Busy>
       <Card className="flex flex-col gap-4">
         <Bone className="h-7 w-28" />
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">
           {Array.from({ length: 12 }, (_, chip) => (
             <Bone key={chip} className="h-12 rounded-xl" />
           ))}

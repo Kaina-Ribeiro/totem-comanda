@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -107,6 +107,17 @@ describe("TablesEditor (COM-181)", () => {
 
     expect(chips()).toEqual(["1", "3"]);
     expect(hiddenNumbers(container)).toEqual(["1", "3"]);
+  });
+
+  it("counts every remove tapped before the screen updates", () => {
+    renderEditor(["1", "2", "3"]);
+    const two = screen.getByRole("button", { name: "Remover mesa 2" });
+    const three = screen.getByRole("button", { name: "Remover mesa 3" });
+    act(() => {
+      two.click();
+      three.click();
+    });
+    expect(chips()).toEqual(["1"]);
   });
 
   it("saves the list on screen", async () => {

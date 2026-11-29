@@ -19,8 +19,8 @@
 | 1 | 3. Smoke, docs, PR A | ✅ done (approved by Bruno and Luiz, Kai, 28 Nov 2026) |
 | 2 · kitchen (COM-180) | 4. Kitchen rules | ✅ done |
 | 2 | 5. Kitchen screens, PR B | ✅ done (PR B into `release/v0.8`) |
-| 3 · back office (COM-181) | 6. Table list rules | ⏳ pending |
-| 3 | 7. "Mesas" page, PR C | ⏳ pending |
+| 3 · back office (COM-181) | 6. Table list rules | ✅ done |
+| 3 | 7. "Mesas" page, PR C | ✅ done (itodev `CORE_UNSERVED` gets `tables` from Kai's lead session) |
 | 4 · real Core API | 8. Run on itodev against Bruno's cut | ⏳ blocked on Bruno |
 
 One fresh session per phase. Phases 2 and 3 touch different files and can run in parallel.
@@ -339,7 +339,7 @@ export function tableProblems(
 ): { error: string; problems: string[] } | null;                                // null: not a tables problem
 ```
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
 
 ```ts
 expect(sortTables(["10", "2", "1"])).toEqual(["1", "2", "10"]);
@@ -370,10 +370,10 @@ expect(tableProblems("VALIDATION_FAILED", undefined, ["1"])).toEqual({
 expect(tableProblems("NOT_FOUND", undefined, [])).toBeNull();
 ```
 
-- [ ] **Step 2: Run.** `npm test -- src/lib/admin/tables` → fails (module not found).
-- [ ] **Step 3: Implement** the seven exports. The number rule is the contract's pattern, in one constant.
-- [ ] **Step 4: Run.** `npm test -- src/lib/admin/tables` → pass.
-- [ ] **Step 5: Commit.** `git add apps/web/src/lib/admin/tables* && git commit -m "feat(COM-181): add the table list rules"`
+- [x] **Step 2: Run.** `npm test -- src/lib/admin/tables` → fails (module not found).
+- [x] **Step 3: Implement** the seven exports. The number rule is the contract's pattern, in one constant.
+- [x] **Step 4: Run.** `npm test -- src/lib/admin/tables` → pass.
+- [x] **Step 5: Commit.** `git add apps/web/src/lib/admin/tables* && git commit -m "feat(COM-181): add the table list rules"`
 
 ### Task 7: "Mesas" page
 
@@ -389,7 +389,7 @@ expect(tableProblems("NOT_FOUND", undefined, [])).toBeNull();
   - `AdminNav({ hidden = [] }: { hidden?: readonly string[] })`: hrefs to leave out.
   - `TablesSkeleton()` in `skeleton.tsx`.
 
-- [ ] **Step 1: Failing tests.**
+- [x] **Step 1: Failing tests.**
   - `served.test.ts`: `isServed("tables", { CORE_UNSERVED: "pace,tables" })` is `false`; unset is `true`.
   - `tables-editor.test.tsx` (set up as `form.test.tsx`):
     - renders one chip per table and one hidden `number` input each; with `tables={[]}` shows "Nenhuma mesa cadastrada.";
@@ -399,9 +399,9 @@ expect(tableProblems("NOT_FOUND", undefined, [])).toBeNull();
     - "Salvar" calls `action` with a FormData whose `number` values are the list on screen;
     - when `action` resolves `{ error, problems }`, the edited list is still on screen and the problems are listed (Review Focus 5).
 
-- [ ] **Step 2: Run.** `npm test -- tables-editor served` → fail.
+- [x] **Step 2: Run.** `npm test -- tables-editor served` → fail.
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `page.tsx`: `PageHeader` ("Mesas", the description of decision 7); `<Streamed fallback={<TablesSkeleton />}>` around an async loader that calls `await connection()`, answers `notFound()` when `!isServed("tables")`, loads `listTables` through `load(() => asOwner(...))`, and renders `<TablesEditor key={numbers.join(",")} tables={numbers} action={saveTables} />` (the `key` puts the saved list back after a save).
   - `saveTables` (inline `"use server"`, as in `aparelhos/page.tsx`): `attempt(async () => { … })`; inside, the `PUT` is in a `try`; an `AdminApiError` for which `tableProblems(error.code, error.errors, sent)` is not `null` is returned as that `{ error, problems }`; anything else is thrown again for `attempt`. On success: `revalidatePath("/admin/mesas")` and "Mesas salvas."
   - `tables-editor.tsx`: the list in `useState(tables)`; one `Card` with the chips (number, and a remove button with `aria-label="Remover mesa N"`, at least 36 px to tap), the count ("20 mesas"), and "alterações não salvas" when the list differs from `tables`; a second row with the single add and the range add (inputs `inputMode="numeric"`, no `name`, buttons `type="button"`); everything inside `<ActionForm action={action}>` with the hidden inputs and `<SubmitButton>Salvar</SubmitButton>`. Back office tokens only (`Fraunces` / `Manrope`, `Card`, `inputClass`); it must look finished at 375 px.
@@ -409,11 +409,11 @@ expect(tableProblems("NOT_FOUND", undefined, [])).toBeNull();
   - `layout.tsx`: inside the existing `<Suspense>`, an async `Nav()` that awaits `connection()` and renders `<AdminNav hidden={isServed("tables") ? [] : ["/admin/mesas"]} />`.
   - `skeleton.tsx`: `TablesSkeleton` with the card's shape: the fixed labels as real text and a row of chip-sized `Bone`s.
 
-- [ ] **Step 4: Run.** `npm run typecheck && npm run lint && npm test` → pass.
+- [x] **Step 4: Run.** `npm run typecheck && npm run lint && npm test` → pass.
 
-- [ ] **Step 5: See it.** `npm run mock`, `npm run dev`, owner login from the README. Walk: menu → "Mesas" → 20 chips; add 21; add 22 to 30; remove 30; "Salvar" → "Mesas salvas."; reload → the list stayed. Then `npm run mock:orders -- 1 --table 7`, remove 7, "Salvar" → the `409` message naming Mesa 7, the edited list still there. Then `CORE_UNSERVED=tables npm run dev` → no "Mesas" in the menu, `/admin/mesas` is the 404. Screenshots at 375 / 768 / 1024 / 1440 px (empty, 20 tables, the `409`); check the chip row wraps, nothing clips, and every other page's menu is intact. Send them to Kai.
+- [x] **Step 5: See it.** `npm run mock`, `npm run dev`, owner login from the README. Walk: menu → "Mesas" → 20 chips; add 21; add 22 to 30; remove 30; "Salvar" → "Mesas salvas."; reload → the list stayed. Then `npm run mock:orders -- 1 --table 7`, remove 7, "Salvar" → the `409` message naming Mesa 7, the edited list still there. Then `CORE_UNSERVED=tables npm run dev` → no "Mesas" in the menu, `/admin/mesas` is the 404. Screenshots at 375 / 768 / 1024 / 1440 px (empty, 20 tables, the `409`); check the chip row wraps, nothing clips, and every other page's menu is intact. Send them to Kai.
 
-- [ ] **Step 6: itodev, docs, PR C.**
+- [x] **Step 6: itodev, docs, PR C.**
   - itodev (`comanda/itodev/web`): read `CORE_UNSERVED` and add `tables` to it (keep the names already there). Kai's standing yes covers itodev.
   - `CLAUDE.md`: `tables` in the `CORE_UNSERVED` list of "Working agreements"; one line on the Mesas page (`src/lib/admin/tables.ts`, whole-list save, the `409` keeps the edited list). `README.md` if a command changed.
   - Commit `feat(COM-181): add the tables page to the back office`; PR C once PR A has merged (rebase as in Global Constraints).

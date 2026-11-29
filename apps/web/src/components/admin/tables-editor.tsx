@@ -86,27 +86,23 @@ export function TablesEditor({
         ) : (
           <ul
             aria-label="Mesas cadastradas"
-            className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2"
+            className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2"
           >
             {list.map((number) => (
               <li
                 key={number}
                 data-table={number}
-                className="flex h-12 items-center justify-between gap-1 rounded-xl border border-line bg-ground pr-1 pl-3"
+                className="flex h-12 items-center justify-between gap-1 rounded-xl border border-line bg-ground pr-1 pl-3.5"
               >
-                <span className="flex items-baseline gap-1 overflow-hidden">
-                  <span className="text-[11px] font-bold tracking-[0.04em] text-muted uppercase">
-                    Mesa
-                  </span>
-                  <span className="font-display text-lg leading-none font-semibold text-ink">
-                    {number}
-                  </span>
+                <span className="font-display text-xl leading-none font-semibold text-ink">
+                  {number}
                 </span>
                 <button
                   type="button"
                   aria-label={`Remover mesa ${number}`}
                   onClick={() => {
-                    setList(removeTable(list, number));
+                    // From the latest list: quick taps in a row must each count.
+                    setList((current) => removeTable(current, number));
                     setError(null);
                   }}
                   className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-danger-bg hover:text-danger active:scale-[.96]"
