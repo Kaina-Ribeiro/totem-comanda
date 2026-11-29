@@ -38,6 +38,7 @@ const BY: Record<Change["by"], string> = {
   KITCHEN: "",
   OWNER: " pela dona",
   SYSTEM: " pelo sistema",
+  WAITER: " pelo garçom",
 };
 
 /** What one history entry says ("Pago no totem", "Voltou para Preparando"). */

@@ -5,12 +5,17 @@
 source of truth: the TypeScript types and the Java server interface are both generated from it, so
 neither side can drift without the build noticing.
 
-Version `2.0.0` · 64 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
+Version `2.1.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
 `docs/v2-research/MODELS.md` (the "v2" models of `lib-pos-integration`): same schema names without
 the Java `I` prefix, same JSON field names and types.
 
-There is one contract. The first contract (`/v1`, integer cents, Comanda's own shapes) was removed in
-pilot phase 5 (COM-149); git history has it.
+This is the totem's contract. The first contract (`/v1`, integer cents, Comanda's own shapes) was
+removed in pilot phase 5 (COM-149); git history has it.
+
+The waiter app and the table QR menu (`comanda_app`, Luiz) run on the same Core API with their own
+contract, `contract/waiter.yaml` in the Core API repository (2.1.0, 28 Nov 2026). It reuses
+`MenuResponse`, `OrderItem`, `CheckItem`, `OrderStatus` and `Problem` from this file, so changing
+one of those schemas changes both contracts.
 
 ## The rules in one screen
 
@@ -30,7 +35,8 @@ pilot phase 5 (COM-149); git history has it.
 | Order id | `number` (the id) + `customerCheckNumber` (the short daily number on the success screen). |
 | Availability | `available` on/off, kept until changed. No "sold out today". |
 | Fiscal | No NFC-e and no CPF step in the pilot; the success screen shows the store's `invoiceNotice`. |
-| Phases | `x-phase` on each operation = the pilot plan phase that moved the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report. |
+| Phases | `x-phase` on each operation = the pilot plan phase that moved the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report, 6 waiter app support (after the pilot). |
+| Table orders | A kiosk order starts `PAID`; a table order, sent by a waiter, starts `PLACED`, with `tableNumber` and no `basketId`, and is paid when its check closes (in the waiter app). |
 
 ## Endpoints by area
 
@@ -39,7 +45,7 @@ pilot phase 5 (COM-149); git history has it.
 | Device | 4 | Auth, config (store, pace, terminal), heartbeat, status |
 | Kiosk | 13 | Active menu, language pack, journeys, totals, coupons, Mercado Pago payments (create, read, cancel, simulate), orders |
 | Kitchen | 7 | Open or collected orders, stream (SSE), status forward and one step back, "Acabou", close the day, pace |
-| Back office | 40 | Login, store, media and images, devices, menus and schedules, sections, items and availability, modifier groups, swap sells, badges, discount rules, owner cancel, pace, daily report |
+| Back office | 42 | Login, store, media and images, devices, tables, menus and schedules, sections, items and availability, modifier groups, swap sells, badges, discount rules, owner cancel, pace, daily report |
 
 ## Reading the file
 
@@ -134,13 +140,22 @@ What the contract expects from the implementation:
   change, with a `history` entry. A move with `expectedVersion` that no longer matches is
   `409 STALE_ORDER_VERSION`. Backward moves (READY → PREPARING, COLLECTED → READY) only on the
   order's own business day.
+- **Tables**: `PUT /v2/admin/tables` replaces the whole list. Removing a table whose check is open
+  is `409 TABLE_HAS_OPEN_CHECK` (one `errors` entry per table, the number in `field`), and then
+  nothing is saved; a bad or repeated number is `422 VALIDATION_FAILED` (`field` =
+  `tables[i].number`). `listTables` sorts by number as an integer.
+- **Table orders**: a table order starts `PLACED` with a `WAITER` history entry, `tableNumber` set
+  and no `basketId`; it takes the same daily `customerCheckNumber` sequence as kiosk orders. The
+  kitchen moves it like a paid one (`PLACED` → `PREPARING` or `READY`), `listKitchenOrders` (`open`)
+  and `closeKitchenDay` include it, and the stream announces it with `order.paid`. A table order
+  cannot be cancelled (`cancelOrder` answers `409 INVALID_STATUS_TRANSITION`).
 - **Store pace**: one per store. PAUSED sets `atCapacityMode` on every kiosk until `pausedUntil`,
   then the Core API returns to NORMAL by itself and sends `store.pace_changed`. The wait time on the
   success screen is the owner's minutes for NORMAL or BUSY.
 
 The mock in `apps/web/mock/v2` is a working example of every operation (TypeScript, in memory):
 when the contract's words leave a doubt, it shows the behaviour the front end was built against.
-`apps/web/mock/smoke.ts` calls all 64 operations in order.
+`apps/web/mock/smoke.ts` calls all 66 operations in order.
 
 ## Checking the Core API against the contract
 
