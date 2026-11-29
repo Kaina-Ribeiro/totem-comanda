@@ -4,8 +4,12 @@
 // `--days-ago N` moves the mock's clock back N days for them and then forward
 // again, so the back office has a past day to compare with (Início, Relatório).
 //
+// `--table N` places table orders instead (waiter app support): the same plain item
+// sent to the mock's control route for table N, PLACED with no payment.
+//
 //   npm run mock:orders -- 3              three orders now
 //   npm run mock:orders -- 3 --days-ago 7 three orders on the same weekday last week
+//   npm run mock:orders -- 2 --table 7    two table orders on table 7
 
 import { randomUUID } from "node:crypto";
 
@@ -18,6 +22,9 @@ const args = process.argv.slice(2);
 const count = Number(args.find((a) => /^\d+$/.test(a)) ?? 1);
 const at = args.indexOf("--days-ago");
 const daysAgo = at >= 0 ? Number(args[at + 1]) : 0;
+const tableAt = args.indexOf("--table");
+const table = tableAt >= 0 ? args[tableAt + 1] : null;
+if (tableAt >= 0 && !/^[1-9][0-9]{0,3}$/.test(table ?? "")) throw new Error("--table needs a table number");
 
 async function call<T>(method: string, url: string, token?: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
@@ -58,6 +65,12 @@ async function placeOne(token: string) {
   const item = plainItem(menu.entities);
   if (!item) throw new Error("No live menu with a plain item: is the store open?");
   const items = [{ id: item.id, quantity: 1, uniqueId: 1, modifiers: [] }];
+  if (table) {
+    return call<{ customerCheckNumber: string }>("POST", `${CONTROL}/table-orders`, undefined, {
+      tableNumber: table,
+      items,
+    });
+  }
   const totals = await call<{ basketId: string; total: number }>("POST", `${API}/v2/totals?language=pt-BR`, token, {
     orderType: "DINEIN",
     items,
@@ -83,7 +96,8 @@ try {
   const { accessToken } = await call<{ accessToken: string }>("POST", `${API}/v2/devices/auth`, undefined, KIOSK);
   for (let i = 0; i < count; i++) {
     const placed = await placeOne(accessToken);
-    console.log(`#${placed.customerCheckNumber}${daysAgo ? ` (${daysAgo} days ago)` : ""}`);
+    const where = table ? ` (mesa ${table})` : "";
+    console.log(`#${placed.customerCheckNumber}${where}${daysAgo ? ` (${daysAgo} days ago)` : ""}`);
   }
 } finally {
   if (minutes) await call("POST", `${CONTROL}/clock`, undefined, { minutes });

@@ -1,6 +1,8 @@
 // Baskets, coupons, placed orders and the kitchen lifecycle of the v2 mock.
 // A paid basket becomes exactly one order: submitOrder is idempotent on basketId,
 // whether the kiosk calls it or the simulated webhook does (payments.ts).
+// A table order (waiter app support) has no basket: placeTableOrder, called by the
+// mock's control route, places it PLACED, to be paid when its check closes.
 
 import { randomBytes } from "node:crypto";
 
@@ -198,10 +200,46 @@ export function submitOrder(
   return ok(publicOrder(order), 201);
 }
 
+/**
+ * Places a table order as the waiter app would (mock only: the waiter contract
+ * is the Core API's). Lines are priced in pt-BR like a basket, but no basket is
+ * kept; the order starts PLACED by WAITER and opens the table's check.
+ */
+export function placeTableOrder(tableNumber: string, items: S["OrderItem"][], at: Date = now()): Reply {
+  if (!v2().tables.includes(tableNumber)) return problem(404, "TABLE_NOT_FOUND", "Table not found", tableNumber);
+  const priced = priceBasket({ orderType: "DINEIN", items }, "pt-BR", null, "table");
+  if ("error" in priced) return priced.error;
+  const { basketId: _basket, ...totals } = priced.totals;
+
+  const date = businessDay(at);
+  const seq = nextCheckNumber(date);
+  const placedAt = at.toISOString();
+  const order: StoredOrder = {
+    ...totals,
+    number: `${date.replaceAll("-", "")}-${String(seq).padStart(4, "0")}`,
+    customerCheckNumber: String(seq),
+    displayText: `Pedido ${seq}`,
+    orderType: "DINEIN",
+    tableNumber,
+    status: "PLACED",
+    version: 1,
+    placedAt,
+    history: [{ status: "PLACED", at: placedAt, by: "WAITER" }],
+    deviceId: null,
+    businessDate: date,
+    couponCode: null,
+  };
+  v2().orders.set(order.number, order);
+  v2().openChecks.add(tableNumber);
+  broadcastKitchenEvent("order.paid", publicOrder(order));
+  return ok(publicOrder(order), 201);
+}
+
 // ------------------------------------------------------------------ kitchen
 
-const OPEN = new Set<S["OrderStatus"]>(["PAID", "PREPARING", "READY"]);
+const OPEN = new Set<S["OrderStatus"]>(["PLACED", "PAID", "PREPARING", "READY"]);
 const FORWARD: Record<string, S["OrderStatus"][]> = {
+  PLACED: ["PREPARING", "READY"],
   PAID: ["PREPARING", "READY"],
   PREPARING: ["READY"],
   READY: ["COLLECTED"],
@@ -252,6 +290,7 @@ export function cancelOrder(number: string, at: Date = now()): Reply {
   const order = v2().orders.get(number);
   if (!order) return notFound();
   if (!OPEN.has(order.status)) return problem(409, "INVALID_STATUS_TRANSITION", "Not allowed from the current status");
+  if (order.tableNumber) return problem(409, "INVALID_STATUS_TRANSITION", "A table order cannot be cancelled");
   change(order, "CANCELLED", "OWNER", at);
   return ok(publicOrder(order));
 }

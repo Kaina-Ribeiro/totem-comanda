@@ -14,8 +14,8 @@
 
 | Phase | Task | Status |
 |:--|:--|:--|
-| 1 · contract + mock (COM-179) | 1. Contract 2.1.0 | ⏳ pending |
-| 1 | 2. Mock: tables, `PLACED`, table orders | ⏳ pending |
+| 1 · contract + mock (COM-179) | 1. Contract 2.1.0 | ✅ done |
+| 1 | 2. Mock: tables, `PLACED`, table orders | ✅ done |
 | 1 | 3. Smoke, docs, PR A | ⏳ pending |
 | 2 · kitchen (COM-180) | 4. Kitchen rules | ⏳ pending |
 | 2 | 5. Kitchen screens, PR B | ⏳ pending |
@@ -78,9 +78,9 @@ One fresh session per phase. Phases 2 and 3 touch different files and can run in
 **Interfaces:**
 - Produces (in `components["schemas"]`): `Table { number: string }`, `TableList { tables: Table[] }`, `OrderTotals`, `SubmitOrderResponse.tableNumber?: string`, `SubmitOrderResponse.basketId?: string`, `OrderStatus` with `"PLACED"`, `OrderStatusChange["by"]` with `"WAITER"`, `ProblemCode` with the four new codes. Paths: `GET` and `PUT /v2/admin/tables`.
 
-- [ ] **Step 1: Branch.** `git fetch --all --tags && git switch -c feat/COM-179-contract-waiter-support origin/release/v0.8` (the two untracked docs come along).
+- [x] **Step 1: Branch.** `git fetch --all --tags && git switch -c feat/COM-179-contract-waiter-support origin/release/v0.8` (the two untracked docs come along).
 
-- [ ] **Step 2: Edit `contract/openapi.yaml`.** Each line is one edit; keep "Go" wording as it is elsewhere.
+- [x] **Step 2: Edit `contract/openapi.yaml`.** Each line is one edit; keep "Go" wording as it is elsewhere.
   - `info.version: 2.1.0`.
   - `info.description`: replace "This is the only contract: …" with: this is the totem's contract; the waiter app has its own in the Core API repository (`contract/waiter.yaml`), which reuses `MenuResponse`, `OrderItem`, `CheckItem`, `OrderStatus` and `Problem` from this file, so changing one of them affects both. Add "6 waiter app support (after the pilot)" to the `x-phase` line.
   - New path `/v2/admin/tables`, tag `Admin`, `ownerAuth`, `x-phase: 6`:
@@ -100,13 +100,13 @@ One fresh session per phase. Phases 2 and 3 touch different files and can run in
   - `streamKitchenEvents`: "`event: order.paid`: an order reached the kitchen (a paid kiosk order or a table order)". The event name does not change.
   - New example `PlacedTableOrder` beside `PlacedOrder`: no `basketId`, `tableNumber: '7'`, `status: PLACED`, `history: [{ status: PLACED, by: WAITER }]`.
 
-- [ ] **Step 3: Lint.** `npx @redocly/cli lint contract/openapi.yaml` → no errors.
+- [x] **Step 3: Lint.** `npx @redocly/cli lint contract/openapi.yaml` → no errors.
 
-- [ ] **Step 4: Regenerate and fix types.** In `apps/web`: `npm run gen:api`. In `src/lib/kitchen/detail.ts`, `BY` gains `WAITER: " pelo garçom"`. Run `npm run typecheck`; fix only what the new types break (expected: nothing else in `src`; the mock is Task 2).
+- [x] **Step 4: Regenerate and fix types.** In `apps/web`: `npm run gen:api`. In `src/lib/kitchen/detail.ts`, `BY` gains `WAITER: " pelo garçom"`. Run `npm run typecheck`; fix only what the new types break (expected: nothing else in `src`; the mock is Task 2).
 
-- [ ] **Step 5: `contract/README.md`.** Version `2.1.0`, 66 operations (two places), the two-contract note, and in "what the Core API must do": tables (whole-list replace, `409` saves nothing), `PLACED` moves, `tableNumber` on kitchen orders, no cancel for table orders.
+- [x] **Step 5: `contract/README.md`.** Version `2.1.0`, 66 operations (two places), the two-contract note, and in "what the Core API must do": tables (whole-list replace, `409` saves nothing), `PLACED` moves, `tableNumber` on kitchen orders, no cancel for table orders.
 
-- [ ] **Step 6: Commit.** `git add contract docs apps/web/src/lib && git commit -m "feat(COM-179): add tables and table orders to the contract"`
+- [x] **Step 6: Commit.** `git add contract docs apps/web/src/lib && git commit -m "feat(COM-179): add tables and table orders to the contract"`
 
 ### Task 2: Mock follows the contract
 
@@ -123,7 +123,7 @@ One fresh session per phase. Phases 2 and 3 touch different files and can run in
   - Control: `POST /__mock/table-orders` body `{ "tableNumber": "7", "items": [OrderItem] }`.
   - Script: `npm run mock:orders -- 2 --table 7`.
 
-- [ ] **Step 1: Failing tests.** `mock/v2/tables.test.ts` (set up as `orders.test.ts` does):
+- [x] **Step 1: Failing tests.** `mock/v2/tables.test.ts` (set up as `orders.test.ts` does):
 
 ```ts
 it("starts with tables 1 to 20, sorted as integers", () => {
@@ -169,7 +169,7 @@ it("an unknown table is TABLE_NOT_FOUND", () => {
   expect(placeTableOrder("99", items)).toMatchObject({ status: 404, body: { code: "TABLE_NOT_FOUND" } });
 });
 it("a table order moves like a paid one and shares the daily numbers", () => {
-  // one kiosk order, then a table order: customerCheckNumber "1" and "2"
+  // one kiosk order, then a table order: consecutive customerCheckNumbers (the mock starts at "42")
   // PLACED → READY is allowed; PLACED → COLLECTED is INVALID_STATUS_TRANSITION
 });
 it("a table order cannot be cancelled; closing the day takes it", () => {
@@ -177,9 +177,9 @@ it("a table order cannot be cancelled; closing the day takes it", () => {
 });
 ```
 
-- [ ] **Step 2: Run.** `npm test -- mock/v2` → the new tests fail (`listTables` not defined).
+- [x] **Step 2: Run.** `npm test -- mock/v2` → the new tests fail (`listTables` not defined).
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `state.ts`: the two fields in `seed()`; `deviceId: string | null` on `StoredOrder`.
   - `tables.ts`: `replaceTables` checks, in this order: body shape and every number against the pattern and for repeats (`422`, one `errors` entry per bad index); removed tables in `openChecks` (`409`, one entry per table, `field` = the number); then saves sorted by `Number`.
   - `orders.ts`: `OPEN` gains `PLACED`; `FORWARD.PLACED = ["PREPARING", "READY"]`; `cancelOrder` answers `409 INVALID_STATUS_TRANSITION` when the order has a `tableNumber`; `placeTableOrder` prices the lines in pt-BR the way `createTotals` does but stores no basket, drops `basketId` from the totals, takes the next number from `nextCheckNumber`, adds the table to `openChecks`, and broadcasts `order.paid`.
@@ -187,9 +187,9 @@ it("a table order cannot be cancelled; closing the day takes it", () => {
   - `server.ts`: the control route (400 `{ error }` when `tableNumber` or `items` is missing) and its line in the header comment.
   - `seed-orders.ts`: `--table N` sends the same plain item to the control route instead of paying; prints `#43 (mesa 7)`. Update the header comment.
 
-- [ ] **Step 4: Run.** `npm test -- mock/v2` → pass. `npm run typecheck` → pass.
+- [x] **Step 4: Run.** `npm test -- mock/v2` → pass. `npm run typecheck` → pass.
 
-- [ ] **Step 5: Commit.** `git commit -am "feat(COM-179): serve tables and table orders in the mock"` (add the two new files).
+- [x] **Step 5: Commit.** `git commit -am "feat(COM-179): serve tables and table orders in the mock"` (add the two new files).
 
 ### Task 3: Smoke, docs, PR A
 

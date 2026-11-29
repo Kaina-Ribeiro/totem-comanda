@@ -19,6 +19,9 @@
 //                           dev index to pair a browser as the kiosk or the kitchen (COM-139)
 //   POST /__mock/payments/{id} {"outcome": "APPROVED" | "DECLINED" | "EXPIRED"}  decides a
 //                           Mercado Pago session; a late approval is listed under v2.refunds
+//   POST /__mock/table-orders {"tableNumber": "7", "items": [OrderItem]}  places a table order
+//                           as the waiter app would (PLACED by WAITER, no basket); the table
+//                           then has an open check until the scenario resets
 //
 // MOCK_PAYMENT_OUTCOME, MOCK_PAYMENT_DELAY_MS and MOCK_WEBHOOK_PLACE_MS: see v2/payments.ts.
 
@@ -31,6 +34,7 @@ import { faultCode, faultReply } from "./faults.ts";
 import { problem, type Reply, type Request, type Route, type Schemas } from "./http.ts";
 import { mediaType, SEED_MEDIA } from "./media.ts";
 import { currentPace } from "./pace.ts";
+import { placeTableOrder } from "./v2/orders.ts";
 import { forceOutcome, publicSession, sweep } from "./v2/payments.ts";
 import { adminRoutes } from "./v2/routes-admin.ts";
 import { guestRoutes } from "./v2/routes-guest.ts";
@@ -77,6 +81,17 @@ const routes: Route[] = [
       const session = v2().payments.get(paymentId);
       if (!session) return { status: 404, body: { error: "payment" } };
       return forceOutcome(session, (req.body as { outcome?: unknown } | null)?.outcome);
+    },
+  ],
+  [
+    "POST",
+    /^\/__mock\/table-orders$/,
+    (req) => {
+      const body = (req.body ?? {}) as { tableNumber?: unknown; items?: unknown };
+      if (typeof body.tableNumber !== "string" || !Array.isArray(body.items) || body.items.length === 0) {
+        return { status: 400, body: { error: "tableNumber and items are required" } };
+      }
+      return placeTableOrder(body.tableNumber, body.items as Schemas["OrderItem"][]);
     },
   ],
   [
