@@ -14,6 +14,7 @@ const ICON = {
   grupos: "M5 6h14M5 12h14M5 18h9M3 6h.01M3 12h.01M3 18h.01",
   selos: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
   cupons: "M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10",
+  mesas: "M3 9h18M5 9v10M19 9v10M7 9V6h10v3",
   aparelhos: "M4 5h16v11H4zM9 20h6M12 16v4",
   loja: "M4 9l1.5-5h13L20 9M4 9h16v11H4zM10 20v-6h4v6",
 } as const;
@@ -47,6 +48,7 @@ export const ADMIN_GROUPS: { title: string; sections: Section[] }[] = [
   {
     title: "Loja",
     sections: [
+      { href: "/admin/mesas", label: "Mesas", icon: "mesas" },
       { href: "/admin/aparelhos", label: "Aparelhos", icon: "aparelhos" },
       { href: "/admin/loja", label: "Loja", icon: "loja" },
     ],
@@ -61,15 +63,20 @@ const isActive = (href: string, path: string) =>
 /**
  * Wide screens: the icon sidebar with group labels, active item in accent.
  * Up to 820 px: one row of chips that scrolls sideways, active in wheat (A10).
+ * `hidden` leaves out sections whose Core API operations this environment lacks (COM-177).
  */
-export function AdminNav() {
+export function AdminNav({ hidden = [] }: { hidden?: readonly string[] }) {
   const path = usePathname();
+  const groups = ADMIN_GROUPS.map((group) => ({
+    ...group,
+    sections: group.sections.filter((section) => !hidden.includes(section.href)),
+  })).filter((group) => group.sections.length > 0);
   return (
     <nav
       aria-label="Back office"
       className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] min-[821px]:mx-0 min-[821px]:flex-col min-[821px]:gap-3.5 min-[821px]:overflow-visible min-[821px]:px-0"
     >
-      {ADMIN_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div
           key={group.title || "home"}
           className="flex shrink-0 gap-1.5 min-[821px]:flex-col min-[821px]:gap-px"

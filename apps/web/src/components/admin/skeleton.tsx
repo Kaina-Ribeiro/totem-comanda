@@ -220,3 +220,36 @@ function FormCards({ cards, fields }: { cards: number; fields: number }) {
     </>
   );
 }
+
+/** Mesas: the list card (count, a grid of table chips, the two add rows) and "Salvar". */
+export function TablesSkeleton() {
+  return (
+    <Busy>
+      <Card className="flex flex-col gap-4">
+        <Bone className="h-7 w-28" />
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2">
+          {Array.from({ length: 12 }, (_, chip) => (
+            <Bone key={chip} className="h-12 rounded-xl" />
+          ))}
+        </div>
+        <div className="grid gap-4 border-t border-line pt-4 min-[900px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[900px]:gap-6">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-muted">Nova mesa</span>
+            <div className="flex gap-2">
+              <Bone className="h-11 flex-1 rounded-[10px]" />
+              <Bone className="h-11 w-36 rounded-[10px]" />
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-muted">Várias de uma vez</span>
+            <div className="flex gap-2">
+              <Bone className="h-11 flex-1 rounded-[10px]" />
+              <Bone className="h-11 w-36 rounded-[10px]" />
+            </div>
+          </div>
+        </div>
+      </Card>
+      <Bone className="h-10 w-24 rounded-[10px]" />
+    </Busy>
+  );
+}
