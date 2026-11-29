@@ -16,7 +16,7 @@
 |:--|:--|:--|
 | 1 · contract + mock (COM-179) | 1. Contract 2.1.0 | ✅ done |
 | 1 | 2. Mock: tables, `PLACED`, table orders | ✅ done |
-| 1 | 3. Smoke, docs, PR A | ⏳ committed; push and PR A wait for Kai's yes |
+| 1 | 3. Smoke, docs, PR A | ✅ done (approved by Bruno and Luiz, Kai, 28 Nov 2026) |
 | 2 · kitchen (COM-180) | 4. Kitchen rules | ⏳ pending |
 | 2 | 5. Kitchen screens, PR B | ⏳ pending |
 | 3 · back office (COM-181) | 6. Table list rules | ⏳ pending |
@@ -209,7 +209,7 @@ it("a table order cannot be cancelled; closing the day takes it", () => {
 
 - [x] **Step 4: Checks.** `npm run typecheck && npm run lint && npm test` → all pass.
 
-- [ ] **Step 5: Commit and stop for Kai.** `git commit -am "docs(COM-179): describe the waiter app support"`. Show Kai the contract diff. With his yes: push, open PR A into `release/v0.8` (description = spec section 4 item by item, plus decisions 1–4 above for Bruno), no auto-merge. Report the PR link.
+- [x] **Step 5: Commit and stop for Kai.** `git commit -am "docs(COM-179): describe the waiter app support"`. Show Kai the contract diff. With his yes: push, open PR A into `release/v0.8` (description = spec section 4 item by item, plus decisions 1–4 above for Bruno), no auto-merge. Report the PR link.
 
 ---
 
