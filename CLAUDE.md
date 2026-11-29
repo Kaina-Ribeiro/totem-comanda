@@ -197,6 +197,10 @@ text on it is `on-dark` / `on-dark-muted`; inside a white surface a light fill i
 white (on time, a dark clock chip from 5 min), red (late, "Atrasado, 12 min") or green (ready).
 Item names are 30 px and main buttons at least 66 px tall; the header must fit 1280 px, so its
 rare actions are icon buttons ("Encerrar o dia") and the "Cozinha" title is for screen readers only.
+A table order (`PLACED`, COM-180) sits in Novos with the paid ones: a status reaches a column only
+through `columnOf()` (`src/lib/kitchen/board.ts`), never by comparing to `"PAID"`, and an unknown status
+leaves the board. Its card has a "Mesa 7" strip under the band (`bg-chip`, 28 px), its drawer a "Mesa 7"
+chip, its history "Lançado pelo garçom", and it has no "Cancelar pedido".
 
 Every other screen (new kiosk states, kitchen, back office on desktop and phone, and the waiter and
 table QR code apps) is in one canvas, sources in `docs/prototype/full/project/`; the README's "Full
