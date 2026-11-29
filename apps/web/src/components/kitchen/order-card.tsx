@@ -1,5 +1,5 @@
-import { waitLabel, waitState, waitingMinutes } from "@/lib/kitchen/board";
-import { kitchenLines, type KitchenOrder, readyAt } from "@/lib/kitchen/order";
+import { columnOf, waitLabel, waitState, waitingMinutes } from "@/lib/kitchen/board";
+import { kitchenLines, type KitchenOrder, orderLabel, readyAt, tableLabel } from "@/lib/kitchen/order";
 
 const BUTTON_LABEL = { PAID: "Começar", PREPARING: "Pronto", READY: "Retirado" } as const;
 
@@ -25,7 +25,11 @@ const BORDER: Record<Tone, string> = {
 };
 const WAIT_NAME = { ok: "no prazo", warn: "atenção", late: "atrasado" } as const;
 
-/** One order on the board: number, waiting time, lines and the next step. */
+/**
+ * One order on the board: number, waiting time, lines and the next step. A
+ * table order (COM-180) has a "Mesa 7" strip under the band: the band has no
+ * room for it at 1280 px next to "Novo" and "Atrasado, 12 min".
+ */
 export function OrderCard({
   order,
   now,
@@ -43,7 +47,8 @@ export function OrderCard({
   onOpen: () => void;
   onAdvance: () => void;
 }) {
-  const column = order.status as keyof typeof BUTTON_LABEL;
+  const column = columnOf(order.status) ?? "PAID";
+  const table = tableLabel(order);
   const ready = column === "READY";
   // Ready orders count from readyAt and no longer age: the guest is the one waiting.
   const minutes = waitingMinutes(ready ? (readyAt(order) ?? order.placedAt) : order.placedAt, now);
@@ -55,7 +60,7 @@ export function OrderCard({
     >
       <button
         onClick={onOpen}
-        aria-label={`Abrir pedido ${order.customerCheckNumber}`}
+        aria-label={`Abrir ${orderLabel(order).toLowerCase()}`}
         className="flex flex-col text-left transition-opacity active:opacity-80"
       >
         <span className={`flex h-[68px] w-full items-center justify-between gap-2.5 px-4 ${BAND[tone]}`}>
@@ -89,6 +94,11 @@ export function OrderCard({
             {!ready && state !== "late" && <span className="sr-only">, {WAIT_NAME[state]}</span>}
           </span>
         </span>
+        {table && (
+          <span className="flex h-[44px] w-full items-center bg-chip px-4 text-[28px] leading-none font-bold text-ink">
+            {table}
+          </span>
+        )}
         <span className="flex flex-col gap-2.5 px-[18px] pt-3">
           {kitchenLines(order).map((line) => (
             <span key={line.key} className="flex gap-3.5">

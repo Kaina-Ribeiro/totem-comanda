@@ -15,6 +15,7 @@ import {
   accept,
   applyOrder,
   COLUMNS,
+  columnOf,
   mergeSnapshot,
   moveErrorMessage,
   movedLabel,
@@ -26,7 +27,7 @@ import {
 import { closeDayError, closedDayLabel } from "@/lib/kitchen/close-day";
 import { applyCollected } from "@/lib/kitchen/collected";
 import type { Feature } from "@/lib/core/served";
-import { kitchenLines, type KitchenOrder } from "@/lib/kitchen/order";
+import { kitchenLines, type KitchenOrder, orderLabel } from "@/lib/kitchen/order";
 import { newerPace } from "@/lib/kitchen/pace";
 
 import { CancelDialog, cancelErrorText } from "./cancel-dialog";
@@ -136,12 +137,14 @@ export function KitchenBoard({
     new Map([...initial, ...initialCollected].map((o) => [o.number, { version: o.version, at: 0 }])),
   );
   const alert = useNewOrderAlert();
-  // Orders the board has shown; a PAID one not in here is new (G-K1).
+  // Orders the board has shown; one in Novos not in here is new (G-K1), a table order too.
   const known = useRef(new Set(initial.map((o) => o.number)));
 
-  /** Paid orders the board has not shown yet; remembers every order it sees. */
+  /** Orders in Novos the board has not shown yet; remembers every order it sees. */
   const newPaid = (list: KitchenOrder[]) => {
-    const ids = list.filter((o) => o.status === "PAID" && !known.current.has(o.number)).map((o) => o.number);
+    const ids = list
+      .filter((o) => columnOf(o.status) === "PAID" && !known.current.has(o.number))
+      .map((o) => o.number);
     for (const o of list) known.current.add(o.number);
     return ids;
   };
@@ -336,7 +339,7 @@ export function KitchenBoard({
         } else if (back && order.status === "COLLECTED") {
           setUndo({
             key: `${moved.number}:${moved.version}`,
-            label: `Pedido ${moved.customerCheckNumber} voltou para Prontos`,
+            label: `${orderLabel(moved)} voltou para Prontos`,
           });
         }
       } else {
@@ -348,8 +351,8 @@ export function KitchenBoard({
   }
 
   function advance(order: KitchenOrder) {
-    const status = NEXT_STATUS[order.status as keyof typeof NEXT_STATUS];
-    if (status) move(order, status);
+    const column = columnOf(order.status);
+    if (column) move(order, NEXT_STATUS[column]);
   }
 
   /** Opens or closes an order's detail; a pending "Acabou" question goes with it. */
@@ -574,7 +577,7 @@ export function KitchenBoard({
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-3 gap-4 px-6 pt-3">
           {COLUMNS.map((column) => {
-            const list = orders.filter((o) => o.status === column);
+            const list = orders.filter((o) => columnOf(o.status) === column);
             return (
               <section
                 key={column}
@@ -610,7 +613,9 @@ export function KitchenBoard({
           busy={pending && busy === opened.number}
           onClose={() => openOrder(null)}
           footnote={
-            serves("cancel-order") && (
+            // A table order is paid at its check, in the waiter app: it cannot be cancelled here.
+            serves("cancel-order") &&
+            !opened.tableNumber && (
               <button
                 onClick={() => {
                   setCancelError(null);

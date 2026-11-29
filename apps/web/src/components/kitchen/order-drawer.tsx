@@ -2,9 +2,16 @@
 
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
 
-import { waitingMinutes, waitLabel, waitState } from "@/lib/kitchen/board";
+import { columnOf, waitingMinutes, waitLabel, waitState } from "@/lib/kitchen/board";
 import { historyRows, timesLine } from "@/lib/kitchen/detail";
-import { kitchenLines, type KitchenLine, type KitchenOrder, readyAt } from "@/lib/kitchen/order";
+import {
+  kitchenLines,
+  type KitchenLine,
+  type KitchenOrder,
+  orderLabel,
+  readyAt,
+  tableLabel,
+} from "@/lib/kitchen/order";
 
 const STATUS_CHIP = {
   PAID: { label: "Novo", className: "bg-accent text-on-accent" },
@@ -58,7 +65,8 @@ export function OrderDrawer({
   footnote?: ReactNode;
 }) {
   const close = useRef<HTMLButtonElement>(null);
-  const column = order.status as keyof typeof STATUS_CHIP;
+  const column = columnOf(order.status) ?? "PAID";
+  const table = tableLabel(order);
   const ready = column === "READY";
   const minutes = waitingMinutes(ready ? (readyAt(order) ?? order.placedAt) : order.placedAt, now);
   const state = ready ? "ok" : waitState(minutes);
@@ -90,7 +98,7 @@ export function OrderDrawer({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label={`Pedido ${order.customerCheckNumber}`}
+        aria-label={orderLabel(order)}
         className={`absolute inset-y-0 right-0 flex w-[660px] max-w-full animate-drawer-in flex-col bg-surface text-ink ${
           state === "late" ? "border-l-8 border-danger" : ""
         }`}
@@ -100,6 +108,7 @@ export function OrderDrawer({
             <div className="flex items-center gap-[18px]">
               <span className="text-[100px] leading-[0.9] font-bold">{order.customerCheckNumber}</span>
               <span className="flex flex-col gap-2">
+                {table && <span className={`${chip} bg-ink text-on-dark`}>{table}</span>}
                 {STATUS_CHIP[column] && (
                   <span className={`${chip} ${STATUS_CHIP[column].className}`}>
                     {STATUS_CHIP[column].label}
