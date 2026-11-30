@@ -23,7 +23,7 @@ export function lineTargets(line: KitchenLine): SoldOutTarget[] {
 export function SoldOutButton({ marked, onPress }: { marked: boolean; onPress: () => void }) {
   if (marked) {
     return (
-      <span className="flex h-11 shrink-0 items-center rounded-[14px] bg-danger-bg px-4 text-[15px] font-extrabold text-danger">
+      <span className="flex h-[60px] shrink-0 items-center rounded-[14px] bg-danger-bg px-4 text-[24px] font-bold text-danger">
         Indisponível
       </span>
     );
@@ -31,7 +31,7 @@ export function SoldOutButton({ marked, onPress }: { marked: boolean; onPress: (
   return (
     <button
       onClick={onPress}
-      className="h-11 shrink-0 rounded-[14px] border-[1.5px] border-line bg-surface px-[18px] text-[15px] font-extrabold text-danger transition-transform active:scale-[.97]"
+      className="h-[60px] shrink-0 rounded-[14px] border-[3px] border-danger bg-surface px-5 text-[24px] font-bold text-danger transition-transform active:scale-[.97]"
     >
       Acabou
     </button>
@@ -65,7 +65,7 @@ export function SoldOutPanel({
   const targets = lineTargets(line);
   const whole = target.whole;
   return (
-    <div className="mt-1 ml-[18px] flex flex-col gap-2.5 rounded-2xl bg-butter py-3.5 pr-3.5 pl-[18px]">
+    <div className="mt-1 flex flex-col gap-2.5 rounded-2xl border-4 border-accent bg-butter px-4 py-3">
       {targets.length > 1 && (
         <div role="radiogroup" aria-label="O que acabou" className="flex flex-wrap gap-2">
           {targets.map((t) => {
@@ -78,8 +78,8 @@ export function SoldOutPanel({
                 aria-checked={on}
                 disabled={done}
                 onClick={() => onPick(t)}
-                className={`h-10 rounded-xl px-3.5 text-sm font-extrabold transition-transform active:scale-[.97] disabled:opacity-50 ${
-                  on ? "bg-accent text-on-accent" : "bg-surface text-ink"
+                className={`h-[56px] rounded-xl px-4 text-[22px] font-bold transition-transform active:scale-[.97] disabled:opacity-50 ${
+                  on ? "bg-ink text-on-dark" : "border-[3px] border-line bg-surface text-ink"
                 }`}
               >
                 {t.whole ? `${t.name} inteiro` : t.name}
@@ -90,14 +90,14 @@ export function SoldOutPanel({
         </div>
       )}
       <div className="flex flex-col gap-[3px]">
-        <span className="text-base font-extrabold">{target.name} acabou?</span>
-        <span className="text-sm leading-[1.4] font-semibold text-muted">
+        <span className="text-[27px] font-bold">{target.name} acabou?</span>
+        <span className="text-[22px] leading-[1.3] text-muted">
           {whole
             ? "Sai do totem até alguém liberar. Este pedido continua aberto."
             : `Sai do totem até alguém liberar. ${line.name} continua com as outras opções.`}
         </span>
         {error && (
-          <span role="alert" className="text-sm font-bold text-danger">
+          <span role="alert" className="text-[21px] font-bold text-danger">
             {error}
           </span>
         )}
@@ -105,14 +105,14 @@ export function SoldOutPanel({
       <div className="flex justify-end gap-2">
         <button
           onClick={onCancel}
-          className="h-11 rounded-[14px] px-[18px] text-[15px] font-extrabold transition-transform active:scale-[.97]"
+          className="h-[60px] rounded-[14px] border-[3px] border-ink bg-surface px-6 text-[24px] font-bold transition-transform active:scale-[.97]"
         >
           Cancelar
         </button>
         <button
           onClick={onConfirm}
           disabled={busy || marked(target)}
-          className="h-11 rounded-[14px] bg-danger px-5 text-[15px] font-extrabold text-white transition-transform active:scale-[.97] disabled:opacity-60"
+          className="h-[60px] rounded-[14px] bg-danger px-7 text-[24px] font-bold text-on-dark transition-transform active:scale-[.97] disabled:opacity-60"
         >
           Acabou
         </button>

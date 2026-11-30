@@ -4,9 +4,9 @@
  * falls back to the bundle.
  */
 const ptBR = {
-  "attract.brandTagline": "Pães, doces e café",
-  "attract.title": "Fornada fresca,\nsem fila.",
-  "attract.body": "Escolha seus pães, doces e café aqui e retire no balcão.",
+  "attract.brandTagline": "Pastéis, lanches e salgados",
+  "attract.title": "O melhor pastel\nda cidade.",
+  "attract.body": "Escolha aqui e retire no balcão, sem fila.",
   "attract.cta": "Toque para começar",
   "language.button": "Português",
   "language.title": "Escolha o idioma",
@@ -170,9 +170,9 @@ export type StringKey = keyof typeof ptBR;
 export type Strings = Record<StringKey, string>;
 
 const en: Strings = {
-  "attract.brandTagline": "Bread, pastries and coffee",
-  "attract.title": "Fresh from the oven,\nno queue.",
-  "attract.body": "Pick your bread, pastries and coffee here and collect at the counter.",
+  "attract.brandTagline": "Pastéis, sandwiches and snacks",
+  "attract.title": "The best pastel\nin town.",
+  "attract.body": "Order here and collect at the counter, no queue.",
   "attract.cta": "Tap to start",
   "language.button": "English",
   "language.title": "Choose your language",

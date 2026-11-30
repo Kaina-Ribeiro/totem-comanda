@@ -184,11 +184,11 @@ export function SoundButton({ on, onPress }: { on: boolean; onPress: () => void 
       onClick={onPress}
       aria-label={`Som dos pedidos novos: ${on ? "ligado" : "desligado"}`}
       title={`Som dos pedidos novos: ${on ? "ligado" : "desligado"}`}
-      className="flex size-11 items-center justify-center rounded-[14px] bg-surface transition-transform active:scale-[.97]"
+      className="flex size-[60px] items-center justify-center rounded-[15px] bg-surface text-ink transition-transform active:scale-[.97]"
     >
       <svg
-        width="22"
-        height="22"
+        width="30"
+        height="30"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -226,16 +226,16 @@ export function NewOrdersBar({
   return (
     <div
       role="alert"
-      className="mx-6 flex h-14 shrink-0 items-center justify-between gap-4 rounded-xl bg-accent pr-2 pl-5 text-on-accent"
+      className="mx-6 mb-1 flex h-[62px] shrink-0 items-center justify-between gap-4 rounded-2xl bg-accent pr-1.5 pl-[22px] text-on-accent"
     >
       <div className="flex min-w-0 items-center gap-3">
         <svg
-          width="22"
-          height="22"
+          width="32"
+          height="32"
           viewBox="0 0 24 24"
           fill="none"
-          stroke="var(--color-detail-light)"
-          strokeWidth="2"
+          stroke="currentColor"
+          strokeWidth="2.2"
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
@@ -244,17 +244,17 @@ export function NewOrdersBar({
           <path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.7 21a2 2 0 01-3.4 0" />
         </svg>
-        <span className="shrink-0 text-[17px] font-extrabold">
+        <span className="shrink-0 text-[27px] font-bold">
           {count === 1 ? "1 pedido novo" : `${count} pedidos novos`}
         </span>
-        <span className="truncate text-[15px] font-semibold text-on-accent-muted">
+        <span className="truncate text-[23px] text-on-accent-muted">
           {listNumbers(numbers)}
           {repeating && " · o som para quando alguém tocar na tela"}
         </span>
       </div>
       <button
         onClick={onSeen}
-        className="h-10 shrink-0 rounded-xl bg-on-accent px-5 text-[15px] font-extrabold text-accent transition-transform active:scale-[.97]"
+        className="h-[50px] shrink-0 rounded-xl bg-ink px-8 text-[25px] font-bold text-on-dark transition-transform active:scale-[.97]"
       >
         Ok, vi
       </button>
@@ -277,21 +277,21 @@ export function SoundDialog({
   onConfirm: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-20 bg-[rgba(28,28,26,.55)]">
+    <div className="fixed inset-0 z-20 bg-[rgba(20,18,16,.65)]">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="sound-title"
-        className="absolute top-[92px] left-1/2 flex w-[640px] max-w-[calc(100%-32px)] -translate-x-1/2 flex-col items-center gap-[22px] rounded-2xl bg-surface px-10 pt-9 pb-8 text-center shadow-[0_24px_60px_rgba(28,28,26,.25)]"
+        className="absolute top-6 left-1/2 flex max-h-[calc(100dvh-48px)] w-[820px] max-w-[calc(100%-32px)] -translate-x-1/2 flex-col items-center gap-[18px] overflow-y-auto rounded-[22px] bg-surface px-10 pt-7 pb-6 text-center text-ink"
       >
-        <span className="flex size-[88px] items-center justify-center rounded-full bg-wheat text-detail-text">
+        <span className="flex size-[100px] shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
           <svg
-            width="40"
-            height="40"
+            width="50"
+            height="50"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="1.8"
+            strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden="true"
@@ -301,17 +301,17 @@ export function SoundDialog({
           </svg>
         </span>
         <div className="flex flex-col gap-2">
-          <h2 id="sound-title" className="text-[28px] font-bold tracking-[-0.02em]">
+          <h2 id="sound-title" className="text-[38px] font-bold">
             Ligar o som de pedido novo?
           </h2>
-          <p className="text-base leading-normal font-semibold text-muted">
+          <p className="text-[23px] leading-[1.4] text-muted">
             O navegador só toca som depois de um toque na tela. Ligue agora para ouvir quando
             chegar pedido, mesmo de costas para o tablet.
           </p>
         </div>
 
         <div className="flex w-full flex-col gap-2.5 text-left">
-          <span className="text-[15px] font-extrabold">Qual som?</span>
+          <span className="text-[25px] font-bold">Qual som?</span>
           <div role="radiogroup" aria-label="Som" className="grid grid-cols-3 gap-2.5">
             {SOUNDS.map((sound) => {
               const on = sound.id === settings.sound;
@@ -324,13 +324,11 @@ export function SoundDialog({
                     onChange({ ...settings, sound: sound.id });
                     onPreview(sound.id);
                   }}
-                  className={`flex h-14 items-center justify-center gap-2 rounded-xl text-base font-extrabold transition-transform active:scale-[.97] ${
-                    on
-                      ? "border-2 border-accent bg-[#fbf8f3] text-ink"
-                      : "border-[1.5px] border-line bg-surface text-muted"
+                  className={`flex h-[72px] items-center justify-center gap-2.5 rounded-[14px] text-[25px] font-bold transition-transform active:scale-[.97] ${
+                    on ? "border-4 border-ink bg-butter text-ink" : "border-[3px] border-line bg-surface text-ink"
                   }`}
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M8 5v14l11-7z" />
                   </svg>
                   {sound.label}
@@ -342,20 +340,20 @@ export function SoundDialog({
             role="switch"
             aria-checked={settings.repeat}
             onClick={() => onChange({ ...settings, repeat: !settings.repeat })}
-            className="mt-1.5 flex min-h-16 items-center justify-between gap-4 rounded-xl bg-ground px-[18px] text-left transition-transform active:scale-[.99]"
+            className="mt-1 flex min-h-[84px] items-center justify-between gap-4 rounded-2xl bg-chip px-5 text-left transition-transform active:scale-[.99]"
           >
             <span className="flex flex-col gap-0.5">
-              <span className="text-base font-extrabold">Repetir até alguém tocar na tela</span>
-              <span className="text-sm font-semibold text-muted">
+              <span className="text-[25px] font-bold">Repetir até alguém tocar na tela</span>
+              <span className="text-[21px] text-muted">
                 Desligado, toca uma vez por pedido.
               </span>
             </span>
             <span
-              className={`flex h-[30px] w-[52px] shrink-0 rounded-[15px] p-[3px] transition-colors ${
-                settings.repeat ? "justify-end bg-accent" : "justify-start bg-[#c9c1b6]"
+              className={`flex h-11 w-20 shrink-0 rounded-[22px] p-1 transition-colors ${
+                settings.repeat ? "justify-end bg-leaf" : "justify-start bg-[#8c877f]"
               }`}
             >
-              <span className="size-6 rounded-full bg-surface" />
+              <span className="size-9 rounded-full bg-surface" />
             </span>
           </button>
         </div>
@@ -363,18 +361,18 @@ export function SoundDialog({
         <div className="flex w-full gap-3">
           <button
             onClick={onDismiss}
-            className="h-[60px] flex-1 rounded-[30px] bg-ground text-[17px] font-extrabold transition-transform active:scale-[.97]"
+            className="h-[76px] flex-1 rounded-2xl border-[3px] border-ink bg-surface text-[27px] font-bold transition-transform active:scale-[.97]"
           >
             Agora não
           </button>
           <button
             onClick={onConfirm}
-            className="h-[60px] flex-[1.4] rounded-[30px] bg-accent text-[17px] font-extrabold text-on-accent transition-transform active:scale-[.97]"
+            className="h-[76px] flex-[1.4] rounded-2xl bg-accent text-[29px] font-bold text-on-accent transition-transform active:scale-[.97]"
           >
             Ligar som
           </button>
         </div>
-        <span className="text-[13px] font-semibold text-muted">
+        <span className="text-[20px] text-muted">
           Dá para mudar depois no ícone de som, no topo. A escolha fica salva neste tablet.
         </span>
       </div>

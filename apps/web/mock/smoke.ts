@@ -177,6 +177,18 @@ async function main() {
   await call("PUT", `/v2/admin/devices/${devices[0].id}`, 200, { ...o, body: { ...input, paymentTerminalId: "POINT-1" } });
   await call("POST", `/v2/admin/devices/${created.device.id}/secret`, 200, o);
 
+  // Tables and a table order (waiter app support): the order is placed on the control route,
+  // as the waiter contract is the Core API's; the kitchen and the owner see it through Prism.
+  const tables = (await call("GET", "/v2/admin/tables", 200, o)).body;
+  await call("PUT", "/v2/admin/tables", 200, { ...o, body: tables });
+  await call("PUT", "/v2/admin/tables", 422, { ...o, body: { tables: [...tables.tables, { number: "0" }] } });
+  const tableOrder = await control("/table-orders", { tableNumber: "7", items: [{ id: "1001", quantity: 1, uniqueId: 1 }] });
+  if (tableOrder.status !== "PLACED") failures.push(`POST /__mock/table-orders → ${JSON.stringify(tableOrder).slice(0, 400)}`);
+  await call("GET", "/v2/kitchen/orders", 200, { token: kitchen });
+  await call("POST", `/v2/kitchen/orders/${tableOrder.number}/status`, 200, { token: kitchen, body: { status: "PREPARING" } });
+  await call("PUT", "/v2/admin/tables", 409, { ...o, body: { tables: tables.tables.filter((t: { number: string }) => t.number !== "7") } });
+  await call("POST", `/v2/admin/orders/${tableOrder.number}/cancel`, 409, { ...o, body: { reason: "OTHER" } });
+
   const menus = (await call("GET", "/v2/admin/menus", 200, o)).body;
   await call("PUT", "/v2/admin/menus/mnu-noite", 200, { ...o, body: { id: "mnu-noite", name: "Noite", root: [{ type: "CATEGORY", id: "300" }] } });
   await call("PUT", "/v2/admin/menus/mnu-noite", 422, { ...o, body: { id: "mnu-noite", name: "Noite", root: [{ type: "CATEGORY", id: "999" }] } });

@@ -1,4 +1,4 @@
-// In-memory catalogue, menus, baskets, payments and orders of the mock.
+// In-memory catalogue, menus, baskets, payments, orders and tables of the mock.
 // Devices, tokens, the clock and media are in ../state.ts, the store pace in
 // ../pace.ts. It reseeds whenever ../state.ts switched scenario (which replaces
 // its `state` object), so both always reset together.
@@ -34,7 +34,8 @@ export type Session = S["PaymentSession"] & {
 };
 
 export type StoredOrder = S["SubmitOrderResponse"] & {
-  deviceId: string;
+  /** The kiosk that placed it; null for a table order (sent by a waiter). */
+  deviceId: string | null;
   businessDate: string;
   couponCode: string | null;
 };
@@ -66,6 +67,10 @@ function seed() {
     /** Image entity id → width and height, for MediaAsset. */
     imageSizes: new Map<string, { width: number; height: number }>(),
     journeys: new Map<string, { deviceId: string; language: S["LanguageCode"]; at: string }>(),
+    /** The store's table numbers, sorted as integers (waiter app support). */
+    tables: Array.from({ length: 20 }, (_, i) => String(i + 1)),
+    /** Mock only: a table has an open check from its first table order until the scenario resets. */
+    openChecks: new Set<string>(),
   };
 }
 

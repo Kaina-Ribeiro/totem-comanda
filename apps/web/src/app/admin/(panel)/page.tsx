@@ -22,6 +22,7 @@ import {
 } from "@/lib/admin/home";
 import { asOwner } from "@/lib/admin/session";
 import { loadStoreStatus, type StoreStatus } from "@/lib/admin/store-status";
+import { isServed } from "@/lib/core/served";
 import type { AdminItem } from "@/lib/admin/catalogue-form";
 import { coreApi } from "@/lib/core/client";
 import { formatMoney } from "@/lib/format/money";
@@ -125,7 +126,7 @@ async function Home() {
         </Link>
       </header>
 
-      <StatusBand status={status} />
+      <StatusBand status={status} paceControl={isServed("pace")} />
 
       <section
         aria-label="Hoje"
@@ -235,8 +236,11 @@ const LINK =
 const BUTTON =
   "inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-4 text-sm font-bold whitespace-nowrap transition-[transform,background-color] hover:bg-hover active:scale-[.98]";
 
-/** The dark band (A1): is the kiosk selling, which menu, until when, and the kitchen's pace. */
-function StatusBand({ status }: { status: StoreStatus }) {
+/**
+ * The dark band (A1): is the kiosk selling, which menu, until when, and the kitchen's pace.
+ * Without `paceControl` (a Core API that does not serve the pace, COM-177) the switch is left out.
+ */
+function StatusBand({ status, paceControl }: { status: StoreStatus; paceControl: boolean }) {
   const { open, live, next, day, pace, timeZone } = status;
   const state = kioskState(status);
   const resumeAt =
@@ -290,9 +294,11 @@ function StatusBand({ status }: { status: StoreStatus }) {
         <span className="text-[26px] leading-[1.15] font-bold tracking-[-0.02em]">{title}</span>
         <span className="text-sm leading-[1.45] font-medium text-[#cdbfb2]">{text}</span>
       </div>
-      <div className="min-w-0 flex-[1_1_360px]">
-        <PaceSwitch pace={pace.pace} waitMinutes={pace.waitMinutes} action={setPace} />
-      </div>
+      {paceControl && (
+        <div className="min-w-0 flex-[1_1_360px]">
+          <PaceSwitch pace={pace.pace} waitMinutes={pace.waitMinutes} action={setPace} />
+        </div>
+      )}
     </section>
   );
 }

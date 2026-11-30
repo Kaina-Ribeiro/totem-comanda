@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   accept,
   applyOrder,
+  columnOf,
   mergeSnapshot,
   moveErrorMessage,
+  movedLabel,
   waitingMinutes,
   waitLabel,
   waitState,
@@ -99,5 +101,36 @@ describe("stale-event guard (G-K3)", () => {
     const current = [v("43", "PAID", 1), v("44", "READY", 2)];
     const board = mergeSnapshot(current, [], seen, 10, 30);
     expect(board.map((o) => o.number)).toEqual(["43"]);
+  });
+
+});
+
+describe("table orders on the board", () => {
+  it("maps a status to its column", () => {
+    expect(columnOf("PLACED")).toBe("PAID");
+    expect(columnOf("PAID")).toBe("PAID");
+    expect(columnOf("PREPARING")).toBe("PREPARING");
+    expect(columnOf("READY")).toBe("READY");
+    expect(columnOf("COLLECTED")).toBeNull();
+    expect(columnOf("LATER_STATUS" as never)).toBeNull();
+  });
+
+  it("keeps kiosk and table orders in one column, oldest first", () => {
+    let board = applyOrder([], order("43", "PAID", "2026-10-30T12:05:00Z"));
+    board = applyOrder(board, order("44", "PLACED", "2026-10-30T12:04:00Z"));
+    expect(board.map((o) => o.number)).toEqual(["44", "43"]);
+  });
+
+  it("drops an order whose status it does not know", () => {
+    expect(applyOrder([], order("45", "LATER_STATUS", "2026-10-30T12:04:00Z"))).toEqual([]);
+  });
+
+  it("names the table in the ready and collected messages", () => {
+    const table = (status: string) =>
+      ({ ...(order("43", status, "2026-10-30T12:04:00Z") as object), tableNumber: "7" }) as never;
+    expect(movedLabel(table("READY"))).toBe("Mesa 7, pedido 43 pronto");
+    expect(movedLabel(table("COLLECTED"))).toBe("Mesa 7, pedido 43 retirado");
+    expect(movedLabel(order("43", "READY", "2026-10-30T12:04:00Z"))).toBe("Pedido 43 pronto");
+    expect(movedLabel(order("43", "COLLECTED", "2026-10-30T12:04:00Z"))).toBe("Pedido 43 retirado");
   });
 });

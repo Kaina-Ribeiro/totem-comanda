@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { DeviceGate } from "@/components/device-gate";
 import { KitchenBoard } from "@/components/kitchen/kitchen-board";
 import { KitchenOffline } from "@/components/kitchen/kitchen-offline";
+import { unservedFeatures } from "@/lib/core/served";
 import { getKitchenPace, listKitchenOrders } from "@/lib/kitchen/core";
 
 export default function KitchenPage() {
@@ -26,6 +27,7 @@ async function Board() {
       initial={orders.data}
       initialCollected={collected.ok ? collected.data : []}
       initialPace={pace.ok ? pace.data : null}
+      unserved={unservedFeatures()}
     />
   );
 }

@@ -1,12 +1,13 @@
 // The v2 mock's starting data: the complete menu of MODELS.md 5.20 without tax,
 // named in pt-BR with the original English in `translations.en`, two scheduled
 // menus over that catalogue (06:00–11:00 and 11:00–20:00), store settings, a
-// badge and three coupons. Abigail Coffee's menu (seed-abigail.ts, with photos)
-// comes first in both menus so the kiosk demo shows real food; MOCK_MENU=reference
-// leaves it out.
+// badge and three coupons. A demo menu with photos comes first in both menus so the
+// kiosk shows real food: A Casa do Pastel's (seed-casa-do-pastel.ts), or Abigail
+// Coffee's with MOCK_MENU=abigail; MOCK_MENU=reference leaves it out.
 
 import type { Entity, S } from "./http.ts";
 import { ABIGAIL_CATEGORY_IDS, abigailEntities } from "./seed-abigail.ts";
+import { PASTEL_CATEGORY_IDS, pastelEntities } from "./seed-casa-do-pastel.ts";
 
 type Hours = S["PosEntitySectionHours"];
 type Day = Hours["dayOfWeek"];
@@ -197,25 +198,34 @@ export function seedEntities(): Entity[] {
     image("1001", "Hambúrguer clássico", "croque-monsieur.jpg"),
     image("2001", "Refrigerante de cola", "cookie.jpg"),
     image("3001", "Combo hambúrguer", "misto-quente.jpg"),
-    ...(demoMenu() ? abigailEntities() : []),
+    ...(DEMO_MENUS[demoMenu()]?.entities() ?? []),
   ];
 }
 
 export type MockMenuV2 = Omit<S["AdminMenu"], "isActive"> & { schedules: Hours[] };
 
+const DEMO_MENUS: Record<string, { categories: string[]; entities: () => Entity[] } | undefined> = {
+  pastel: { categories: PASTEL_CATEGORY_IDS, entities: pastelEntities },
+  abigail: { categories: ABIGAIL_CATEGORY_IDS, entities: abigailEntities },
+};
+
 /**
- * Abigail Coffee's menu goes in front unless MOCK_MENU=reference, which keeps
- * only the MODELS 5.20 menu (the tests run that way: vitest.config.mts).
+ * The demo menu that goes in front of the MODELS 5.20 one: A Casa do Pastel's (the first
+ * client) by default, Abigail Coffee's with MOCK_MENU=abigail, none with MOCK_MENU=reference
+ * (the tests run that way: vitest.config.mts).
  */
-export const demoMenu = () => process.env.MOCK_MENU !== "reference";
-const abigail = () => (demoMenu() ? ABIGAIL_CATEGORY_IDS.map((id) => link("CATEGORY", id)) : []);
+export const demoMenu = (): string => {
+  const menu = process.env.MOCK_MENU;
+  return menu === "reference" || menu === "abigail" ? menu : "pastel";
+};
+const demo = () => (DEMO_MENUS[demoMenu()]?.categories ?? []).map((id) => link("CATEGORY", id));
 
 export const seedMenus = (): MockMenuV2[] => [
   {
     id: "mnu-manha",
     name: "Manhã",
     translations: en("Morning"),
-    root: [...abigail(), link("CATEGORY", "200"), link("CATEGORY", "100")],
+    root: [...demo(), link("CATEGORY", "200"), link("CATEGORY", "100")],
     forcedUntil: null,
     schedules: daily("06:00:00", "11:00:00"),
   },
@@ -223,14 +233,14 @@ export const seedMenus = (): MockMenuV2[] => [
     id: "mnu-tarde",
     name: "Tarde",
     translations: en("Afternoon"),
-    root: [...abigail(), link("CATEGORY", "100"), link("CATEGORY", "200"), link("CATEGORY", "300")],
+    root: [...demo(), link("CATEGORY", "100"), link("CATEGORY", "200"), link("CATEGORY", "300")],
     forcedUntil: null,
     schedules: daily("11:00:00", "20:00:00"),
   },
 ];
 
 export const seedStore = (): S["StoreConfigurationResponse"] => ({
-  locationName: "Padaria do Pai do Brunera",
+  locationName: "A Casa do Pastel",
   liveFlag: 1,
   logo: null,
   languages: ["pt-BR", "en"],
@@ -248,7 +258,7 @@ export const seedStore = (): S["StoreConfigurationResponse"] => ({
 });
 
 export const seedBadges = (): S["Badge"][] => [
-  { id: "NOVO", name: "Novidade", textColour: "#FAF6F0", backgroundColour: "#4E3426", translations: en("New") },
+  { id: "NOVO", name: "Novidade", textColour: "#FFFFFF", backgroundColour: "#D52B1E", translations: en("New") },
 ];
 
 export const seedDiscountRules = (): S["DiscountRule"][] => [

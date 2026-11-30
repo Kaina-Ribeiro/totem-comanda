@@ -1,3 +1,4 @@
+import { type Column, columnOf } from "./board";
 import { kitchenLines, type KitchenOrder } from "./order";
 
 /** Which open orders the Produção tab adds up (K3). */
@@ -25,8 +26,8 @@ export function productionTotals(
   orders: KitchenOrder[],
   scope: ProductionScope,
 ): { items: ProductionItem[]; orders: string[] } {
-  const statuses = scope === "new" ? ["PAID"] : ["PAID", "PREPARING"];
-  const open = statuses.flatMap((status) => orders.filter((o) => o.status === status));
+  const columns: Column[] = scope === "new" ? ["PAID"] : ["PAID", "PREPARING"];
+  const open = columns.flatMap((column) => orders.filter((o) => columnOf(o.status) === column));
   const byId = new Map<string, ProductionItem>();
   for (const order of open) {
     for (const line of kitchenLines(order)) {

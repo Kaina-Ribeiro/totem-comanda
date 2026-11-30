@@ -15,6 +15,7 @@ import {
   accept,
   applyOrder,
   COLUMNS,
+  columnOf,
   mergeSnapshot,
   moveErrorMessage,
   movedLabel,
@@ -25,7 +26,8 @@ import {
 } from "@/lib/kitchen/board";
 import { closeDayError, closedDayLabel } from "@/lib/kitchen/close-day";
 import { applyCollected } from "@/lib/kitchen/collected";
-import { kitchenLines, type KitchenOrder } from "@/lib/kitchen/order";
+import type { Feature } from "@/lib/core/served";
+import { kitchenLines, type KitchenOrder, orderLabel } from "@/lib/kitchen/order";
 import { newerPace } from "@/lib/kitchen/pace";
 
 import { CancelDialog, cancelErrorText } from "./cancel-dialog";
@@ -88,13 +90,17 @@ export function KitchenBoard({
   initial,
   initialCollected,
   initialPace,
+  unserved = [],
 }: {
   initial: KitchenOrder[];
   /** Today's collected orders, newest first ("Retirados", G-K7). */
   initialCollected: KitchenOrder[];
   /** Null when Go did not answer; the header then shows a plain "Ritmo". */
   initialPace: StorePace | null;
+  /** What this Core API does not serve yet (COM-177): its controls are left out. */
+  unserved?: readonly Feature[];
 }) {
+  const serves = (feature: Feature) => !unserved.includes(feature);
   const [orders, setOrders] = useState(initial);
   const [collected, setCollected] = useState(initialCollected);
   const [live, setLive] = useState(true);
@@ -131,12 +137,14 @@ export function KitchenBoard({
     new Map([...initial, ...initialCollected].map((o) => [o.number, { version: o.version, at: 0 }])),
   );
   const alert = useNewOrderAlert();
-  // Orders the board has shown; a PAID one not in here is new (G-K1).
+  // Orders the board has shown; one in Novos not in here is new (G-K1), a table order too.
   const known = useRef(new Set(initial.map((o) => o.number)));
 
-  /** Paid orders the board has not shown yet; remembers every order it sees. */
+  /** Orders in Novos the board has not shown yet; remembers every order it sees. */
   const newPaid = (list: KitchenOrder[]) => {
-    const ids = list.filter((o) => o.status === "PAID" && !known.current.has(o.number)).map((o) => o.number);
+    const ids = list
+      .filter((o) => columnOf(o.status) === "PAID" && !known.current.has(o.number))
+      .map((o) => o.number);
     for (const o of list) known.current.add(o.number);
     return ids;
   };
@@ -331,7 +339,7 @@ export function KitchenBoard({
         } else if (back && order.status === "COLLECTED") {
           setUndo({
             key: `${moved.number}:${moved.version}`,
-            label: `Pedido ${moved.customerCheckNumber} voltou para Prontos`,
+            label: `${orderLabel(moved)} voltou para Prontos`,
           });
         }
       } else {
@@ -343,8 +351,8 @@ export function KitchenBoard({
   }
 
   function advance(order: KitchenOrder) {
-    const status = NEXT_STATUS[order.status as keyof typeof NEXT_STATUS];
-    if (status) move(order, status);
+    const column = columnOf(order.status);
+    if (column) move(order, NEXT_STATUS[column]);
   }
 
   /** Opens or closes an order's detail; a pending "Acabou" question goes with it. */
@@ -432,20 +440,21 @@ export function KitchenBoard({
 
   return (
     <main className="flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-ground text-ink tabular-nums">
-      <header className="flex h-[76px] shrink-0 items-center justify-between gap-4 px-6">
+      <header className="flex h-[86px] shrink-0 items-center justify-between gap-3 px-6 whitespace-nowrap">
         <div className="flex items-center gap-3.5">
-          <h1 className="text-[22px] font-bold tracking-[-0.02em]">Cozinha</h1>
+          {/* The tablet only ever shows the kitchen: the title is for screen readers, so the large header fits 1280 px. */}
+          <h1 className="sr-only">Cozinha</h1>
           <span
             role="status"
-            className={`flex h-7 items-center gap-[7px] rounded-[14px] px-3 text-[13px] font-extrabold ${
-              live ? "bg-sage" : "bg-butter text-detail-text"
+            className={`flex h-[38px] items-center gap-2 rounded-[19px] px-3.5 text-[19px] font-bold ${
+              live ? "bg-surface" : "bg-butter text-detail-text"
             }`}
           >
-            <span className={`size-2 rounded-full ${live ? "bg-leaf" : "bg-detail"}`} />
+            <span className={`size-3 rounded-full ${live ? "bg-leaf" : "bg-danger"}`} />
             {live ? "Ao vivo" : "Reconectando… atualiza a cada 2 s"}
           </span>
         </div>
-        <nav aria-label="Telas da cozinha" className="flex gap-1 rounded-2xl bg-tabs p-1">
+        <nav aria-label="Telas da cozinha" className="flex gap-1 rounded-[20px] bg-tabs p-[5px]">
           {(["orders", "production", "collected"] as const).map((tab) => {
             const on = view === tab;
             const count =
@@ -455,15 +464,15 @@ export function KitchenBoard({
                 key={tab}
                 onClick={() => setView(tab)}
                 aria-current={on ? "page" : undefined}
-                className={`flex h-11 items-center gap-2 rounded-[14px] text-[15px] font-extrabold transition-transform active:scale-[.97] ${
-                  count === null ? "px-[18px]" : "pr-2.5 pl-[18px]"
-                } ${on ? "bg-accent text-on-accent" : "text-muted"}`}
+                className={`flex h-[60px] items-center gap-2.5 rounded-[15px] text-[24px] font-bold transition-transform active:scale-[.97] ${
+                  count === null ? "px-[17px]" : "pr-3 pl-[17px]"
+                } ${on ? "bg-accent text-on-accent" : "text-on-dark"}`}
               >
                 {TAB_LABEL[tab]}
                 {count !== null && (
                   <span
-                    className={`flex h-[26px] min-w-[26px] items-center justify-center rounded-[13px] px-[7px] text-[13px] ${
-                      on ? "bg-detail-light text-ink" : "bg-ground text-ink"
+                    className={`flex h-[38px] min-w-[38px] items-center justify-center rounded-[19px] px-[9px] text-[21px] ${
+                      on ? "bg-ink text-on-dark" : "bg-surface text-ink"
                     }`}
                   >
                     {count}
@@ -474,32 +483,36 @@ export function KitchenBoard({
           })}
         </nav>
         <div className="flex items-center gap-2.5">
-          <PaceButton
-            pace={pace}
-            onPress={() => {
-              setPaceError(null);
-              setPaceOpen(true);
-              void reloadPace();
-            }}
-          />
+          {serves("pace") && (
+            <PaceButton
+              pace={pace}
+              onPress={() => {
+                setPaceError(null);
+                setPaceOpen(true);
+                void reloadPace();
+              }}
+            />
+          )}
           <SoundButton on={alert.soundOn} onPress={alert.openDialog} />
-          <CloseDayButton
-            disabled={orders.length === 0}
-            onPress={() => {
-              setCloseError(null);
-              setCloseOpen(true);
-            }}
-          />
+          {serves("close-day") && (
+            <CloseDayButton
+              disabled={orders.length === 0}
+              onPress={() => {
+                setCloseError(null);
+                setCloseOpen(true);
+              }}
+            />
+          )}
           <button
             onClick={refreshNow}
             disabled={refreshing}
             aria-label="Atualizar pedidos"
             title="Atualizar pedidos"
-            className="flex size-11 items-center justify-center rounded-[14px] bg-surface transition-transform active:scale-[.97] disabled:opacity-60"
+            className="flex size-[60px] items-center justify-center rounded-[15px] bg-surface transition-transform active:scale-[.97] disabled:opacity-60"
           >
             <svg
-              width="22"
-              height="22"
+              width="30"
+              height="30"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -513,7 +526,7 @@ export function KitchenBoard({
               <path d="M20 4v7h-7" />
             </svg>
           </button>
-          <span className="min-w-16 text-right text-xl font-bold tracking-[-0.02em]">
+          <span className="min-w-[84px] text-right text-[32px] font-bold text-on-dark">
             {clock.format(now)}
           </span>
         </div>
@@ -529,15 +542,15 @@ export function KitchenBoard({
       {moveError && errorMessage && (
         <div
           role="alert"
-          className="mx-6 flex min-h-14 shrink-0 items-center justify-between gap-4 rounded-xl bg-danger py-2 pr-2 pl-5 text-on-accent"
+          className="mx-6 mb-2 flex min-h-[76px] shrink-0 items-center justify-between gap-4 rounded-2xl bg-danger py-2 pr-2 pl-5 text-on-dark"
         >
-          <span className="text-[17px] font-extrabold">{errorMessage.text}</span>
+          <span className="text-[26px] font-bold">{errorMessage.text}</span>
           <span className="flex shrink-0 gap-2">
             {errorMessage.retry && (
               <button
                 onClick={() => move(moveError.order, moveError.status)}
                 disabled={pending}
-                className="h-10 rounded-xl bg-on-accent px-5 text-[15px] font-extrabold text-danger transition-transform active:scale-[.97] disabled:opacity-60"
+                className="h-[56px] rounded-xl bg-surface px-5 text-[24px] font-bold text-danger transition-transform active:scale-[.97] disabled:opacity-60"
               >
                 Tentar de novo
               </button>
@@ -545,7 +558,7 @@ export function KitchenBoard({
             <button
               onClick={() => setMoveError(null)}
               aria-label="Fechar aviso"
-              className="h-10 rounded-xl px-4 text-[15px] font-extrabold text-on-accent transition-transform active:scale-[.97]"
+              className="h-[56px] rounded-xl px-4 text-[24px] font-bold text-on-dark transition-transform active:scale-[.97]"
             >
               Fechar
             </button>
@@ -562,18 +575,18 @@ export function KitchenBoard({
           onBack={(order) => move(order, "READY", { back: true })}
         />
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-3 gap-4 px-6 pt-4 pb-6">
+        <div className="grid min-h-0 flex-1 grid-cols-3 gap-4 px-6 pt-3">
           {COLUMNS.map((column) => {
-            const list = orders.filter((o) => o.status === column);
+            const list = orders.filter((o) => columnOf(o.status) === column);
             return (
               <section
                 key={column}
                 aria-label={COLUMN_LABEL[column]}
-                className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-tray p-3"
+                className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-t-[20px] bg-tray p-3"
               >
-                <h2 className="flex items-center justify-between px-1.5 pt-0.5 text-[17px] font-extrabold">
+                <h2 className="flex min-h-[42px] shrink-0 items-center justify-between px-1 text-[30px] font-bold text-on-dark">
                   {COLUMN_LABEL[column]}
-                  <span className="flex h-7 min-w-7 items-center justify-center rounded-[14px] bg-surface px-2 text-sm text-muted">
+                  <span className="flex h-[38px] min-w-[38px] items-center justify-center rounded-[19px] bg-surface px-[9px] text-[21px] text-ink">
                     {list.length}
                   </span>
                 </h2>
@@ -600,15 +613,19 @@ export function KitchenBoard({
           busy={pending && busy === opened.number}
           onClose={() => openOrder(null)}
           footnote={
-            <button
-              onClick={() => {
-                setCancelError(null);
-                setCancelling(opened);
-              }}
-              className="self-start rounded-xl px-1 py-2 text-[15px] font-extrabold text-danger underline-offset-4 transition-colors hover:underline active:text-detail-text"
-            >
-              Não dá para fazer? Cancelar pedido
-            </button>
+            // A table order is paid at its check, in the waiter app: it cannot be cancelled here.
+            serves("cancel-order") &&
+            !opened.tableNumber && (
+              <button
+                onClick={() => {
+                  setCancelError(null);
+                  setCancelling(opened);
+                }}
+                className="self-start rounded-xl px-1 py-2 text-[24px] font-bold text-danger underline underline-offset-4 transition-colors hover:underline active:text-detail-text"
+              >
+                Não dá para fazer? Cancelar pedido
+              </button>
+            )
           }
           lineAction={(line, index) => (
             <SoldOutButton
@@ -640,7 +657,7 @@ export function KitchenBoard({
               <button
                 onClick={() => stepBack(opened)}
                 disabled={pending && busy === opened.number}
-                className="flex h-16 flex-[1_1_0] items-center justify-center gap-2 rounded-2xl bg-ground text-[17px] font-extrabold transition-transform active:scale-[.97] disabled:opacity-60"
+                className="flex h-20 flex-[1_1_0] items-center justify-center gap-2.5 rounded-2xl border-[3px] border-ink bg-surface text-[25px] font-bold transition-transform active:scale-[.97] disabled:opacity-60"
               >
                 <svg
                   width="20"

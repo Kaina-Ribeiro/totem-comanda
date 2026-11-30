@@ -58,12 +58,12 @@ export function BasketScreen({
       <header className="flex shrink-0 items-center justify-between px-12 pt-[42px]">
         <button
           onClick={onBack}
-          className="flex h-[84px] items-center gap-3 rounded-full bg-surface pr-[33px] pl-[21px] text-[28.5px] font-bold"
+          className="flex h-[84px] items-center gap-3 rounded-full bg-surface pr-[33px] pl-[21px] text-[33px] font-bold"
         >
           <ChevronLeft size={36} />
           {strings["nav.menu"]}
         </button>
-        <button onClick={onCancel} className="text-[28.5px] font-bold text-danger">
+        <button onClick={onCancel} className="text-[33px] font-bold text-danger">
           {strings["menu.cancel"]}
         </button>
       </header>
@@ -71,11 +71,11 @@ export function BasketScreen({
       <div className="flex min-h-0 flex-1 flex-col gap-[30px] overflow-y-auto px-12 pt-[54px] pb-6">
         <div className="flex items-baseline justify-between px-[18px]">
           <h1 className="font-display text-[84px] font-semibold tracking-[-0.03em]">{strings["basket.title"]}</h1>
-          <span className="text-[28.5px] font-semibold text-muted">{strings["menu.dineIn"]}</span>
+          <span className="text-[33px] font-semibold text-muted">{strings["menu.dineIn"]}</span>
         </div>
 
         {empty ? (
-          <p className="rounded-card-sm bg-surface p-12 text-[33px] text-muted">{strings["basket.empty"]}</p>
+          <p className="rounded-card-sm bg-surface p-12 text-[38px] text-muted">{strings["basket.empty"]}</p>
         ) : (
           <ul className="flex flex-col rounded-card-sm bg-surface px-[42px]">
             {journey.basket.map((line) => (
@@ -96,7 +96,7 @@ export function BasketScreen({
         {extras}
 
         {failed && (
-          <div className="flex items-center justify-between gap-6 rounded-card-sm bg-danger/10 px-[42px] py-[33px] text-[28.5px] font-semibold text-danger">
+          <div className="flex items-center justify-between gap-6 rounded-card-sm bg-danger/10 px-[42px] py-[33px] text-[33px] font-semibold text-danger">
             <span>{totalsErrorMessage(failed.code, failed.detail, menu, strings)}</span>
             {!["ITEM_UNAVAILABLE", "BASKET_ITEM_LIMIT_EXCEEDED"].includes(failed.code) && (
               <button onClick={onRetryTotals} className="shrink-0 underline">
@@ -109,7 +109,7 @@ export function BasketScreen({
 
       <footer className="flex shrink-0 flex-col gap-[30px] px-12 pt-6 pb-12">
         {totals && (totals.discount ?? 0) > 0 && (
-          <div className="flex flex-col gap-2 px-[18px] text-[28.5px] text-muted">
+          <div className="flex flex-col gap-2 px-[18px] text-[33px] text-muted">
             <div className="flex justify-between">
               <span>{strings["basket.subtotal"]}</span>
               <span>{formatMoney(totals.subTotal)}</span>
@@ -121,7 +121,7 @@ export function BasketScreen({
           </div>
         )}
         <div className="flex items-baseline justify-between px-[18px]">
-          <span className="text-[33px] font-semibold text-muted">
+          <span className="text-[38px] font-semibold text-muted">
             {stale && !empty ? strings["basket.updating"] : strings["basket.total"]}
           </span>
           <span
@@ -133,7 +133,7 @@ export function BasketScreen({
         <button
           onClick={onPay}
           disabled={!totals || empty}
-          className="h-button w-full rounded-full bg-accent text-[39px] font-bold text-on-accent transition-opacity disabled:opacity-50"
+          className="h-button w-full rounded-full bg-accent text-[45px] font-bold text-on-accent transition-opacity disabled:opacity-50"
         >
           {strings["basket.pay"]}
         </button>
@@ -198,14 +198,14 @@ function LineRow({
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-[9px]">
         <div className="flex items-baseline justify-between gap-6">
-          <span className="text-[31.5px] font-bold">{product.name}</span>
-          <span className={`shrink-0 text-[31.5px] font-bold transition-opacity ${price ? "" : "opacity-0"}`}>
+          <span className="text-[36px] font-bold">{product.name}</span>
+          <span className={`shrink-0 text-[36px] font-bold transition-opacity ${price ? "" : "opacity-0"}`}>
             {price ?? "—"}
           </span>
         </div>
-        {summary && <span className="text-[25.5px] text-muted">{summary}</span>}
+        {summary && <span className="text-[29.5px] text-muted">{summary}</span>}
         <div className="mt-[9px] flex items-center justify-between">
-          <div className="flex gap-[30px] text-[25.5px] font-bold">
+          <div className="flex gap-[30px] text-[29.5px] font-bold">
             {editable && (
               <button onClick={onEdit} className="text-detail-text">
                 {strings["basket.edit"]}
@@ -224,7 +224,7 @@ function LineRow({
             >
               <Minus size={27} />
             </button>
-            <span className="w-[54px] text-center text-[30px] font-bold">{line.quantity}</span>
+            <span className="w-[54px] text-center text-[34.5px] font-bold">{line.quantity}</span>
             <button
               onClick={() => onQuantity(line.quantity + 1)}
               aria-label={strings["item.more"]}
@@ -247,9 +247,9 @@ function GoneLineRow({ strings, onRemove }: { strings: Strings; onRemove: () => 
         ?
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-[9px]">
-        <span className="text-[31.5px] font-bold">{strings["basket.goneLine"]}</span>
-        <span className="text-[25.5px] text-muted">{strings["basket.goneLineBody"]}</span>
-        <div className="mt-[9px] flex text-[25.5px] font-bold">
+        <span className="text-[36px] font-bold">{strings["basket.goneLine"]}</span>
+        <span className="text-[29.5px] text-muted">{strings["basket.goneLineBody"]}</span>
+        <div className="mt-[9px] flex text-[29.5px] font-bold">
           <button onClick={onRemove} className="text-detail-text">
             {strings["basket.remove"]}
           </button>

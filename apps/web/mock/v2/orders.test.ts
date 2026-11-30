@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { applyScenario, now } from "../state";
 import { key, type S } from "./http";
-import { createTotals, submitOrder } from "./orders";
+import { cancelOrder, closeDay, createTotals, moveOrder, openOrders, placeTableOrder, submitOrder } from "./orders";
 import { createPayment, forceOutcome, sweep } from "./payments";
 import { v2 } from "./state";
 
@@ -150,5 +150,61 @@ describe("payments and orders (SPEC 4.6)", () => {
     expect(session.status).toBe("PENDING");
     sweep(later(3001));
     expect(session.status).toBe("APPROVED");
+  });
+});
+
+describe("table orders (waiter app support)", () => {
+  beforeEach(() => {
+    process.env.MOCK_PAYMENT_OUTCOME = "NONE";
+    applyScenario("afternoon");
+  });
+  afterEach(() => {
+    delete process.env.MOCK_PAYMENT_OUTCOME;
+  });
+
+  const items = [burger];
+  const placed = (reply: { body?: unknown }) => reply.body as S["SubmitOrderResponse"];
+
+  it("a table order is PLACED by WAITER, with its table and no basket", () => {
+    const reply = placeTableOrder("7", items);
+    expect(reply).toMatchObject({
+      status: 201,
+      body: { status: "PLACED", tableNumber: "7", version: 1, history: [{ status: "PLACED", by: "WAITER" }] },
+    });
+    expect(reply.body).not.toHaveProperty("basketId");
+    expect(reply.body).not.toHaveProperty("deviceId");
+    expect(placed(reply)).toMatchObject({ orderType: "DINEIN", total: 9.5, orderItems: [{ id: "1001" }] });
+    expect(openOrders().map((o) => o.status)).toContain("PLACED");
+    expect(v2().baskets.size).toBe(0);
+  });
+
+  it("an unknown table is TABLE_NOT_FOUND", () => {
+    expect(placeTableOrder("99", items)).toMatchObject({ status: 404, body: { code: "TABLE_NOT_FOUND" } });
+    expect(v2().orders.size).toBe(0);
+  });
+
+  it("a table order moves like a paid one and shares the daily numbers", () => {
+    const totals = basket();
+    const session = pay(totals);
+    forceOutcome(session, "APPROVED");
+    expect(placed(submit(totals, session)).customerCheckNumber).toBe("42");
+
+    const table = placed(placeTableOrder("7", items));
+    expect(table.customerCheckNumber).toBe("43");
+    expect(moveOrder(table.number, { status: "COLLECTED" })).toMatchObject({
+      status: 409,
+      body: { code: "INVALID_STATUS_TRANSITION" },
+    });
+    expect(moveOrder(table.number, { status: "READY" })).toMatchObject({ status: 200, body: { status: "READY" } });
+
+    const other = placed(placeTableOrder("8", items));
+    expect(moveOrder(other.number, { status: "PREPARING" })).toMatchObject({ status: 200, body: { version: 2 } });
+  });
+
+  it("a table order cannot be cancelled; closing the day takes it", () => {
+    const table = placed(placeTableOrder("7", items));
+    expect(cancelOrder(table.number)).toMatchObject({ status: 409, body: { code: "INVALID_STATUS_TRANSITION" } });
+    expect(closeDay()).toBe(1);
+    expect(v2().orders.get(table.number)?.status).toBe("NOT_COLLECTED");
   });
 });

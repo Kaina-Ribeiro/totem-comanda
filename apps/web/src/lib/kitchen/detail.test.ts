@@ -83,3 +83,23 @@ describe("timesLine", () => {
     expect(timesLine(o)).toBe("Pago no totem às 10:30 · começou às 10:33");
   });
 });
+
+describe("table orders", () => {
+  const placed = { status: "PLACED", at: at("10:30"), by: "WAITER" } as const;
+  const table = order({ status: "PLACED", tableNumber: "7", basketId: undefined, history: [placed] });
+
+  it("says the waiter placed it", () => {
+    expect(changeLabel(placed, undefined)).toBe("Lançado pelo garçom");
+    expect(changeLabel({ status: "PREPARING", at: at("10:33"), by: "KITCHEN" }, placed)).toBe(
+      "Começou na cozinha",
+    );
+    expect(timesLine(table)).toBe("Lançado pelo garçom às 10:30");
+  });
+
+  it("counts the wait while it is new", () => {
+    expect(historyRows(table, Date.parse(at("10:33"))).at(-1)).toMatchObject({
+      time: "Agora",
+      label: "3 min esperando",
+    });
+  });
+});

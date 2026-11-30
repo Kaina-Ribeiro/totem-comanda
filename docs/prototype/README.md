@@ -4,6 +4,11 @@ Approved visual design for the kiosk, 12 screens. `screens/` has a PNG of each; 
 design-tool source (`.dc.html`) for exact sizes, spacing and copy. The source files need the
 design tool's runtime to render, so read them as reference, do not run them.
 
+**Since 28 Nov 2026 (COM-176) the prototype rules the kiosk's layout only.** The kiosk's colours,
+fonts and text sizes are in `docs/pastelaria/SPEC.md` (the look of the first client, A Casa do
+Pastel); the colour tokens and the type scale below describe the back office, the kitchen and the
+original kiosk design.
+
 Interactive version (for people, not agents): https://claude.ai/artifact/FRBZKfuwy1FeUKVXZeeG2G
 
 Canvas size: 720 × 1280. Real screen: 1080 × 1920, so **× 1.5** on every size.
@@ -17,7 +22,8 @@ Sources in `full/project/` (70 artboards + `canvas.json`), the same files the ca
 |:--|:--|:--|:--|
 | Kiosk | 01–12 (`Main` … `Idle`) | 720 × 1280 | ✅ approved (30 Oct) |
 | Kiosk, new | T1–T4 | 720 × 1280 | proposal |
-| Kitchen | K1–K5 | 1280 × 800 | proposal |
+| Kitchen | K1–K5 | 1280 × 800 | proposal, replaced by KG1–KG5 |
+| Kitchen, large type | KG1–KG5 (28 Nov 2026, COM-178; only on the live canvas, not in `full/project/`) | 1280 × 800 | ✅ chosen by Kai (option C), built in `/kitchen` |
 | Back office, desktop | A1–A14 | page, 1440 wide | proposal |
 | Back office, phone | M1–M14 + M0 (Mais, the phone menu) | 390 × 844 | proposal |
 | Waiter app | G1–G8 (login, tables, table check, add items, item, send, close check, paid) | 390 × 844 | proposal, outside the MVP |

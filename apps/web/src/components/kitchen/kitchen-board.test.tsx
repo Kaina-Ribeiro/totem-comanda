@@ -45,7 +45,7 @@ const pace = (level: StorePace["pace"], changedAt: string, pausedUntil: string |
 });
 
 const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
-const header = () => screen.getByRole("button", { name: /Ritmo normal|Movimentado|Pausado/ });
+const header = () => screen.getByRole("button", { name: /Normal|Movimentado|Pausado/ });
 
 describe("KitchenBoard store pace (COM-121)", () => {
   beforeEach(() => {
@@ -76,7 +76,7 @@ describe("KitchenBoard store pace (COM-121)", () => {
 
   it("shows a pace set from Início as soon as the stream announces it", async () => {
     renderBoard();
-    expect(header().textContent).toContain("Ritmo normal");
+    expect(header().textContent).toContain("Normal");
 
     act(() =>
       FakeEventSource.last!.emit(
@@ -165,5 +165,162 @@ describe("KitchenBoard orders on contract v2 (COM-148)", () => {
 
     expect(screen.getByRole("region", { name: "Novos" }).textContent).not.toContain("Cappuccino");
     expect(screen.getByRole("region", { name: "Preparando" }).textContent).toContain("42");
+  });
+});
+
+describe("KitchenBoard features the Core API does not serve (COM-177)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.resetAllMocks();
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })),
+    );
+    actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const order = {
+    number: "20261110-0042",
+    customerCheckNumber: "42",
+    orderType: "DINEIN" as const,
+    status: "PAID" as const,
+    version: 1,
+    placedAt: new Date().toISOString(),
+    history: [{ status: "PAID" as const, at: new Date().toISOString(), by: "KIOSK" as const }],
+    basketId: "B-1",
+    subTotal: 12,
+    tax: 0,
+    total: 12,
+    orderItems: [{ id: "it-pastel-carne", name: "Pastel de Carne", quantity: 1 }],
+  };
+
+  function renderBoard(unserved?: ("pace" | "force-menu" | "close-day" | "cancel-order")[]) {
+    render(
+      <KitchenBoard
+        initial={[order]}
+        initialCollected={[]}
+        initialPace={pace("NORMAL", "2026-11-05T10:00:00Z")}
+        unserved={unserved}
+      />,
+    );
+    act(() => FakeEventSource.last!.onopen?.());
+  }
+  const openOrder = () => act(() => screen.getByRole("button", { name: "Abrir pedido 42" }).click());
+
+  it("shows the pace, close the day and cancel order when every feature is served", () => {
+    renderBoard();
+    openOrder();
+    expect(screen.queryByRole("button", { name: /^Normal/ })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Encerrar o dia" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /Cancelar pedido/ })).not.toBeNull();
+  });
+
+  it("hides the pace button when the Core API does not serve the pace", () => {
+    renderBoard(["pace"]);
+    expect(screen.queryByRole("button", { name: /Ritmo/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Encerrar o dia" })).not.toBeNull();
+  });
+
+  it("hides close the day when the Core API does not serve it", () => {
+    renderBoard(["close-day"]);
+    expect(screen.queryByRole("button", { name: "Encerrar o dia" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Normal/ })).not.toBeNull();
+  });
+
+  it("hides cancel order in the order drawer when the Core API does not serve it", () => {
+    renderBoard(["cancel-order"]);
+    openOrder();
+    const drawer = screen.getAllByRole("dialog").find((d) => d.textContent?.includes("Pastel de Carne"));
+    expect(drawer).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Cancelar pedido/ })).toBeNull();
+  });
+});
+
+describe("KitchenBoard table orders (COM-180)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.resetAllMocks();
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })),
+    );
+    actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const kiosk = {
+    number: "20261110-0042",
+    customerCheckNumber: "42",
+    orderType: "DINEIN" as const,
+    status: "PAID" as const,
+    version: 1,
+    placedAt: new Date().toISOString(),
+    history: [{ status: "PAID" as const, at: new Date().toISOString(), by: "KIOSK" as const }],
+    basketId: "B-1",
+    subTotal: 12,
+    tax: 0,
+    total: 12,
+    orderItems: [{ id: "it-pastel-carne", name: "Pastel de Carne", quantity: 1 }],
+  };
+  // Sent by a waiter to table 7: PLACED, paid later at the check, no basket.
+  const table = {
+    ...kiosk,
+    number: "20261110-0043",
+    customerCheckNumber: "43",
+    status: "PLACED" as const,
+    tableNumber: "7",
+    basketId: undefined,
+    history: [{ status: "PLACED" as const, at: new Date().toISOString(), by: "WAITER" as const }],
+    orderItems: [{ id: "it-pastel-queijo", name: "Pastel de Queijo", quantity: 2 }],
+  };
+
+  function renderBoard(initial: (typeof kiosk | typeof table)[]) {
+    render(<KitchenBoard initial={initial} initialCollected={[]} initialPace={null} />);
+    act(() => FakeEventSource.last!.onopen?.());
+  }
+  const drawer = () => screen.getAllByRole("dialog").find((d) => d.getAttribute("aria-modal"))!;
+
+  it("shows a table order in Novos with its table", () => {
+    renderBoard([table]);
+    const novos = screen.getByRole("region", { name: "Novos" });
+    expect(novos.textContent).toContain("Mesa 7");
+    expect(novos.textContent).toContain("2× Pastel de Queijo");
+  });
+
+  it("starts a table order like a paid one", async () => {
+    actions.moveOrder.mockResolvedValue({ ok: true, data: { ...table, status: "PREPARING", version: 2 } });
+    renderBoard([table]);
+    act(() => screen.getByRole("button", { name: "Começar" }).click());
+    await flush();
+    expect(actions.moveOrder).toHaveBeenCalledWith("20261110-0043", "PREPARING", 1);
+  });
+
+  it("names the table in the detail and offers no cancel", () => {
+    renderBoard([kiosk, table]);
+    act(() => screen.getByRole("button", { name: "Abrir mesa 7, pedido 43" }).click());
+    expect(drawer().getAttribute("aria-label")).toBe("Mesa 7, pedido 43");
+    expect(drawer().textContent).toContain("Lançado pelo garçom");
+    expect(screen.queryByRole("button", { name: /Cancelar pedido/ })).toBeNull();
+
+    act(() => screen.getByRole("button", { name: "Fechar" }).click());
+    act(() => screen.getByRole("button", { name: "Abrir pedido 42" }).click());
+    expect(screen.queryByRole("button", { name: /Cancelar pedido/ })).not.toBeNull();
+  });
+
+  it("raises the new-order alert for a table order that arrives later", () => {
+    renderBoard([]);
+    act(() => FakeEventSource.last!.emit("order.paid", table));
+    const card = screen.getByRole("button", { name: "Abrir mesa 7, pedido 43" });
+    expect(screen.getByRole("region", { name: "Novos" }).contains(card)).toBe(true);
+    expect(card.textContent).toContain("Novo");
   });
 });

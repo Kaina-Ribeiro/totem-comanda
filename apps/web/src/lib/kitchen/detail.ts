@@ -1,4 +1,4 @@
-import { waitingMinutes, waitState } from "./board";
+import { columnOf, waitingMinutes, waitState } from "./board";
 import type { KitchenOrder, KitchenStatusChange as Change } from "./order";
 
 const time = new Intl.DateTimeFormat("pt-BR", {
@@ -12,6 +12,7 @@ export const clockTime = (iso: string) => time.format(Date.parse(iso));
 
 /** Column order; a change to an earlier one is a step back (plan G-K3). */
 const RANK: Partial<Record<Change["status"], number>> = {
+  PLACED: 0,
   PAID: 0,
   PREPARING: 1,
   READY: 2,
@@ -38,12 +39,18 @@ const BY: Record<Change["by"], string> = {
   KITCHEN: "",
   OWNER: " pela dona",
   SYSTEM: " pelo sistema",
+  WAITER: " pelo garçom",
+};
+
+/** How an order started: paid at the kiosk, or sent to a table by a waiter. */
+const FIRST: Partial<Record<Change["status"], string>> = {
+  PAID: "Pago no totem",
+  PLACED: "Lançado pelo garçom",
 };
 
 /** What one history entry says ("Pago no totem", "Voltou para Preparando"). */
 export function changeLabel(change: Change, previous: Change | undefined): string {
-  if (!previous)
-    return change.status === "PAID" ? "Pago no totem" : (FORWARD[change.status] ?? change.status);
+  if (!previous) return FIRST[change.status] ?? FORWARD[change.status] ?? change.status;
   const back = (RANK[change.status] ?? 99) < (RANK[previous.status] ?? -1);
   const label = (back ? BACK[change.status] : FORWARD[change.status]) ?? change.status;
   return label + BY[change.by];
@@ -61,7 +68,8 @@ export function historyRows(order: KitchenOrder, now: number): HistoryRow[] {
     label: changeLabel(change, order.history[i - 1]),
     tone: "done",
   }));
-  if (order.status === "PAID" || order.status === "PREPARING") {
+  const column = columnOf(order.status);
+  if (column === "PAID" || column === "PREPARING") {
     const minutes = waitingMinutes(order.placedAt, now);
     const late = waitState(minutes) === "late";
     rows.push({
@@ -76,9 +84,13 @@ export function historyRows(order: KitchenOrder, now: number): HistoryRow[] {
   return rows;
 }
 
-/** The line under the number: "Pago no totem às 10:30 · começou às 10:33". */
+/**
+ * The line under the number: "Pago no totem às 10:30 · começou às 10:33", or
+ * "Lançado pelo garçom às 10:30" for a table order (paid later, at the check).
+ */
 export function timesLine(order: KitchenOrder): string {
-  const parts = [`Pago no totem às ${clockTime(order.placedAt)}`];
+  const start = order.tableNumber ? "Lançado pelo garçom" : "Pago no totem";
+  const parts = [`${start} às ${clockTime(order.placedAt)}`];
   const last = (status: Change["status"]) => order.history.findLast((c) => c.status === status);
   const started = last("PREPARING");
   if (started) parts.push(`começou às ${clockTime(started.at)}`);

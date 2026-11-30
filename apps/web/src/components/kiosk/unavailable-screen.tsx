@@ -17,9 +17,9 @@ export function UnavailableScreen({
   note?: ReactNode;
 }) {
   return (
-    <main className="relative flex flex-1 flex-col justify-end gap-[54px] bg-[#2a1c16] px-[84px] pb-[168px] text-on-accent">
+    <main className="relative flex flex-1 flex-col justify-end gap-[54px] bg-night px-[84px] pb-[168px] text-on-dark">
       {brand && (
-        <div className="absolute top-[84px] left-[84px] font-display text-[51px] font-medium italic tracking-[-0.01em]">
+        <div className="absolute top-[84px] left-[84px] font-display text-[51px] font-medium tracking-[-0.01em]">
           {brand}
         </div>
       )}
@@ -28,11 +28,11 @@ export function UnavailableScreen({
           {title}
         </h1>
         {body && (
-          <p className="max-w-[810px] text-[37.5px] leading-[1.4] text-[#e6dacb]">{body}</p>
+          <p className="max-w-[810px] text-[43px] leading-[1.4] text-on-dark/80">{body}</p>
         )}
       </div>
       {note && (
-        <div className="self-start rounded-full bg-on-accent/10 px-[48px] py-[27px] text-[36px] font-bold text-detail-light">
+        <div className="self-start rounded-full bg-on-dark/10 px-[48px] py-[27px] text-[41.5px] font-bold text-detail-light">
           {note}
         </div>
       )}

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Comanda Core API
-  version: 2.0.0
+  version: 2.1.0
   license:
     name: Proprietary
   description: |
@@ -12,8 +12,11 @@ info:
     names and types. The Go API owns every business rule: prices, discounts, availability,
     order numbers and payment approval. The BFF only combines and formats.
 
-    This is the only contract: every path is under `/v2` (the v1 contract was removed in
+    This is the totem's contract: every path is under `/v2` (the v1 contract was removed in
     pilot phase 5, COM-149). Any change goes through a pull request both partners approve.
+    The waiter app has its own contract in the Core API repository (`contract/waiter.yaml`),
+    which reuses `MenuResponse`, `OrderItem`, `CheckItem`, `OrderStatus` and `Problem` from
+    this file, so changing one of them affects both.
 
     Conventions
     - Money: JSON number in BRL, main currency unit, 2 decimals. `9.50` means R$ 9,50.
@@ -37,7 +40,8 @@ info:
       back-office endpoints return `name`/`description` in pt-BR plus `translations.en`.
     - Every order is `DINEIN`. Payment is Mercado Pago (Pix and Point), called only by Go.
     - `x-phase` on each operation is the pilot v2 plan phase (`docs/plans/pilot-v2.md`) that
-      moves the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report.
+      moves the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report,
+      6 waiter app support (after the pilot).
 servers:
   - url: http://localhost:4011
     description: Prism in front of the stateful mock (front-end work before Go v2 exists)
@@ -812,6 +816,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SubmitOrderResponse'
+              examples:
+                paid:
+                  $ref: '#/components/examples/PlacedOrder'
+                table:
+                  $ref: '#/components/examples/PlacedTableOrder'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -824,7 +833,7 @@ paths:
       operationId: listKitchenOrders
       summary: Open orders oldest first, or today's collected orders newest first
       description: |
-        `open` (default): PAID, PREPARING and READY orders, oldest `placedAt` first.
+        `open` (default): PLACED, PAID, PREPARING and READY orders, oldest `placedAt` first.
         `collected`: COLLECTED orders of the current business day, newest change first, so
         the kitchen can find one and move it back to READY. Lines are `orderItems`
         (`CheckItem` with nested `modifiers`), in pt-BR.
@@ -857,8 +866,9 @@ paths:
       operationId: streamKitchenEvents
       summary: Server-Sent Events for the kitchen screen
       description: |
-        One event per change. `event: order.paid` and `event: order.status_changed`, each
-        with a `SubmitOrderResponse` as JSON in `data`; a cancelled or not-collected order is
+        One event per change. `event: order.paid`: an order reached the kitchen (a paid kiosk
+        order or a table order). `event: order.status_changed`: an order moved. Each carries
+        a `SubmitOrderResponse` as JSON in `data`; a cancelled or not-collected order is
         an `order.status_changed` with that status. `event: store.pace_changed` carries a
         `StorePace` whenever the pace changes, including the automatic resume after a pause.
         A `: ping` comment every 15 s keeps the connection open. If the stream drops, the
@@ -888,7 +898,8 @@ paths:
       operationId: updateKitchenOrderStatus
       summary: Move an order to PREPARING, READY or COLLECTED, forward or one step back
       description: |
-        Forward: PAID → PREPARING → READY → COLLECTED (PAID → READY is allowed too).
+        Forward: PLACED or PAID → PREPARING → READY → COLLECTED (PLACED → READY and
+        PAID → READY are allowed too).
         Back one step ("Desfazer", "Voltar uma etapa"): READY → PREPARING and
         COLLECTED → READY, only while the order's business day is the current one. Anything
         else is `409 INVALID_STATUS_TRANSITION`.
@@ -965,7 +976,7 @@ paths:
       operationId: closeKitchenDay
       summary: '"Encerrar o dia": every open order of today becomes NOT_COLLECTED'
       description: |
-        Moves every PAID, PREPARING and READY order of the current business day to
+        Moves every PLACED, PAID, PREPARING and READY order of the current business day to
         NOT_COLLECTED, with a history entry, and sends one `order.status_changed` per order.
         Calling it again with nothing open returns `count: 0`.
       x-phase: 4
@@ -1149,6 +1160,71 @@ paths:
                   $ref: '#/components/schemas/MediaAsset'
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  /v2/admin/tables:
+    get:
+      tags: [Admin]
+      operationId: listTables
+      summary: The store's tables, where the waiter app places orders
+      description: Every table, sorted by `number` as an integer (`2` before `10`).
+      x-phase: 6
+      security:
+        - ownerAuth: []
+      responses:
+        '200':
+          description: Tables.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags: [Admin]
+      operationId: replaceTables
+      summary: Replace the whole list of tables
+      description: |
+        The list sent replaces the saved one: a table left out is removed, a new number is
+        added. Answers the saved list, sorted as in `listTables`. Removing a table whose check
+        is still open is `409 TABLE_HAS_OPEN_CHECK`, and then nothing is saved. A bad or
+        repeated number is `422 VALIDATION_FAILED`, one `errors` entry per bad number, with
+        `field` set to `tables[i].number` (`i` is the index in the list sent).
+      x-phase: 6
+      security:
+        - ownerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableList'
+      responses:
+        '200':
+          description: Saved. The saved list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: |
+            `TABLE_HAS_OPEN_CHECK`: a removed table has an open check. Nothing is saved; one
+            entry per table, the table number in `field`.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: /problems/table-has-open-check
+                title: A table has an open check
+                status: 409
+                code: TABLE_HAS_OPEN_CHECK
+                errors:
+                  - field: '7'
+                    message: table 7 has an open check
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
 
   /v2/admin/devices:
     get:
@@ -1898,6 +1974,7 @@ paths:
         is `409 INVALID_STATUS_TRANSITION`. Sets CANCELLED with a history entry by OWNER and
         sends `order.status_changed`. The refund is done in the Mercado Pago panel, outside
         Comanda. Cancelled orders count on their own line in the report, never in revenue.
+        A table order (`tableNumber` present) cannot be cancelled: `409 INVALID_STATUS_TRANSITION`.
       x-phase: 4
       security:
         - ownerAuth: []
@@ -1921,7 +1998,9 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: Already collected, cancelled or not collected (`INVALID_STATUS_TRANSITION`).
+          description: |
+            Already collected, cancelled or not collected, or a table order
+            (`INVALID_STATUS_TRANSITION`).
           content:
             application/problem+json:
               schema:
@@ -2899,6 +2978,38 @@ components:
           - status: PAID
             at: '2026-11-10T12:04:10Z'
             by: KIOSK
+    PlacedTableOrder:
+      summary: A table order sent by a waiter (no basket, paid when the check closes)
+      value:
+        number: 20261110-0043
+        customerCheckNumber: '43'
+        displayText: Pedido 43
+        orderType: DINEIN
+        tableNumber: '7'
+        subTotal: 9.5
+        discount: 0
+        serviceChargeTotal: 0
+        tax: 0
+        total: 9.5
+        orderItems:
+          - id: '1001'
+            name: Classic Burger
+            quantity: 1
+            price: 9.5
+            netTotal: 9.5
+            taxTotal: 0
+            total: 9.5
+            modifiers: []
+            taxes: []
+        taxes: []
+        discounts: []
+        status: PLACED
+        version: 1
+        placedAt: '2026-11-10T12:06:00Z'
+        history:
+          - status: PLACED
+            at: '2026-11-10T12:06:00Z'
+            by: WAITER
 
   schemas:
     # ------------------------------------------------------------ Common
@@ -2940,7 +3051,8 @@ components:
       x-comanda: true
       description: |
         v1 codes that still apply, plus the pilot's payment and menu codes (SPEC 4.7). Each
-        has pt-BR and en copy in the kiosk.
+        has pt-BR and en copy in the kiosk. `TABLE_NOT_FOUND`, `CHECK_NOT_FOUND` and
+        `CHECK_CHANGED` are used only by the waiter contract, which reuses `Problem`.
       enum:
         - UNAUTHORIZED
         - INVALID_CREDENTIALS
@@ -2972,6 +3084,10 @@ components:
         - PAYMENT_NOT_APPROVED
         - PAYMENT_TERMINAL_UNAVAILABLE
         - MENU_INVALID
+        - TABLE_NOT_FOUND
+        - CHECK_NOT_FOUND
+        - CHECK_CHANGED
+        - TABLE_HAS_OPEN_CHECK
     MenuRule:
       type: string
       x-comanda: true
@@ -4368,13 +4484,14 @@ components:
           $ref: '#/components/schemas/Money'
         locked:
           type: boolean
-    TotalsResponse:
+    OrderTotals:
       type: object
-      description: MODELS 9.4. `tax` is `0` and `taxes` is `[]` in the pilot. Comanda always returns `basketId`.
-      required: [basketId, subTotal, tax, total]
+      x-comanda: true
+      description: |
+        The totals of MODELS 9.4 without `basketId`, shared by `TotalsResponse` and
+        `SubmitOrderResponse`. `tax` is `0` and `taxes` is `[]` in the pilot.
+      required: [subTotal, tax, total]
       properties:
-        basketId:
-          type: string
         subTotal:
           $ref: '#/components/schemas/Money'
         discount:
@@ -4397,16 +4514,34 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ResponseDiscount'
+    TotalsResponse:
+      description: MODELS 9.4. `tax` is `0` and `taxes` is `[]` in the pilot. Comanda always returns `basketId`.
+      allOf:
+        - $ref: '#/components/schemas/OrderTotals'
+        - type: object
+          required: [basketId]
+          properties:
+            basketId:
+              type: string
     SubmitOrderResponse:
       description: |
         MODELS 9.5 plus the kitchen lifecycle (`x-comanda`). `number` is the order id in this
         API; `customerCheckNumber` is the short number on the success screen. Also the kitchen's
         order. Fiscal fields stay empty in the pilot.
       allOf:
-        - $ref: '#/components/schemas/TotalsResponse'
+        - $ref: '#/components/schemas/OrderTotals'
         - type: object
           required: [number, customerCheckNumber, orderType, status, version, placedAt, history]
           properties:
+            basketId:
+              type: string
+              description: Present on kiosk orders, absent on table orders.
+            tableNumber:
+              type: string
+              pattern: '^[1-9][0-9]{0,3}$'
+              example: '7'
+              x-comanda: true
+              description: The table of a table order; absent on kiosk orders.
             number:
               type: string
               example: 20261110-0042
@@ -4447,16 +4582,18 @@ components:
             history:
               type: array
               x-comanda: true
-              description: Every status the order had, oldest first. Starts with PAID.
+              description: Every status the order had, oldest first. Starts with PAID (kiosk) or PLACED (table).
               items:
                 $ref: '#/components/schemas/OrderStatusChange'
     OrderStatus:
       type: string
       x-comanda: true
       description: |
-        An order exists only once paid. NOT_COLLECTED: still open when the kitchen closed the
-        day. CANCELLED: cancelled by the owner (refund in the Mercado Pago panel).
-      enum: [PAID, PREPARING, READY, COLLECTED, NOT_COLLECTED, CANCELLED]
+        A kiosk order exists only once paid and starts as PAID. A table order, sent by a
+        waiter and paid when its check closes, starts as PLACED. NOT_COLLECTED: still open
+        when the kitchen closed the day. CANCELLED: cancelled by the owner (refund in the
+        Mercado Pago panel).
+      enum: [PLACED, PAID, PREPARING, READY, COLLECTED, NOT_COLLECTED, CANCELLED]
     OrderStatusChange:
       type: object
       x-comanda: true
@@ -4469,8 +4606,10 @@ components:
           format: date-time
         by:
           type: string
-          enum: [KIOSK, KITCHEN, OWNER, SYSTEM]
-          description: KIOSK for the payment, SYSTEM for automatic changes (webhook placement, resume).
+          enum: [KIOSK, KITCHEN, OWNER, SYSTEM, WAITER]
+          description: |
+            KIOSK for the payment, SYSTEM for automatic changes (webhook placement, resume),
+            WAITER for a table order.
     KitchenStatusUpdate:
       type: object
       x-comanda: true
@@ -4482,6 +4621,25 @@ components:
         expectedVersion:
           type: integer
           minimum: 1
+    Table:
+      type: object
+      x-comanda: true
+      description: A table of the store, where the waiter app places orders.
+      required: [number]
+      properties:
+        number:
+          type: string
+          pattern: '^[1-9][0-9]{0,3}$'
+          example: '7'
+    TableList:
+      type: object
+      x-comanda: true
+      required: [tables]
+      properties:
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/Table'
     CloseDayResult:
       type: object
       x-comanda: true

@@ -31,7 +31,7 @@ export function SwapSellSheet({
   if (!product?.swapSell || targets.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end bg-[#2b211c]/75" role="dialog" aria-modal>
+    <div className="fixed inset-0 z-40 flex items-end bg-ink/75" role="dialog" aria-modal>
       <div className="flex w-full flex-col gap-[48px] rounded-t-[60px] bg-surface px-[66px] pt-[72px] pb-12 text-ink">
         <h2 className="font-display text-[72px] leading-none font-semibold tracking-[-0.02em]">{product.swapSell.name}</h2>
         <div className="flex flex-col gap-[30px]">
@@ -52,8 +52,8 @@ export function SwapSellSheet({
               </span>
               <span className="flex flex-1 flex-col gap-[12px]">
                 <span className="font-display text-[51px] leading-[1.05] font-semibold">{target.name}</span>
-                {target.description && <span className="text-[27px] leading-[1.4] text-muted">{target.description}</span>}
-                <span className="text-[30px] font-bold text-price">{productPrice(target, strings)}</span>
+                {target.description && <span className="text-[31px] leading-[1.4] text-muted">{target.description}</span>}
+                <span className="text-[34.5px] font-bold text-price">{productPrice(target, strings)}</span>
               </span>
             </button>
           ))}
@@ -62,12 +62,12 @@ export function SwapSellSheet({
           {targets.length === 1 && (
             <button
               onClick={() => onSwap(targets[0])}
-              className="h-[138px] rounded-full bg-accent text-[31.5px] font-bold text-on-accent"
+              className="h-[138px] rounded-full bg-accent text-[36px] font-bold text-on-accent"
             >
               {format(strings["swap.accept"], { name: targets[0].name })}
             </button>
           )}
-          <button onClick={onKeep} className="h-[138px] rounded-full bg-ground text-[31.5px] font-bold">
+          <button onClick={onKeep} className="h-[138px] rounded-full bg-ground text-[36px] font-bold">
             {format(strings["swap.keep"], { name: product.name })}
           </button>
         </div>

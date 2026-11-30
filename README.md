@@ -94,6 +94,7 @@ secret: `KIOSK-TBT-001` / `s3cr3t-from-provisioning` or `KITCHEN-TBT-001` / `kit
 ```bash
 npm run mock:orders -- 3                # 3 paid kiosk orders now (kitchen board, daily report)
 npm run mock:orders -- 3 --days-ago 7   # ...on the same weekday last week (home, report)
+npm run mock:orders -- 2 --table 7      # 2 table orders on table 7, as the waiter app would send them
 npm run mock:smoke                      # calls every operation through the contract validator
 ```
 
@@ -139,14 +140,16 @@ Set in `apps/web/.env.local`. `.env.example` has every one with a comment.
 | `CORE_STREAM_URL` | `http://localhost:4020` | Where the kitchen event stream is opened. Defaults to `CORE_API_URL` |
 | `MOCK_CONTROL_URL` | `http://localhost:4020/__mock` | Control endpoint of the mock, for `/dev/mock` and the pairing buttons. Development only |
 | `DEV_DEVICE_ID`, `DEV_DEVICE_SECRET` | `KIOSK-TBT-001`, empty | Device used by `/api/dev/core`, a development smoke test. Optional |
+| `CORE_UNSERVED` | not set | What the Core API does not serve yet, separated by commas: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`. The app hides those controls. Optional |
 
 `CORE_MEDIA_URL` and `CORE_STREAM_URL` exist only because Prism cannot pass pictures or a stream
 through. With the mock they point past Prism, at the mock's own port.
 
 The mock reads its own variables when it starts: `MOCK_PORT` (4020), `PRISM_PORT` (4010),
 `MOCK_PAYMENT_OUTCOME` (`APPROVED`), `MOCK_PAYMENT_DELAY_MS` (3000).
-Its menu starts with Abigail Coffee's (52 items with photos, invented prices) in front of the
-MODELS 5.20 reference menu; `MOCK_MENU=reference` leaves only the reference menu (the tests run so).
+Its menu starts with A Casa do Pastel's (16 items with photos, invented prices) in front of the
+MODELS 5.20 reference menu; `MOCK_MENU=abigail` puts Abigail Coffee's menu there instead, and
+`MOCK_MENU=reference` leaves only the reference menu (the tests run so).
 
 ## Run against the real Core API
 
@@ -154,10 +157,19 @@ When a Core API is running (say on port 8080), no code changes. In `.env.local`:
 
 1. Set `CORE_API_URL=http://localhost:8080`.
 2. Remove `CORE_MEDIA_URL`, `CORE_STREAM_URL` and `MOCK_CONTROL_URL`.
-3. Restart `npm run dev`.
+3. Set `CORE_UNSERVED` to what that Core API does not serve yet. For Bruno's first cut:
+   `CORE_UNSERVED=pace,force-menu,close-day,cancel-order,tables`. The app then leaves out the pace
+   controls (home, store and kitchen), "Forçar" on the menus page, "Encerrar o dia" and
+   "Cancelar pedido" on the kitchen screen, and the "Mesas" page of the back office, instead of
+   showing buttons that fail.
+4. Restart `npm run dev`.
 
-Without the mock there are no pairing buttons: sign in to `/admin` with an owner that exists in the
-Core API, create the devices there, and pair each browser at `/setup`.
+Without the mock there are no pairing buttons: pair each browser at `/setup` with a device that
+exists in the Core API, and sign in to `/admin` with its owner. Bruno's first cut has no device
+management yet, so its devices and owner come from its seed (the same test logins as above).
+
+This is how the `itodev` stage runs since 28 Nov 2026: its `web` app points at the Core API app
+`comanda/itodev/core-api`.
 
 To have every call checked against the contract while the Core API is being built, put Prism
 between the two and point `CORE_API_URL` at Prism instead (port 4010 below):

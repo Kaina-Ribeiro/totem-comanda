@@ -49,7 +49,7 @@ export function CrossSellSheet({
     );
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end bg-[#2b211c]/75" role="dialog" aria-modal>
+    <div className="fixed inset-0 z-40 flex items-end bg-ink/75" role="dialog" aria-modal>
       <div className="flex w-full flex-col gap-[48px] rounded-t-[60px] bg-surface px-[66px] pt-[72px] pb-12 text-ink">
         <h2 className="font-display text-[72px] leading-none font-semibold tracking-[-0.02em]">
           {strings["crossSell.title"]}
@@ -78,23 +78,23 @@ export function CrossSellSheet({
                     </span>
                   )}
                 </div>
-                <span className="px-[9px] text-[30px] font-bold">{p.name}</span>
-                <span className="flex items-center justify-between px-[9px] pb-[9px] text-[28.5px] font-semibold text-price">
+                <span className="px-[9px] text-[34.5px] font-bold">{p.name}</span>
+                <span className="flex items-center justify-between px-[9px] pb-[9px] text-[33px] font-semibold text-price">
                   {productPrice(p, strings)}
-                  {!ready(p) && <span className="text-[25.5px] font-bold text-detail-text">{strings["crossSell.choose"]}</span>}
+                  {!ready(p) && <span className="text-[29.5px] font-bold text-detail-text">{strings["crossSell.choose"]}</span>}
                 </span>
               </button>
             );
           })}
         </div>
         <div className="flex gap-[30px]">
-          <button onClick={onDismiss} className="h-[138px] flex-1 rounded-full bg-ground text-[31.5px] font-bold">
+          <button onClick={onDismiss} className="h-[138px] flex-1 rounded-full bg-ground text-[36px] font-bold">
             {strings["crossSell.skip"]}
           </button>
           <button
             onClick={accept}
             disabled={picked.length === 0}
-            className="h-[138px] flex-1 rounded-full bg-accent text-[31.5px] font-bold text-on-accent disabled:opacity-50"
+            className="h-[138px] flex-1 rounded-full bg-accent text-[36px] font-bold text-on-accent disabled:opacity-50"
           >
             {picked.length === 0 ? strings["crossSell.pick"] : strings["crossSell.add"]}
           </button>

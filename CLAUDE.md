@@ -1,6 +1,9 @@
 # CLAUDE.md — Comanda
 
-Comanda is a self-service ordering kiosk ("totem") for a single bakery, the first real test.
+Comanda is a self-service ordering kiosk ("totem") for a single shop, the first real test:
+**A Casa do Pastel**, a simple pastelaria in the Mercado Municipal of Campos do Jordão, run by
+Bruno's mother (Kai and Bruno, 28 Nov 2026; until then the first client was a bakery, and older
+docs still say "bakery").
 Guests order on a vertical touch screen, pay, and pick up at the counter. There is also a
 kitchen screen and a back office for the owner.
 
@@ -8,8 +11,15 @@ kitchen screen and a back office for the owner.
 dine-in kiosk on the v2 data models of `docs/v2-research/MODELS.md`: see the menu, choose, pay with
 Pix or card (Mercado Pago Pix + Point, called only by the Core API), and the order reaches the kitchen after
 payment. Every order is `DINEIN`. No NFC-e: the success screen shows the invoice notice ("Se quiser
-nota fiscal, dirija-se ao caixa."). No tax. Availability is plain on/off. The waiter app, tables,
-open checks and the table QR menu come **after the pilot**.
+nota fiscal, dirija-se ao caixa."). No tax. Availability is plain on/off.
+
+**The waiter app and the table QR menu** are a second front end, `comanda_app`, built by Luiz on the
+same Core API, with its own contract in the Core API repository (`contract/waiter.yaml`; Kai,
+28 Nov 2026). Waiters send orders to a table's check. For this repository that means contract
+`2.1.0`: the kitchen shows table orders (status `PLACED`, with `tableNumber`), and the back office
+edits the store's tables (`listTables` / `replaceTables`). Checks, payment of checks and staff stay
+in the Core API and the waiter app, out of this repository. The plan is
+`docs/plans/waiter-app-support.md` (spec `docs/specs/2026-11-28-waiter-app-support-design.md`).
 
 Two people build it:
 - **Kai** (you work with him): the Next.js app — kiosk, kitchen and back-office screens, and the BFF.
@@ -21,9 +31,16 @@ written. `contract/openapi.yaml`, older docs and code comments still say "Go" fo
 it as "the Core API". The contract itself does not depend on the language.
 
 **Where it stands (11 Nov 2026, `v0.4.9` in prod, `release/v0.5` open):** the kiosk, the kitchen screen, the back office and the
-BFF are built and run end to end against the stateful mock, on contract `2.0.0` (64 operations, all
-answered by the mock through Prism). The Core API is not started. Next: Bruno implements the
-contract, then `CORE_API_URL` points at it instead of the mock (`contract/README.md`, "Back end").
+BFF are built and run end to end against the stateful mock, on contract `2.1.0` (66 operations, all
+answered by the mock through Prism; `2.1.0` added tables and table orders, 28 Nov 2026).
+
+**Core API (28 Nov 2026):** Bruno's first cut is running on `itodev` (app `comanda/itodev/core-api`)
+and the `itodev` `web` app points at it; prod still runs on the mock. It serves 45 of the 66
+operations: the order flow (menu, basket, simulated payment, order, kitchen, daily report) and the
+menu editor passed there end to end. Left for the first version, on Bruno's side: badges, device
+management and coupons (`docs/plans/core-api-first-version.md`). Left out of the first version
+(Kai and Bruno, 28 Nov 2026): store pace, forcing a menu, closing the day and owner cancel; the app
+hides their controls where `CORE_UNSERVED` names them (below, "Working agreements").
 
 Talk to Kai in Brazilian Portuguese, casual and direct. Code, comments, commits and docs in English.
 
@@ -64,7 +81,10 @@ Core API (Java, Bruno) ── PostgreSQL       all in Docker on one server
 ## Stack
 
 - Next.js 16 (App Router), React 19, TypeScript `strict`.
-- Tailwind CSS v4. Fonts with `next/font`: **Fraunces** (display) and **Manrope** (text).
+- Tailwind CSS v4. Fonts with `next/font`: **Fraunces** (display) and **Manrope** (text) in the
+  back office; the kiosk has its own, **Baloo 2** (display) and **Nunito** (text), loaded in
+  `src/app/kiosk/layout.tsx`; the kitchen has **Atkinson Hyperlegible** (made for low vision),
+  loaded in `src/app/kitchen/layout.tsx`.
 - `openapi-typescript` + `openapi-fetch` for the Core API client, in server-only modules.
 - Serwist for the service worker (app shell and image cache). The MVP offline behaviour is a
   "temporarily offline" screen, not an offline order queue.
@@ -110,17 +130,22 @@ simulates Mercado Pago (`POST /v2/payments/{id}/simulate` and `/__mock/payments/
 
 The `x-phase` field on each contract operation is **not** a phase of this table: it is the phase of
 the pilot plan (`docs/plans/pilot-v2.md`) that moved the app onto that operation (2 kiosk, 3 menu
-editor, 4 kitchen, store, devices, orders, report). The Core API needs all 64.
+editor, 4 kitchen, store, devices, orders, report; 6 waiter app support). The Core API needs all 66.
 
 ## Contract rules (short version; full list in `contract/README.md`)
 
-- One contract, `contract/openapi.yaml` (v2 models); every path is under `/v2`. There is no v1.
+- The totem's contract is `contract/openapi.yaml` (v2 models); every path is under `/v2`. There is
+  no v1. The waiter app's contract lives in the Core API repository and reuses `MenuResponse`,
+  `OrderItem`, `CheckItem`, `OrderStatus` and `Problem` from ours: changing one changes both.
 - Money is a JSON number in decimal BRL (`9.50` = R$ 9,50), never cents. Display it with
   `formatMoney()` (`src/lib/format/money.ts`); the Core API computes every amount.
 - The kiosk sends entity ids, never prices; the Core API prices the basket (`POST /v2/totals`).
 - Errors are `application/problem+json`; switch on `code`, never on `title`.
 - `POST /v2/payments` and `POST /v2/orders` need an `Idempotency-Key` (UUID per attempt).
 - Dine-in only: `orderType` is always `DINEIN`; no take-out screen or report split.
+- A kiosk order starts `PAID`. A table order (sent by a waiter, paid when its check closes) starts
+  `PLACED`, with `tableNumber` and no `basketId`; the kitchen moves it like a paid one, and it cannot
+  be cancelled. The totem computes nothing about tables or checks.
 - Config and menu return an `ETag`; send `If-None-Match`.
 - Guest endpoints take `language` (`pt-BR` or `en`) and return resolved text.
 
@@ -153,10 +178,34 @@ tokens, type scale and per-screen notes. It is drawn at 720x1280; the real scree
 so multiply prototype sizes by 1.5. Kiosk UI copy is pt-BR first, with English as the second
 language.
 
+The prototype rules the kiosk's **layout** only. Its colours, fonts and text sizes come from
+`docs/pastelaria/SPEC.md` (COM-176, Kai and Bruno, 28 Nov 2026): white and light grey, yellow
+buttons with dark text, red details, text about 15% larger than the prototype's. The tokens are
+overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office keeps the tokens of
+`@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
+it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
+no italics (Baloo 2 has none). The opening screen's phrases are the pastelaria's
+(`attract.*` in `src/lib/kiosk/strings.ts`), but its photo (`public/kiosk/hero.jpg`) is still the
+bakery's, until the pastelaria sends a large one.
+
+The kitchen has a large-type, dark look for older cooks reading from a step away (COM-178, Kai,
+28 Nov 2026): canvas row KG1–KG5 ("Cozinha com letra grande", option C), which replaces K1–K5 as
+the kitchen's visual reference. Its tokens are overridden on `.kitchen-stage` in
+`src/app/globals.css` (wrapper in `src/app/kitchen/layout.tsx`). `ground` is the dark page, and
+text on it is `on-dark` / `on-dark-muted`; inside a white surface a light fill is `chip`, never
+`ground`. Each order card says its state in colour and in words: a band and border in yellow (new),
+white (on time, a dark clock chip from 5 min), red (late, "Atrasado, 12 min") or green (ready).
+Item names are 30 px and main buttons at least 66 px tall; the header must fit 1280 px, so its
+rare actions are icon buttons ("Encerrar o dia") and the "Cozinha" title is for screen readers only.
+A table order (`PLACED`, COM-180) sits in Novos with the paid ones: a status reaches a column only
+through `columnOf()` (`src/lib/kitchen/board.ts`), never by comparing to `"PAID"`, and an unknown status
+leaves the board. Its card has a "Mesa 7" strip under the band (`bg-chip`, 28 px), its drawer a "Mesa 7"
+chip, its history "Lançado pelo garçom", and it has no "Cancelar pedido".
+
 Every other screen (new kiosk states, kitchen, back office on desktop and phone, and the waiter and
 table QR code apps) is in one canvas, sources in `docs/prototype/full/project/`; the README's "Full
 canvas" section lists them. Only the 12 kiosk screens are approved: the rest is a proposal, and
-the waiter and QR apps come after the pilot. A desktop screen and its phone version share the number
+the waiter and QR apps are Luiz's front end (`comanda_app`), not this repository. A desktop screen and its phone version share the number
 (`A2-Pedidos` ↔ `M2-Pedidos`).
 
 ## Commands
@@ -171,13 +220,18 @@ npm run mock        # one Prism on :4010 (contract/openapi.yaml): CORE_API_URL=h
                     # MOCK_CONTROL_URL=http://localhost:4020/__mock; routes live in mock/v2
 npm run mock:orders -- 3                # with the mock running: 3 paid kiosk orders now (kitchen, report)
 npm run mock:orders -- 3 --days-ago 7   # ...on the same weekday last week (Início, Relatório)
+npm run mock:orders -- 2 --table 7      # 2 table orders on table 7 (PLACED by WAITER, no payment),
+                                        # through POST /__mock/table-orders {"tableNumber", "items"};
+                                        # the table then has an open check until the scenario resets
 # A browser is one device and opens only its area (a kiosk browser sent to /kitchen lands on
 # /kiosk). In dev with the mock, "Totem" and "Cozinha" on / pair this browser as the mock's
 # device of that kind first.
 # Extend apps/web/mock with the operations each story needs; Prism flags any drift from the contract.
-# The mock's menu is Abigail Coffee's (mock/v2/seed-abigail.ts, photos in mock/media/abigail, invented
-# prices) in front of the MODELS 5.20 reference menu; MOCK_MENU=reference keeps only the reference menu,
-# which is how vitest runs (vitest.config.mts), so tests assert on MODELS 5.20 alone.
+# The mock's menu is A Casa do Pastel's (mock/v2/seed-casa-do-pastel.ts, photos in
+# mock/media/casa-do-pastel cropped from its Instagram, invented prices and some invented flavours)
+# in front of the MODELS 5.20 reference menu; MOCK_MENU=abigail puts Abigail Coffee's menu there
+# instead (mock/v2/seed-abigail.ts); MOCK_MENU=reference keeps only the reference menu, which is
+# how vitest runs (vitest.config.mts), so tests assert on MODELS 5.20 alone.
 # Mercado Pago is simulated: MOCK_PAYMENT_OUTCOME=APPROVED|DECLINED|EXPIRED|NONE (default APPROVED)
 # after MOCK_PAYMENT_DELAY_MS (3000); POST /__mock/payments/{id} {"outcome": …} decides one session.
 # To see a Pix or card outcome, run the mock with MOCK_PAYMENT_OUTCOME=NONE and decide the waiting
@@ -219,6 +273,20 @@ npm run typecheck && npm run lint && npm test
   menu through those readers (`MOCK_API_URL=http://localhost:4010` runs it through Prism). Catalogue
   saves go through `attemptCatalogue()` (`src/lib/admin/catalogue.ts`), which lists each
   `MENU_INVALID` rule by entity name.
+- What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
+  (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`,
+  separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
+  deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
+  brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,
+  `asDevice` or `connection()`), never in a prerendered shell: the build has no such variable.
+  A client component gets the answer as a prop (`KitchenBoard`'s `unserved`). A new control for an
+  operation the Core API lacks goes behind a name in that list, not behind a new variable.
+- Back office "Mesas" (COM-181): the store's tables for the waiter app. The list rules (one
+  number, a range of at most 200, the contract's `^[1-9][0-9]{0,3}$`) and the messages of a refused
+  save live in `src/lib/admin/tables.ts`; the editor (`components/admin/tables-editor.tsx`) keeps
+  the list in its own state and "Salvar" sends it whole in one `PUT /v2/admin/tables`. A `409
+  TABLE_HAS_OPEN_CHECK` or a `422` saves nothing: the owner's edited list stays on screen with the
+  tables named. Behind `tables` in `CORE_UNSERVED`: no menu entry and `/admin/mesas` is a 404.
 - Back office loading (COM-140, COM-141): a page part that loads data goes in
   `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
   `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a
@@ -235,8 +303,8 @@ npm run typecheck && npm run lint && npm test
   `src/app/media/[...path]/route.ts`), where the device secret lives on the Core side, and the
   fiscal fields (no NFC-e in the pilot). Do not guess an answer into the code; ask Kai, or isolate
   it behind one clearly named function.
-- Out of scope for the pilot (SPEC D-7, D-10, D-13, D-14): take-out, NFC-e, tax, the waiter app,
-  tables and the table QR menu (after the pilot), loyalty, Scan-and-Go and staff age approval,
+- Out of scope for the pilot (SPEC D-7, D-10, D-13, D-14): take-out, NFC-e, tax, checks and
+  staff (the waiter app's, in the Core API), loyalty, Scan-and-Go and staff age approval,
   split bill, guest walks away, accessibility mode, tips, other payment methods, digital receipts,
   multi-brand.
 - Keep changes small and phase by phase. After each step, say what changed and how to check it.
@@ -301,8 +369,11 @@ Follow these rules exactly. If a request conflicts with them, stop and say which
   without answers are accepted. The itodev volume is not needed and stays only until Kai removes
   it in the Cubeship panel (no tool removes a volume).
   `DEPLOY_TEST_APPS="comanda/itodev/mock comanda/itodev/web"`, so every new rc deploys there by
-  itself (mock first). `web` reaches `http://cubeship-comanda-itodev-mock:4010`/`:4020`, has its own
-  `DEVICE_COOKIE_SECRET`, and `mock` runs with `MOCK_AUTO_DEVICES=1`.
+  itself (mock first). `web` has its own `DEVICE_COOKIE_SECRET`. Since 28 Nov 2026 it reaches the
+  Core API (`comanda/itodev/core-api`, internal host `cubeship-comanda-itodev-core-api`, port 8080,
+  deployed by Bruno from his own repository, not by this flow) instead of the mock, so a browser
+  pairs at `/setup` with the Core API's seeded devices (the README's test logins) and
+  `MOCK_AUTO_DEVICES` no longer applies; the `mock` app still deploys there and is unused.
 - `v0.1.0` is an annotated tag created by hand (Kai, 30 Oct 2026) on `b230cce`, before this flow;
   it has no rc, so the gate refuses it for prod.
 

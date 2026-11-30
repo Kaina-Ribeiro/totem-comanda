@@ -61,17 +61,17 @@ export function CouponSheet({
 
   const message = couponMessage(error, strings);
   const keyClass =
-    "flex h-[108px] flex-1 items-center justify-center rounded-[21px] border-[3px] border-line bg-surface text-[36px] font-bold";
+    "flex h-[108px] flex-1 items-center justify-center rounded-[21px] border-[3px] border-line bg-surface text-[41.5px] font-bold";
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end bg-[#2b211c]/75" role="dialog" aria-modal>
+    <div className="fixed inset-0 z-40 flex items-end bg-ink/75" role="dialog" aria-modal>
       <div className="flex w-full flex-col gap-9 rounded-t-[60px] bg-surface px-[54px] pt-[72px] pb-12 text-ink">
         <div className="flex flex-col gap-3 px-3">
           <h2 className="font-display text-[69px] leading-none font-semibold tracking-[-0.02em]">{strings["coupon.title"]}</h2>
-          <p className="text-[28.5px] text-muted">{strings["coupon.body"]}</p>
+          <p className="text-[33px] text-muted">{strings["coupon.body"]}</p>
         </div>
         <div className="flex flex-col gap-3 px-3">
-          <span className="text-[24px] font-bold text-muted">{strings["coupon.label"]}</span>
+          <span className="text-[27.5px] font-bold text-muted">{strings["coupon.label"]}</span>
           <div
             className={`flex h-[138px] items-center rounded-[24px] border-b-[4.5px] bg-ground px-9 font-display text-[60px] font-semibold tracking-[0.04em] ${
               message ? "border-danger" : "border-detail"
@@ -80,7 +80,7 @@ export function CouponSheet({
           >
             {code || <span className="text-muted/50">BEMVINDO10</span>}
           </div>
-          {message && <span className="text-[25.5px] font-bold text-danger">{message}</span>}
+          {message && <span className="text-[29.5px] font-bold text-danger">{message}</span>}
         </div>
         <div className="flex flex-col gap-[15px]">
           {ROWS.map((row, index) => (
@@ -112,13 +112,13 @@ export function CouponSheet({
           ))}
         </div>
         <div className="flex gap-[30px] px-3 pt-3">
-          <button onClick={onClose} className="h-[138px] flex-1 rounded-full bg-ground text-[31.5px] font-bold">
+          <button onClick={onClose} className="h-[138px] flex-1 rounded-full bg-ground text-[36px] font-bold">
             {strings["coupon.cancel"]}
           </button>
           <button
             onClick={apply}
             disabled={!code || checking}
-            className="h-[138px] flex-1 rounded-full bg-accent text-[31.5px] font-bold text-on-accent disabled:opacity-50"
+            className="h-[138px] flex-1 rounded-full bg-accent text-[36px] font-bold text-on-accent disabled:opacity-50"
           >
             {checking ? strings["coupon.checking"] : strings["coupon.apply"]}
           </button>
@@ -126,21 +126,21 @@ export function CouponSheet({
       </div>
 
       {confirmReplace && current && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2b211c]/60 px-[72px]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 px-[72px]">
           <div className="flex w-full flex-col gap-[54px] rounded-[54px] bg-surface p-[72px]">
             <div className="flex flex-col gap-[24px]">
               <h2 className="font-display text-[72px] leading-none font-semibold tracking-[-0.02em]">
                 {strings["coupon.replaceTitle"]}
               </h2>
-              <p className="text-[30px] leading-[1.45] text-muted">
+              <p className="text-[34.5px] leading-[1.45] text-muted">
                 {format(strings["coupon.replaceBody"], { current, next: code })}
               </p>
             </div>
             <div className="flex flex-col gap-[21px]">
-              <button onClick={check} className="h-[150px] rounded-full bg-ink text-[33px] font-bold text-on-accent">
+              <button onClick={check} className="h-[150px] rounded-full bg-ink text-[38px] font-bold text-on-dark">
                 {strings["coupon.replaceConfirm"]}
               </button>
-              <button onClick={() => setConfirmReplace(false)} className="h-[150px] rounded-full bg-ground text-[33px] font-bold">
+              <button onClick={() => setConfirmReplace(false)} className="h-[150px] rounded-full bg-ground text-[38px] font-bold">
                 {format(strings["coupon.replaceKeep"], { current })}
               </button>
             </div>
@@ -187,7 +187,7 @@ export function CouponRow({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex h-[120px] items-center justify-between rounded-[36px] bg-sage px-[42px] text-[28.5px]">
+      <div className="flex h-[120px] items-center justify-between rounded-[36px] bg-sage px-[42px] text-[33px]">
         <button onClick={onOpen} className="flex flex-1 items-center gap-3 text-left">
           <span className="font-bold">{code ?? strings["coupon.row"]}</span>
           <span className="text-muted">{code ? title : strings["item.optional"]}</span>
@@ -208,7 +208,7 @@ export function CouponRow({
         )}
       </div>
       {code && gone && (
-        <p className="px-[42px] text-[25.5px] font-semibold text-danger">
+        <p className="px-[42px] text-[29.5px] font-semibold text-danger">
           {format(strings["basket.couponGone"], { code })}
         </p>
       )}
