@@ -14,7 +14,7 @@ import {
 } from "@/lib/admin/catalogue-form";
 
 import { ActionForm, SubmitButton } from "./form";
-import { Checkbox, Field, inputClass } from "./ui";
+import { Checkbox, Field, inputClass, Select } from "./ui";
 
 // Server-rendered fields shared by the v2 menu editor (COM-147). No client
 // code: every field posts with its form and is read by lib/admin/catalogue-form.
@@ -140,14 +140,14 @@ export function LinkRows({
         </ol>
       )}
       {free.length > 0 && (
-        <select name={`${name}.add`} defaultValue="" aria-label={addLabel} className={inputClass}>
+        <Select name={`${name}.add`} defaultValue="" aria-label={addLabel}>
           <option value="">{addLabel}</option>
           {free.map((c) => (
             <option key={c.value} value={c.value}>
               {c.label}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </fieldset>
   );
@@ -217,20 +217,20 @@ export type Picture = { id: string; url: string; name: string; altText?: string 
 export function ImageField({ current, images }: { current: string | null; images: Picture[] }) {
   const shown = images.find((i) => i.id === current);
   return (
-    <Field label="Foto" hint="JPEG ou PNG até 5 MB. Uma foto nova substitui a escolhida.">
+    <Field label="Foto" hint="JPEG ou PNG. Foto grande é reduzida ao salvar. Uma foto nova substitui a escolhida.">
       <div className="flex items-center gap-3">
         <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-wheat">
           {shown && <Image src={shown.url} alt={shown.altText ?? ""} fill sizes="64px" className="object-cover" />}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <select name="image" defaultValue={current ?? ""} aria-label="Foto escolhida" className={inputClass}>
+          <Select name="image" defaultValue={current ?? ""} aria-label="Foto escolhida">
             <option value="">Sem foto</option>
             {images.map((image) => (
               <option key={image.id} value={image.id}>
                 {image.altText || image.name}
               </option>
             ))}
-          </select>
+          </Select>
           <input
             name="imageFile"
             type="file"
@@ -411,7 +411,7 @@ export function OptionRows({
                   <input name={`${p}maxChoices`} defaultValue={option?.maxChoices ?? ""} inputMode="numeric" placeholder="1" className={inputClass} />
                 </Field>
                 <Field label="Abre outro grupo" className="col-span-3 sm:col-span-1">
-                  <select name={`${p}nested`} defaultValue={nested} className={inputClass}>
+                  <Select name={`${p}nested`} defaultValue={nested}>
                     <option value="">Nenhum</option>
                     {groups
                       .filter((g) => g.type === "MODIFIERS")
@@ -420,7 +420,7 @@ export function OptionRows({
                           {g.name}
                         </option>
                       ))}
-                  </select>
+                  </Select>
                 </Field>
               </div>
             )}

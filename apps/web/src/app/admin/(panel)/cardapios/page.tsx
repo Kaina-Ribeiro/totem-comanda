@@ -2,7 +2,7 @@ import { refreshAdmin } from "@/app/admin/(panel)/catalogue-actions";
 import { DeleteButton, HoursFields, LinkRows, TextsFields } from "@/components/admin/catalogue-fields";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
-import { Badge, Card, Field, inputClass, LoadError, PageHeader } from "@/components/admin/ui";
+import { Badge, Card, Field, LoadError, PageHeader, Select } from "@/components/admin/ui";
 import { attemptCatalogue } from "@/lib/admin/catalogue";
 import { type AdminMenu, type Hours, readHours, readMenu, type Section } from "@/lib/admin/catalogue-form";
 import { type FormState, load, saveBoth, text } from "@/lib/admin/form";
@@ -182,13 +182,13 @@ function MenuCard({
         <ActionForm action={forceMenu} className="flex flex-wrap items-end gap-3 border-t border-line pt-4">
           <input type="hidden" name="menuId" value={menu.id} />
           <Field label="Forçar este cardápio agora por">
-            <select name="hours" defaultValue={2} className={inputClass}>
+            <Select name="hours" defaultValue={2}>
               {FORCE_HOURS.map((h) => (
                 <option key={h} value={h}>
                   {h} h
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <SubmitButton variant="secondary" name="intent" value="force">
             Forçar

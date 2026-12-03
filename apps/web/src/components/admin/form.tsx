@@ -9,9 +9,12 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
+  useTransition,
 } from "react";
 
 import type { FormState } from "@/lib/admin/form";
+import { shrinkPhotos } from "@/lib/admin/photos";
 
 /** Whether the ActionForm around a SubmitButton is saving. */
 const Saving = createContext(false);
@@ -24,7 +27,11 @@ const Saving = createContext(false);
  * It submits by itself instead of through `<form action>`, which resets the
  * fields after every action: a failed save must keep what the owner typed so
  * she can fix it (COM-138). A successful one still goes back to the saved
- * values, which the page has just re-rendered as the fields' defaults.
+ * values, which the page has just re-rendered as the fields' defaults (a
+ * select only through `Select`, in ui.tsx).
+ *
+ * A large photo is made smaller before it is sent; one that cannot be is
+ * refused here, with nothing sent (COM-183).
  */
 export function ActionForm({
   action,
@@ -37,7 +44,11 @@ export function ActionForm({
   className?: string;
   resetOnSave?: boolean;
 }) {
-  const [state, formAction, saving] = useActionState(action, {});
+  const [state, formAction, sending] = useActionState(action, {});
+  const [shrinking, startShrinking] = useTransition();
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const saving = sending || shrinking;
+  const shown: FormState = photoError ? { error: photoError } : state;
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -48,7 +59,14 @@ export function ActionForm({
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
     const form = new FormData(event.currentTarget, submitter);
-    startTransition(() => formAction(form));
+    setPhotoError(null);
+    startShrinking(async () => {
+      const problem = await shrinkPhotos(form);
+      startTransition(() => {
+        if (problem) setPhotoError(problem);
+        else formAction(form);
+      });
+    });
   }
 
   return (
@@ -62,27 +80,27 @@ export function ActionForm({
       key={resetOnSave && state.saved ? JSON.stringify(state) : undefined}
     >
       <Saving value={saving}>{children}</Saving>
-      {state.error && (
+      {shown.error && (
         <div role="alert" className="flex flex-col gap-1.5 text-sm font-semibold text-danger">
-          <p>{state.error}</p>
-          {state.problems && (
+          <p>{shown.error}</p>
+          {shown.problems && (
             <ul className="flex list-disc flex-col gap-1 pl-5 font-medium">
-              {state.problems.map((line) => (
+              {shown.problems.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
           )}
         </div>
       )}
-      {state.reveal && (
+      {shown.reveal && (
         <div className="flex flex-col gap-1 rounded-[10px] border border-detail bg-butter p-3">
-          <span className="text-xs font-bold text-detail-text">{state.reveal.label}</span>
-          <code className="text-base font-bold break-all select-all">{state.reveal.value}</code>
+          <span className="text-xs font-bold text-detail-text">{shown.reveal.label}</span>
+          <code className="text-base font-bold break-all select-all">{shown.reveal.value}</code>
         </div>
       )}
-      {state.saved && (
+      {shown.saved && (
         <p role="status" className="text-sm font-semibold text-detail-text">
-          {state.saved}
+          {shown.saved}
         </p>
       )}
     </form>

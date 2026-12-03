@@ -27,3 +27,15 @@ Relacionado: COM-176, COM-177. Não corrigido.
 Na COM-177 a chave `CORE_UNSERVED` tem teste na função e na tela da cozinha; no Início, na Loja e
 em Cardápios o sumiço dos controles foi conferido só no navegador, num build de produção, com a
 chave ligada e desligada. Não corrigido.
+
+## Story: aproveitar opções que já existem ao montar um grupo
+
+No editor, cada opção de um grupo (ex.: os pastéis de "Escolha o pastel") é digitada de novo, sem
+puxar uma opção que já existe em outro grupo. Um item do cardápio não serve direto, porque o preço
+dele somaria ao do combo. Visto no itodev em 2 dez 2026, na COM-183. Não corrigido.
+
+## Bug: erro ao criar mostra o código no lugar do nome
+
+Criar um grupo sem opção ou um combo sem partes mostra "Grupo “grp-f64406”: precisa de pelo menos
+uma opção.", porque o nome ainda não está salvo no catálogo. Visto no itodev em 2 dez 2026, na
+COM-183. Não corrigido.

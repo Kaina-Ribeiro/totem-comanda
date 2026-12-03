@@ -270,6 +270,11 @@ npm run typecheck && npm run lint && npm test
   (decimal BRL), which refuse what is not a price and never guess. A form saved through
   two Core calls uses `saveBoth()`: the part that can be read back and undone goes first, and it is
   put back if the second call fails. The contract has no atomic save.
+- Back office selects and photos (COM-183): use `<Select>` (`components/admin/ui.tsx`), never a bare
+  `<select>`: after a save the form resets to its defaults, and React does not update a mounted
+  select's default, so the next save sent the old value (a photo just uploaded was lost).
+  `ActionForm` makes photos over 1 MB smaller in the browser before sending (`lib/admin/photos.ts`,
+  longest side 1920 px), because the Core API takes 5 MB and a Server Action stops at 6.
 - Back office menu editor (COM-147): every form is read by a pure reader in
   `src/lib/admin/catalogue-form.ts` (FormData + current entity → v2 body; fields the form does not
   show are kept), tested on its own and by `reference-menu.test.ts`, which builds the MODELS 5.20
