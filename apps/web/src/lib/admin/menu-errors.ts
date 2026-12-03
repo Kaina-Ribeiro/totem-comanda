@@ -56,3 +56,18 @@ export function describeMenuErrors(errors: MenuProblem[], nameOf: NameOf): strin
     return `${kind} “${name}”: ${WHY[problem.rule](problem, nameOf)}`;
   });
 }
+
+/**
+ * A refused delete: where the entity is still used, one line per place. The
+ * Core API answers with the links that would break, which reads as if the
+ * entity were already gone (COM-184).
+ */
+export function describeUses(errors: MenuProblem[], nameOf: NameOf): string[] {
+  const lines = errors.map((problem) => {
+    if (problem.rule !== "MISSING_LINK" || !problem.entity) return describeMenuErrors([problem], nameOf)[0];
+    if (problem.field.startsWith("menus[")) return "Um cardápio (página Cardápios)";
+    const { type, id } = problem.entity;
+    return `${KIND[type] ?? type} “${nameOf(type, id) ?? id}”`;
+  });
+  return [...new Set(lines)];
+}

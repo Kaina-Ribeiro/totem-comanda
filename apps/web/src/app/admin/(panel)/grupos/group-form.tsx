@@ -39,7 +39,7 @@ async function saveGroup(_: FormState, form: FormData): Promise<FormState> {
     await refreshAdmin();
     if (!current) createdId = group.id;
     return "Grupo salvo. Aparece no totem na próxima jornada.";
-  });
+  }, groupId ? {} : { creating: { type: text(form, "type"), name: text(form, "name.pt") } });
   if (createdId) redirect(`/admin/grupos/${encodeURIComponent(createdId)}?novo=1`);
   return state;
 }

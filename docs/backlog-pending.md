@@ -34,8 +34,7 @@ No editor, cada opção de um grupo (ex.: os pastéis de "Escolha o pastel") é 
 puxar uma opção que já existe em outro grupo. Um item do cardápio não serve direto, porque o preço
 dele somaria ao do combo. Visto no itodev em 2 dez 2026, na COM-183. Não corrigido.
 
-## Bug: erro ao criar mostra o código no lugar do nome
+## Story: confirmar antes de apagar no back office
 
-Criar um grupo sem opção ou um combo sem partes mostra "Grupo “grp-f64406”: precisa de pelo menos
-uma opção.", porque o nome ainda não está salvo no catálogo. Visto no itodev em 2 dez 2026, na
-COM-183. Não corrigido.
+"Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em
+uso o servidor recusa; o que está solto some na hora. Visto em 2 dez 2026, na COM-184. Não corrigido.
