@@ -282,7 +282,11 @@ export function readOptionRows(
   return { options, links: options.map((o) => ({ type: o.type as EntityType, id: o.id })) };
 }
 
-/** A modifier group (`MODIFIERS`, `COMBO_MAIN`, `COMBO_SIDE`) and its inline options. */
+/**
+ * A modifier group (`MODIFIERS`, `COMBO_MAIN`, `COMBO_SIDE`) and its inline
+ * options. `opt.add` holds ids of options that already exist in other groups:
+ * they are linked at the end and not saved again (COM-185).
+ */
 export function readGroup(
   form: FormData,
   current: Group | null,
@@ -297,6 +301,11 @@ export function readGroup(
   const max = requiredWholeNumber(form, "max", "máximo");
   if (max < 1 || min > max) throw invalid("mínimo e máximo");
   const { links, options } = readOptionRows(form, "opt", items);
+  for (const id of new Set(form.getAll("opt.add").map(String))) {
+    const option = items.get(id);
+    if (!option || option.type === "COMBO_MEAL" || links.some((l) => l.id === id)) continue;
+    links.push({ type: option.type, id });
+  }
   const group: Group = {
     ...current,
     id: current?.id ?? (text(form, "id") || newId("grp")),

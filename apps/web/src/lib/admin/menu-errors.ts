@@ -30,6 +30,13 @@ function missing(problem: MenuProblem, nameOf: NameOf): string {
   return name ? `liga a “${name}”, que não existe mais.` : `liga a algo que não existe mais (${problem.message}).`;
 }
 
+/** The Core API also uses this rule for `<option> is in two groups of <parent>`. */
+function notAllowed(problem: MenuProblem, nameOf: NameOf): string {
+  const id = /^(\S+) is in two groups of /.exec(problem.message)?.[1];
+  if (!id) return "essa ligação não é permitida.";
+  return `a opção “${nameOf("ITEM", id) ?? nameOf("SIZED_ITEM", id) ?? id}” ficaria em dois grupos dele. Deixe em um só.`;
+}
+
 const WHY: Record<NonNullable<MenuProblem["rule"]>, (problem: MenuProblem, nameOf: NameOf) => string> = {
   MISSING_LINK: missing,
   EMPTY_GROUP: () => "precisa de pelo menos uma opção.",
@@ -38,7 +45,7 @@ const WHY: Record<NonNullable<MenuProblem["rule"]>, (problem: MenuProblem, nameO
   INVALID_ID: () => "código inválido (não pode ter “:”).",
   DUPLICATE_PRODUCT_ID: () => "outro produto já usa esse código.",
   COMBO_INCOMPLETE: () => "precisa de um prato principal e pelo menos um acompanhamento.",
-  LINK_NOT_ALLOWED: () => "essa ligação não é permitida.",
+  LINK_NOT_ALLOWED: notAllowed,
   ID_MISMATCH: () => "o código não confere. Recarregue a página.",
 };
 

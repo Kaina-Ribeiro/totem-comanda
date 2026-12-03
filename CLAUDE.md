@@ -295,6 +295,11 @@ npm run typecheck && npm run lint && npm test
   the list in its own state and "Salvar" sends it whole in one `PUT /v2/admin/tables`. A `409
   TABLE_HAS_OPEN_CHECK` or a `422` saves nothing: the owner's edited list stays on screen with the
   tables named. Behind `tables` in `CORE_UNSERVED`: no menu entry and `/admin/mesas` is a 404.
+- Back office groups (COM-185): an option is an item and the same one may sit in several groups;
+  the group form links existing ones ("Puxar opções que já existem", field `opt.add`,
+  `src/lib/admin/group-options.ts`) and each shared row says where else it shows, because an edit
+  there changes every group. Menu products are not offered: their price would add to the combo's.
+  The Core API refuses one option in two groups of the same item.
 - Back office loading (COM-140, COM-141): a page part that loads data goes in
   `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
   `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a

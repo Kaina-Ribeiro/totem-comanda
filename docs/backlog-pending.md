@@ -28,12 +28,6 @@ Na COM-177 a chave `CORE_UNSERVED` tem teste na função e na tela da cozinha; n
 em Cardápios o sumiço dos controles foi conferido só no navegador, num build de produção, com a
 chave ligada e desligada. Não corrigido.
 
-## Story: aproveitar opções que já existem ao montar um grupo
-
-No editor, cada opção de um grupo (ex.: os pastéis de "Escolha o pastel") é digitada de novo, sem
-puxar uma opção que já existe em outro grupo. Um item do cardápio não serve direto, porque o preço
-dele somaria ao do combo. Visto no itodev em 2 dez 2026, na COM-183. Não corrigido.
-
 ## Story: confirmar antes de apagar no back office
 
 "Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em
