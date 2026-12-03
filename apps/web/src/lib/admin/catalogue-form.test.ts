@@ -267,6 +267,22 @@ describe("readGroup", () => {
     expect(group.links).toEqual(options.map((o) => ({ type: "ITEM", id: o.id })));
   });
 
+  it("adds options that already exist after the typed ones, without changing them (COM-185)", () => {
+    const more = new Map(items).set("op-carne", { id: "op-carne", name: "Carne", type: "ITEM", price: 2, available: true, links: [] });
+    const data = groupForm();
+    for (const id of ["op-carne", "op-carne", "X-SAUCE", "op-sumiu"]) data.append("opt.add", id);
+    const { group, options } = readGroup(data, null, more);
+    expect(options.map((o) => o.name)).toEqual(["Queijo extra", "Adicionar molho"]);
+    expect(group.links.map((l) => l.id)).toEqual([options[0].id, "X-SAUCE", "op-carne"]);
+  });
+
+  it("makes a group only of options that already exist (COM-185)", () => {
+    const data = form({ type: "COMBO_MAIN", modifierType: "MODI", "name.pt": "Escolha", min: "1", max: "1", "opt.0.id": "", "opt.0.name.pt": "", "opt.add": ["X-SAUCE"] });
+    const { group, options } = readGroup(data, null, items);
+    expect(options).toEqual([]);
+    expect(group.links).toEqual([{ type: "ITEM", id: "X-SAUCE" }]);
+  });
+
   it("drops the nested group when cleared and unlinks a removed option", () => {
     const { options } = readGroup(groupForm({ "opt.0.nested": "", "opt.1.remove": "on" }), null, items);
     expect(options).toHaveLength(1);

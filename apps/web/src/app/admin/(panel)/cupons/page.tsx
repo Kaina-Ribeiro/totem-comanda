@@ -2,7 +2,7 @@ import { refreshAdmin } from "@/app/admin/(panel)/catalogue-actions";
 import { DeleteButton, TextsFields } from "@/components/admin/catalogue-fields";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
-import { Badge, Card, Checkbox, Field, inputClass, LoadError, PageHeader } from "@/components/admin/ui";
+import { Badge, Card, Checkbox, Field, inputClass, LoadError, PageHeader, Select } from "@/components/admin/ui";
 import { type DiscountRule, readDiscountRule } from "@/lib/admin/catalogue-form";
 import { attempt, type FormState, load, text } from "@/lib/admin/form";
 import { asOwner } from "@/lib/admin/session";
@@ -105,10 +105,10 @@ function CouponForm({ rule }: { rule: DiscountRule | null }) {
           />
         </Field>
         <Field label="Tipo">
-          <select name="type" defaultValue={rule?.type ?? "PERCENT"} className={inputClass}>
+          <Select name="type" defaultValue={rule?.type ?? "PERCENT"}>
             <option value="PERCENT">Porcentagem</option>
             <option value="FIXED">Valor fixo (R$)</option>
-          </select>
+          </Select>
         </Field>
         <Field label="Desconto" hint="10 = 10%; ou 5,00 = R$ 5,00.">
           <input

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeMenuErrors, type MenuProblem } from "./menu-errors";
+import { describeMenuErrors, describeUses, type MenuProblem } from "./menu-errors";
 
 const NAMES: Record<string, string> = {
   "MODIFIERS:M-SAUCE": "Escolha o molho",
@@ -68,6 +68,12 @@ describe("describeMenuErrors (MENU_INVALID, Review Focus 3)", () => {
     ]);
   });
 
+  it("names the option that is in two groups of the same item (COM-185)", () => {
+    expect(
+      describeMenuErrors([problem("LINK_NOT_ALLOWED", "COMBO_MEAL", "3001", "links", "1001 is in two groups of 3001")], nameOf),
+    ).toEqual(["Combo “Combo hambúrguer”: a opção “Hambúrguer clássico” ficaria em dois grupos dele. Deixe em um só."]);
+  });
+
   it("falls back to the id when the entity has no known name", () => {
     expect(describeMenuErrors([problem("EMPTY_GROUP", "COMBO_SIDE", "S-9")], nameOf)).toEqual([
       "Grupo “S-9”: precisa de pelo menos uma opção.",
@@ -77,6 +83,33 @@ describe("describeMenuErrors (MENU_INVALID, Review Focus 3)", () => {
   it("keeps an entry without a rule readable", () => {
     expect(describeMenuErrors([{ field: "root[0]", message: "bad root" } as MenuProblem], nameOf)).toEqual([
       "root[0]: bad root",
+    ]);
+  });
+});
+
+describe("describeUses (a refused delete, COM-184)", () => {
+  it("lists once each place that still uses what the owner wants to delete", () => {
+    expect(
+      describeUses(
+        [
+          problem("MISSING_LINK", "CATEGORY", "100", "links[0]", "ITEM 1001 does not exist"),
+          problem("MISSING_LINK", "SWAP_SELL", "SS-1", "links[0]", "ITEM 1001 does not exist"),
+          problem("MISSING_LINK", "CATEGORY", "100", "links[4]", "ITEM 1001 does not exist"),
+        ],
+        nameOf,
+      ),
+    ).toEqual(["Categoria “Hambúrgueres”", "Oferta de troca “Turbine seu hambúrguer”"]);
+  });
+
+  it("sends the owner to the menus page for a category on a menu", () => {
+    expect(
+      describeUses([problem("MISSING_LINK", "CATEGORY", "100", "menus[almoco].root[2]", "CATEGORY 100 does not exist")], nameOf),
+    ).toEqual(["Um cardápio (página Cardápios)"]);
+  });
+
+  it("explains any other broken rule as a save does", () => {
+    expect(describeUses([problem("EMPTY_GROUP", "MODIFIERS", "M-SAUCE")], nameOf)).toEqual([
+      "Grupo “Escolha o molho”: precisa de pelo menos uma opção.",
     ]);
   });
 });

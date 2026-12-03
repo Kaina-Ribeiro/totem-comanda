@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 // Back-office building blocks: a landscape/phone admin, not the kiosk, so it
 // uses normal type sizes with the same "Café e trigo" tokens.
@@ -54,6 +54,17 @@ export function Field({
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </label>
   );
+}
+
+/**
+ * Every `<select>` of a back-office form. After a save the form resets to its
+ * defaults, and React updates the default of a mounted input but not of a
+ * mounted select: it went back to the value the page opened with, and the next
+ * save sent that, dropping a photo just uploaded (COM-183). The key mounts a
+ * new one when the saved value changes.
+ */
+export function Select({ defaultValue, className = inputClass, ...props }: ComponentProps<"select">) {
+  return <select key={String(defaultValue)} defaultValue={defaultValue} className={className} {...props} />;
 }
 
 export function Checkbox({

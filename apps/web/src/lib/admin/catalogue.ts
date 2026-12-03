@@ -5,7 +5,7 @@ import type { components } from "@/lib/core-api";
 
 import type { AdminItem, Badge, Group, Item, Section, SwapSell } from "./catalogue-form";
 import { attempt, type FormState } from "./form";
-import { describeMenuErrors, type NameOf } from "./menu-errors";
+import { describeMenuErrors, describeUses, type NameOf } from "./menu-errors";
 import { AdminApiError, asOwner } from "./session";
 
 type Image = components["schemas"]["MediaAsset"];
@@ -116,8 +116,13 @@ export function nextComboId(items: AdminItem[]): number {
 /**
  * `attempt()` for catalogue saves: a `MENU_INVALID` answer lists each broken
  * rule with the entities' names, read from the catalogue as it is now.
+ * `creating` names the entity of a create, which the catalogue does not have
+ * yet; `deleting` says where the entity is still used instead (COM-184).
  */
-export async function attemptCatalogue(work: () => Promise<string | void | FormState>): Promise<FormState> {
+export async function attemptCatalogue(
+  work: () => Promise<string | void | FormState>,
+  { creating, deleting = false }: { creating?: { type: string; name: string } | null; deleting?: boolean } = {},
+): Promise<FormState> {
   const caught: { error?: AdminApiError } = {};
   const state = await attempt(async () => {
     try {
@@ -132,7 +137,11 @@ export async function attemptCatalogue(work: () => Promise<string | void | FormS
   const names = await loadCatalogue()
     .then(namesOf)
     .catch((): NameOf => () => undefined);
-  return { ...state, problems: describeMenuErrors(errors, names) };
+  if (deleting) {
+    return { error: "Não dá para apagar: ainda está em uso. Tire antes de:", problems: describeUses(errors, names) };
+  }
+  const nameOf: NameOf = (type, id) => names(type, id) ?? (type === creating?.type && creating.name ? creating.name : undefined);
+  return { ...state, problems: describeMenuErrors(errors, nameOf) };
 }
 
 /** Ids of items used as an option of a group or a size of a sized item. */

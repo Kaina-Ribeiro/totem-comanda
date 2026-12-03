@@ -27,3 +27,8 @@ Relacionado: COM-176, COM-177. Não corrigido.
 Na COM-177 a chave `CORE_UNSERVED` tem teste na função e na tela da cozinha; no Início, na Loja e
 em Cardápios o sumiço dos controles foi conferido só no navegador, num build de produção, com a
 chave ligada e desligada. Não corrigido.
+
+## Story: confirmar antes de apagar no back office
+
+"Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em
+uso o servidor recusa; o que está solto some na hora. Visto em 2 dez 2026, na COM-184. Não corrigido.

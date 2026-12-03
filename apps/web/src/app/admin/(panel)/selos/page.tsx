@@ -40,7 +40,7 @@ async function saveSwapSell(_: FormState, form: FormData): Promise<FormState> {
     await putSwapSell(readSwapSell(form, current));
     await refreshAdmin();
     return current ? "Oferta salva." : "Oferta criada. Ligue ela a um item na página do item.";
-  });
+  }, swapSellId ? {} : { creating: { type: "SWAP_SELL", name: text(form, "name.pt") } });
 }
 
 export default function BadgesPage() {
@@ -125,7 +125,8 @@ function SwapCard({ swap, catalogue }: { swap: SwapSell | null; catalogue: Catal
   const items = byId(catalogue.items);
   const options = optionIds(catalogue);
   const choices = catalogue.items
-    .filter((i) => !(i.type === "ITEM" && options.has(i.id)))
+    // A swap goes to an item or a sized item: the Core API refuses a combo (MODELS 5.17).
+    .filter((i) => i.type !== "COMBO_MEAL" && !(i.type === "ITEM" && options.has(i.id)))
     .map((i) => ({ value: `${i.type}:${i.id}`, label: i.name }))
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   const usedBy = swap ? catalogue.items.filter((i) => i.links.some((l) => l.type === "SWAP_SELL" && l.id === swap.id)) : [];

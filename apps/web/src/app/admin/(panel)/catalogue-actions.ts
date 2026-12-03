@@ -36,7 +36,7 @@ const DELETE = {
 
 /**
  * Deletes one catalogue entity (`kind`, `id`). Go refuses with MENU_INVALID
- * while something links it, and the owner sees what. `then` goes there after.
+ * while something links it, and the owner sees where it is used. `then` goes there after.
  */
 export async function deleteEntity(_: FormState, form: FormData): Promise<FormState> {
   const kind = text(form, "kind") as keyof typeof DELETE;
@@ -47,7 +47,7 @@ export async function deleteEntity(_: FormState, form: FormData): Promise<FormSt
     await DELETE[kind](id);
     await refreshAdmin();
     return "Apagado.";
-  });
+  }, { deleting: true });
   if (!state.error && then.startsWith("/admin")) redirect(then);
   return state;
 }

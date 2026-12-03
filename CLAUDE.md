@@ -30,9 +30,12 @@ The Core API was planned in Go and Bruno moved it to Java (Kai, 11 Nov 2026), be
 written. `contract/openapi.yaml`, older docs and code comments still say "Go" for the Core API: read
 it as "the Core API". The contract itself does not depend on the language.
 
-**Where it stands (11 Nov 2026, `v0.4.9` in prod, `release/v0.5` open):** the kiosk, the kitchen screen, the back office and the
+**Where it stands (2 Dec 2026, `v0.9` in prod, no release open):** the kiosk, the kitchen screen, the back office and the
 BFF are built and run end to end against the stateful mock, on contract `2.1.0` (66 operations, all
-answered by the mock through Prism; `2.1.0` added tables and table orders, 28 Nov 2026).
+answered by the mock through Prism; `2.1.0` added tables and table orders, 28 Nov 2026). Prod has
+the pastelaria's look (COM-176), the large-type kitchen (COM-178) and table orders with the "Mesas"
+page (COM-179–181), and the menu editor fixes of COM-183–185; it sets no `CORE_UNSERVED`, so every control shows there, against the mock.
+Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.md`) waits on Bruno.
 
 **Core API (28 Nov 2026):** Bruno's first cut is running on `itodev` (app `comanda/itodev/core-api`)
 and the `itodev` `web` app points at it; prod still runs on the mock. It serves 45 of the 66
@@ -267,6 +270,11 @@ npm run typecheck && npm run lint && npm test
   (decimal BRL), which refuse what is not a price and never guess. A form saved through
   two Core calls uses `saveBoth()`: the part that can be read back and undone goes first, and it is
   put back if the second call fails. The contract has no atomic save.
+- Back office selects and photos (COM-183): use `<Select>` (`components/admin/ui.tsx`), never a bare
+  `<select>`: after a save the form resets to its defaults, and React does not update a mounted
+  select's default, so the next save sent the old value (a photo just uploaded was lost).
+  `ActionForm` makes photos over 1 MB smaller in the browser before sending (`lib/admin/photos.ts`,
+  longest side 1920 px), because the Core API takes 5 MB and a Server Action stops at 6.
 - Back office menu editor (COM-147): every form is read by a pure reader in
   `src/lib/admin/catalogue-form.ts` (FormData + current entity → v2 body; fields the form does not
   show are kept), tested on its own and by `reference-menu.test.ts`, which builds the MODELS 5.20
@@ -287,6 +295,11 @@ npm run typecheck && npm run lint && npm test
   the list in its own state and "Salvar" sends it whole in one `PUT /v2/admin/tables`. A `409
   TABLE_HAS_OPEN_CHECK` or a `422` saves nothing: the owner's edited list stays on screen with the
   tables named. Behind `tables` in `CORE_UNSERVED`: no menu entry and `/admin/mesas` is a 404.
+- Back office groups (COM-185): an option is an item and the same one may sit in several groups;
+  the group form links existing ones ("Puxar opções que já existem", field `opt.add`,
+  `src/lib/admin/group-options.ts`) and each shared row says where else it shows, because an edit
+  there changes every group. Menu products are not offered: their price would add to the combo's.
+  The Core API refuses one option in two groups of the same item.
 - Back office loading (COM-140, COM-141): a page part that loads data goes in
   `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
   `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a
