@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { refreshAdmin } from "@/app/admin/(panel)/catalogue-actions";
 import { DeleteButton, OptionRows, TextsFields } from "@/components/admin/catalogue-fields";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
-import { Card, Field, inputClass } from "@/components/admin/ui";
+import { Card, Field, inputClass, Select } from "@/components/admin/ui";
 import { attemptCatalogue, byId, type Catalogue, loadCatalogue, optionsPart, putGroup } from "@/lib/admin/catalogue";
 import { type Group, type Item, readGroup } from "@/lib/admin/catalogue-form";
 import { type FormState, saveBoth, text } from "@/lib/admin/form";
@@ -63,23 +63,23 @@ export function GroupForm({ group, catalogue }: { group: Group | null; catalogue
               {group ? (
                 <span className="flex h-11 items-center font-semibold">{groupLabel(group.type)}</span>
               ) : (
-                <select name="type" defaultValue="MODIFIERS" className={inputClass}>
+                <Select name="type" defaultValue="MODIFIERS">
                   {Object.entries(GROUP_LABEL).map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </Field>
             <Field label="Tipo de opção">
-              <select name="modifierType" defaultValue={group?.modifierType ?? "MODI"} className={inputClass}>
+              <Select name="modifierType" defaultValue={group?.modifierType ?? "MODI"}>
                 {Object.entries(MODIFIER_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Mínimo de escolhas" hint="1 ou mais = obrigatório.">
               <input name="min" defaultValue={group?.min ?? 0} inputMode="numeric" required className={inputClass} />

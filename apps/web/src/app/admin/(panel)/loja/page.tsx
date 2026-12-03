@@ -4,14 +4,7 @@ import Image from "next/image";
 
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
-import {
-  Card,
-  Checkbox,
-  Field,
-  inputClass,
-  LoadError,
-  PageHeader,
-} from "@/components/admin/ui";
+import { Card, Checkbox, Field, inputClass, LoadError, PageHeader, Select } from "@/components/admin/ui";
 import { attempt, checked, type FormState, load, text } from "@/lib/admin/form";
 import { uploadImage } from "@/lib/admin/media";
 import { asOwner } from "@/lib/admin/session";
@@ -171,7 +164,7 @@ async function StoreForm() {
         <Field label="Nome da loja">
           <input name="name" defaultValue={r.locationName} required className={inputClass} />
         </Field>
-        <Field label="Logo" hint="PNG ou JPEG até 5 MB. Sem logo, o totem mostra o nome.">
+        <Field label="Logo" hint="PNG ou JPEG. Sem logo, o totem mostra o nome.">
           <div className="flex items-center gap-3">
             {r.logo && (
               <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-ground">
@@ -214,10 +207,10 @@ async function StoreForm() {
           />
         </div>
         <Field label="Idioma padrão">
-          <select name="defaultLanguage" defaultValue={r.defaultLanguage} className={inputClass}>
+          <Select name="defaultLanguage" defaultValue={r.defaultLanguage}>
             <option value="pt-BR">Português</option>
             <option value="en">English</option>
-          </select>
+          </Select>
         </Field>
       </Card>
 

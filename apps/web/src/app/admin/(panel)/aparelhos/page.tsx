@@ -2,15 +2,7 @@ import { revalidatePath } from "next/cache";
 
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
-import {
-  Badge,
-  Card,
-  Checkbox,
-  Field,
-  inputClass,
-  LoadError,
-  PageHeader,
-} from "@/components/admin/ui";
+import { Badge, Card, Checkbox, Field, inputClass, LoadError, PageHeader, Select } from "@/components/admin/ui";
 import { attempt, checked, type FormState, load, text } from "@/lib/admin/form";
 import { asOwner } from "@/lib/admin/session";
 import { coreApi } from "@/lib/core/client";
@@ -107,10 +99,10 @@ export default function DevicesPage() {
             <input name="name" required placeholder="Totem do balcão" className={inputClass} />
           </Field>
           <Field label="Tipo">
-            <select name="kind" className={inputClass}>
+            <Select name="kind">
               <option value="KIOSK">Totem</option>
               <option value="KITCHEN">Cozinha</option>
-            </select>
+            </Select>
           </Field>
           <Field label="Aviso de inatividade (s)" hint="0 desliga.">
             <input

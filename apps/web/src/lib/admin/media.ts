@@ -2,10 +2,8 @@ import "server-only";
 
 import { coreMediaApi } from "@/lib/core/client";
 
+import { MAX_UPLOAD_BYTES } from "./photos";
 import { AdminApiError, asOwner } from "./session";
-
-/** Largest upload the back office sends on (the Go API may set its own limit). */
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 /**
  * Uploads an image from a form field (uploadMedia) and returns the id of
