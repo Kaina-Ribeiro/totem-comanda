@@ -30,11 +30,11 @@ The Core API was planned in Go and Bruno moved it to Java (Kai, 11 Nov 2026), be
 written. `contract/openapi.yaml`, older docs and code comments still say "Go" for the Core API: read
 it as "the Core API". The contract itself does not depend on the language.
 
-**Where it stands (29 Nov 2026, `v0.8.5` in prod, `release/v0.9` open):** the kiosk, the kitchen screen, the back office and the
+**Where it stands (2 Dec 2026, `v0.9` in prod, no release open):** the kiosk, the kitchen screen, the back office and the
 BFF are built and run end to end against the stateful mock, on contract `2.1.0` (66 operations, all
 answered by the mock through Prism; `2.1.0` added tables and table orders, 28 Nov 2026). Prod has
 the pastelaria's look (COM-176), the large-type kitchen (COM-178) and table orders with the "Mesas"
-page (COM-179–181); it sets no `CORE_UNSERVED`, so every control shows there, against the mock.
+page (COM-179–181), and the menu editor fixes of COM-183–185; it sets no `CORE_UNSERVED`, so every control shows there, against the mock.
 Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.md`) waits on Bruno.
 
 **Core API (28 Nov 2026):** Bruno's first cut is running on `itodev` (app `comanda/itodev/core-api`)
