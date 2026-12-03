@@ -54,7 +54,7 @@ async function saveItem(_: FormState, form: FormData): Promise<FormState> {
     await refreshAdmin();
     if (!current) createdId = item.id;
     return "Item salvo. Aparece no totem na próxima jornada.";
-  });
+  }, itemId ? {} : { creating: { type: text(form, "type"), name: text(form, "name.pt") } });
   // A new item goes to its page, where it gets groups, sizes, allergens and a category.
   if (createdId) redirect(`/admin/itens/${encodeURIComponent(createdId)}?novo=1`);
   return state;

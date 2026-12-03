@@ -40,7 +40,7 @@ async function saveSwapSell(_: FormState, form: FormData): Promise<FormState> {
     await putSwapSell(readSwapSell(form, current));
     await refreshAdmin();
     return current ? "Oferta salva." : "Oferta criada. Ligue ela a um item na página do item.";
-  });
+  }, swapSellId ? {} : { creating: { type: "SWAP_SELL", name: text(form, "name.pt") } });
 }
 
 export default function BadgesPage() {
