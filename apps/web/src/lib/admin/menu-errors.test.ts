@@ -68,6 +68,12 @@ describe("describeMenuErrors (MENU_INVALID, Review Focus 3)", () => {
     ]);
   });
 
+  it("names the option that is in two groups of the same item (COM-185)", () => {
+    expect(
+      describeMenuErrors([problem("LINK_NOT_ALLOWED", "COMBO_MEAL", "3001", "links", "1001 is in two groups of 3001")], nameOf),
+    ).toEqual(["Combo “Combo hambúrguer”: a opção “Hambúrguer clássico” ficaria em dois grupos dele. Deixe em um só."]);
+  });
+
   it("falls back to the id when the entity has no known name", () => {
     expect(describeMenuErrors([problem("EMPTY_GROUP", "COMBO_SIDE", "S-9")], nameOf)).toEqual([
       "Grupo “S-9”: precisa de pelo menos uma opção.",

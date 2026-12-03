@@ -358,9 +358,12 @@ export function OptionRows({
   groups = [],
   mode,
   blank = 2,
+  alsoIn = () => [],
 }: {
   options: Item[];
   groups?: Group[];
+  /** Names of the other groups that show an option: a change here is a change there. */
+  alsoIn?: (optionId: string) => string[];
   mode: "options" | "sizes";
   blank?: number;
 }) {
@@ -370,6 +373,7 @@ export function OptionRows({
     <ol className="flex flex-col gap-3">
       {rows.map((option, i) => {
         const p = `opt.${i}.`;
+        const shared = option ? alsoIn(option.id) : [];
         const nested = option?.links.find((l) => l.type === "MODIFIERS")?.id ?? "";
         return (
           <li key={option?.id ?? `new-${i}`} className="flex flex-col gap-3 rounded-[10px] border border-line p-3">
@@ -438,6 +442,9 @@ export function OptionRows({
                 </>
               )}
             </div>
+            {shared.length > 0 && (
+              <p className="text-xs text-muted">Também em: {shared.join(", ")}. O que você mudar aqui muda lá.</p>
+            )}
           </li>
         );
       })}

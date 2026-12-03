@@ -30,11 +30,11 @@ The Core API was planned in Go and Bruno moved it to Java (Kai, 11 Nov 2026), be
 written. `contract/openapi.yaml`, older docs and code comments still say "Go" for the Core API: read
 it as "the Core API". The contract itself does not depend on the language.
 
-**Where it stands (29 Nov 2026, `v0.8.5` in prod, `release/v0.9` open):** the kiosk, the kitchen screen, the back office and the
+**Where it stands (2 Dec 2026, `v0.9` in prod, no release open):** the kiosk, the kitchen screen, the back office and the
 BFF are built and run end to end against the stateful mock, on contract `2.1.0` (66 operations, all
 answered by the mock through Prism; `2.1.0` added tables and table orders, 28 Nov 2026). Prod has
 the pastelaria's look (COM-176), the large-type kitchen (COM-178) and table orders with the "Mesas"
-page (COM-179–181); it sets no `CORE_UNSERVED`, so every control shows there, against the mock.
+page (COM-179–181), and the menu editor fixes of COM-183–185; it sets no `CORE_UNSERVED`, so every control shows there, against the mock.
 Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.md`) waits on Bruno.
 
 **Core API (28 Nov 2026):** Bruno's first cut is running on `itodev` (app `comanda/itodev/core-api`)
@@ -295,6 +295,11 @@ npm run typecheck && npm run lint && npm test
   the list in its own state and "Salvar" sends it whole in one `PUT /v2/admin/tables`. A `409
   TABLE_HAS_OPEN_CHECK` or a `422` saves nothing: the owner's edited list stays on screen with the
   tables named. Behind `tables` in `CORE_UNSERVED`: no menu entry and `/admin/mesas` is a 404.
+- Back office groups (COM-185): an option is an item and the same one may sit in several groups;
+  the group form links existing ones ("Puxar opções que já existem", field `opt.add`,
+  `src/lib/admin/group-options.ts`) and each shared row says where else it shows, because an edit
+  there changes every group. Menu products are not offered: their price would add to the combo's.
+  The Core API refuses one option in two groups of the same item.
 - Back office loading (COM-140, COM-141): a page part that loads data goes in
   `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
   `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a

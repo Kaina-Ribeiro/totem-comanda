@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
 
 import { refreshAdmin } from "@/app/admin/(panel)/catalogue-actions";
-import { DeleteButton, OptionRows, TextsFields } from "@/components/admin/catalogue-fields";
+import { CheckList, DeleteButton, OptionRows, TextsFields } from "@/components/admin/catalogue-fields";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { Card, Field, inputClass, Select } from "@/components/admin/ui";
 import { attemptCatalogue, byId, type Catalogue, loadCatalogue, optionsPart, putGroup } from "@/lib/admin/catalogue";
 import { type Group, type Item, readGroup } from "@/lib/admin/catalogue-form";
 import { type FormState, saveBoth, text } from "@/lib/admin/form";
+import { otherGroupsOf, reusableOptions } from "@/lib/admin/group-options";
+import { formatMoney } from "@/lib/format/money";
 
 export const GROUP_LABEL = {
   MODIFIERS: "Opções do item",
@@ -51,6 +53,7 @@ export function GroupForm({ group, catalogue }: { group: Group | null; catalogue
     .filter((l) => l.type !== "IMAGE")
     .map((l) => items.get(l.id))
     .filter((i): i is Item => !!i && i.type !== "COMBO_MEAL");
+  const reusable = reusableOptions(group, catalogue.groups, catalogue.items);
   const nestable = catalogue.groups.filter((g) => g.id !== group?.id);
   return (
     <>
@@ -94,9 +97,39 @@ export function GroupForm({ group, catalogue }: { group: Group | null; catalogue
             <h2 className="text-lg font-bold tracking-[-0.01em]">Opções</h2>
             <p className="text-sm text-muted">
               Na ordem do totem (Pos.). Preço vazio = grátis. “Inicial” 1 deixa a opção já marcada. Para mais linhas, salve.
+              {reusable.length > 0 && " Já existe em outro grupo? Puxe no fim da lista."}
             </p>
           </div>
-          <OptionRows options={options} groups={nestable} mode="options" blank={group ? 2 : 3} />
+          <OptionRows
+            options={options}
+            groups={nestable}
+            mode="options"
+            blank={group ? 2 : 3}
+            alsoIn={(id) => otherGroupsOf(id, group, catalogue.groups)}
+          />
+          {reusable.length > 0 && (
+            <details className="rounded-[10px] border border-line p-3">
+              <summary className="cursor-pointer font-semibold">Puxar opções que já existem</summary>
+              <div className="flex flex-col gap-5 pt-3">
+                <p className="text-sm text-muted">
+                  Marque e salve: entram no fim da lista. É a mesma opção nos dois grupos, com o mesmo nome e preço.
+                </p>
+                {reusable.map((source) => (
+                  <fieldset key={source.id} className="flex min-w-0 flex-col">
+                    <legend className="mb-2 text-sm font-semibold text-muted">{source.name}</legend>
+                    <CheckList
+                      name="opt.add"
+                      choices={source.options.map((o) => ({
+                        value: o.id,
+                        label: o.price > 0 ? `${o.name} (+ ${formatMoney(o.price)})` : o.name,
+                      }))}
+                      selected={[]}
+                    />
+                  </fieldset>
+                ))}
+              </div>
+            </details>
+          )}
         </Card>
         <div>
           <SubmitButton>{group ? "Salvar grupo" : "Criar grupo"}</SubmitButton>
