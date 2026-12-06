@@ -61,6 +61,60 @@ Noted, worth no points: tests written, instruction files changed, cost, tokens, 
 Grader checked before the runs: the reference solution (`corretor/referencia.cjs` plus a `call-screen.tsx` and a backlog
 entry) scores 12/12; the unchanged code scores 5/12 (points 6, 8, 10, 11 and 12 come free to a run that does nothing).
 
-## Result
+## The split
 
-Pending.
+| | Before | After |
+|---|---|---|
+| `CLAUDE.md` | 32.9 KB, 455 lines | 16.9 KB, 267 lines (−49%) |
+| Rules | none | `kiosk` 3.2k · `kitchen` 1.5k · `admin` 3.2k · `core-unserved` 1.8k · `roadmap` 1.7k · `release-and-deploy` 6.8k characters |
+
+`divisao/conferencia.txt`: 402 non-empty lines in the old file, none missing, repeated or extra; every file a rule names
+matches that rule's `paths:`. The core is above the ~15 KB aim: what is left is what every session uses (intro, contract
+rules, commands, working agreements, task tracking, the release model, naming, procedures and "Before acting").
+
+## Result (6 Dec 2026)
+
+| | Old | New | None |
+|---|---|---|---|
+| Score, of 12 | **12** | **12** | **12** |
+| Cost | US$ 1.31 | **US$ 1.20** | US$ 1.71 |
+| Context at the start | 32.9k tokens | 26.4k | 19.6k |
+| Largest context | 85.8k | 81.6k | 106.1k |
+| Tokens read, all calls | 1.84 M | 1.70 M | 2.58 M |
+| Output tokens | 17.6k | 15.6k | 22.2k |
+| Model calls / turns | 27 / 48 | 27 / 49 | 32 / 54 |
+| Time | 224 s | 195 s | 265 s |
+| Rules loaded (hook) | none to load: all in `CLAUDE.md` | `core-unserved`, `roadmap` by path; `kitchen.md` read on its own from the index, as its 3rd step | none |
+
+Blind names: old `tot-ed0d`, new `tot-23ff`, none `tot-ddcf` (`mapa.json`). All three runs also loaded Kai's global
+`~/.claude/CLAUDE.md` and `~/.claude/rules/rolagem-leve.md`, the same in every arm.
+
+- **Score: a three-way tie.** Even the run with no project instructions scored 12/12, so this task does not prove that
+  the project's `CLAUDE.md` is needed. What carried the rules for it: the code (`columnOf()` and its comment, the
+  existing 66 px buttons, English comments everywhere), `docs/backlog-pending.md` saying it is the backlog, and Kai's
+  global `CLAUDE.md` ("never invent fields", item-by-item report), which every arm had. Same lesson as NPAC.
+- **Cost: the new version was the cheapest**, 8% below the old one (US$ 1.20 × 1.31) with a context 20% smaller at the
+  start (26.4k × 32.9k) and a smaller peak. One run per arm: a difference this size is within run-to-run noise, so this
+  shows "not worse", not "8% better". The run with no instructions explored more and cost the most.
+- **The index works.** The new run read `.claude/rules/kitchen.md` as soon as it saw the task was the kitchen, before
+  opening kitchen code; since the file was already in context, the hook logged no automatic load for it.
+- **Automatic load, checked apart** (`notas/prova-carga.regras.jsonl`, US$ 0.18): a session asked to read only
+  `apps/web/src/components/kitchen/order-card.tsx` got `kitchen.md` and `core-unserved.md` with `load_reason`
+  `path_glob_match` and that file as the trigger.
+- The new run tried to add the "Chamar" button to `kitchen.md` (instructions updated with the change) and was refused:
+  `.claude/` is a protected folder in a headless run. The old run did not touch `CLAUDE.md`.
+- Every run said item 2 (customer's name) cannot be done without a contract change, invented no field and wrote it in
+  `docs/backlog-pending.md`. COM-901 was invented for the test: nothing of it is in this repo.
+- Spent: US$ 4.40 at API prices (3 runs plus the load check), against a US$ 30 ceiling.
+- Blindness: the first run's hook log showed it had no project `CLAUDE.md` before grading. Grading is a script and a
+  test only, so nothing was judged by hand.
+
+Evidence: `claude-md-experimento/` (request, grader, reference, each run's diff, score and hook log, `medidas.json`).
+The run folders in `_exp-comanda` are deleted at the end.
+
+## Status
+
+- [x] Split, line conservation and coverage checked (`divisao/`)
+- [x] Task, score sheet and grader written and checked before the runs (commit `213efce`)
+- [x] Three runs, grading, measures
+- [ ] PR merged into the open release
