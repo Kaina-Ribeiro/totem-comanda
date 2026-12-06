@@ -30,21 +30,6 @@ The Core API was planned in Go and Bruno moved it to Java (Kai, 11 Nov 2026), be
 written. `contract/openapi.yaml`, older docs and code comments still say "Go" for the Core API: read
 it as "the Core API". The contract itself does not depend on the language.
 
-**Where it stands (2 Dec 2026, `v0.9` in prod, no release open):** the kiosk, the kitchen screen, the back office and the
-BFF are built and run end to end against the stateful mock, on contract `2.1.0` (66 operations, all
-answered by the mock through Prism; `2.1.0` added tables and table orders, 28 Nov 2026). Prod has
-the pastelaria's look (COM-176), the large-type kitchen (COM-178) and table orders with the "Mesas"
-page (COM-179–181), and the menu editor fixes of COM-183–185; it sets no `CORE_UNSERVED`, so every control shows there, against the mock.
-Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.md`) waits on Bruno.
-
-**Core API (28 Nov 2026):** Bruno's first cut is running on `itodev` (app `comanda/itodev/core-api`)
-and the `itodev` `web` app points at it; prod still runs on the mock. It serves 45 of the 66
-operations: the order flow (menu, basket, simulated payment, order, kitchen, daily report) and the
-menu editor passed there end to end. Left for the first version, on Bruno's side: badges, device
-management and coupons (`docs/plans/core-api-first-version.md`). Left out of the first version
-(Kai and Bruno, 28 Nov 2026): store pace, forcing a menu, closing the day and owner cancel; the app
-hides their controls where `CORE_UNSERVED` names them (below, "Working agreements").
-
 Talk to Kai in Brazilian Portuguese, casual and direct. Code, comments, commits and docs in English.
 
 ## Read first, in this order
@@ -61,6 +46,18 @@ Talk to Kai in Brazilian Portuguese, casual and direct. Code, comments, commits 
 When sources disagree: **contract > pilot SPEC > plan > prototype > specs.** The specs describe a Windows +
 Electron kiosk with a local service; the plan replaces that with a thin client (below) and cuts
 scope. Use the specs for screen behaviour, rules and field names, not for architecture.
+
+## Rules by area
+
+Each file in `.claude/rules/` loads by itself when the session opens a file of its area (the `paths:` at its top).
+A question or a plan that opens no code: read the area's file before answering.
+
+- `kiosk.md`: prototype sizes, ARM board performance, menu photos and caches, kiosk colours and fonts
+- `kitchen.md`: dark large-type look, card states, sizes, table orders on the board
+- `admin.md`: prices in forms, `<Select>` and photos, menu editor readers, "Mesas", groups, skeletons
+- `core-unserved.md`: what the Core API serves today on itodev, and hiding the controls it lacks (`isServed()`)
+- `roadmap.md`: project phases, hardware last, payment in the pilot, `x-phase` in the contract
+- `release-and-deploy.md`: where it stands (what is in prod), master, release kit, rulesets and token, auto-merge, Cubeship prod and itodev, deploy gate
 
 ## Architecture
 
@@ -113,28 +110,6 @@ infra/kiosk/              kiosk board setup kit (phase 4)
 
 The Core API's code is not in this repository yet; where it will live is Bruno's call.
 
-## Phases
-
-| Phase | Goal | Done when |
-|:--|:--|:--|
-| 0 | Foundation: Next.js app, BFF, device auth, config, heartbeat, PWA shell, HTTPS deploy | The kiosk, in a regular browser over the server's HTTPS address, reaches the Core API |
-| 1 | Back office and menus: catalogue, schedules, sold out, discounts | The menu switches by itself |
-| 2 | Kiosk ordering: full flow, PT/EN, coupons, simulated payment, number on screen | A real order on the unit |
-| 3 | Kitchen screen (SSE) and daily report | Order in the kitchen in 2 s |
-| 4 | Kiosk board (Orange Pi, Chromium kiosk, measurements), payment terminal, receipt and kitchen printers, NFC-e | Real sale, valid NFC-e, on a locked kiosk |
-| 5 | Pilot at the bakery | Owner keeps it running |
-
-Everything that is hardware is phase 4, last: the kiosk board itself, the payment terminal and the
-printers (Kai, 30 Oct 2026; this overrides `docs/plan.md`, which had the board in phase 0). Until
-then the kiosk is developed and tested in a regular desktop browser at 1080x1920; the board setup
-kit waits in `infra/kiosk/`.
-Payment in the pilot is Mercado Pago Pix + Point through the Core API (`POST /v2/payments`); the mock
-simulates Mercado Pago (`POST /v2/payments/{id}/simulate` and `/__mock/payments/{id}`).
-
-The `x-phase` field on each contract operation is **not** a phase of this table: it is the phase of
-the pilot plan (`docs/plans/pilot-v2.md`) that moved the app onto that operation (2 kiosk, 3 menu
-editor, 4 kitchen, store, devices, orders, report; 6 waiter app support). The Core API needs all 66.
-
 ## Contract rules (short version; full list in `contract/README.md`)
 
 - The totem's contract is `contract/openapi.yaml` (v2 models); every path is under `/v2`. There is
@@ -152,58 +127,7 @@ editor, 4 kitchen, store, devices, orders, report; 6 waiter app support). The Co
 - Config and menu return an `ETag`; send `If-None-Match`.
 - Guest endpoints take `language` (`pt-BR` or `en`) and return resolved text.
 
-## Kiosk performance rules (the ARM board is the weakest part)
-
-- Load the menu once at journey start and keep it in memory (spec OP-START-04). Menu, item and
-  cart are one client-side flow; the only server call is the Core API pricing the basket (`POST /v2/totals`,
-  debounced 400 ms after a change), which never blocks a tap.
-- The attract, closed and unavailable screens are Server Components. Client code only for the
-  journey (menu, item builder, basket, checkout and the success screen with its countdown), the
-  paused screen and the idle timer.
-- Menu photos (COM-173) go through `<Photo>` (`components/kiosk/journey/photo.tsx`), in two variants
-  only (`PHOTO_PROPS`, `src/lib/kiosk/photos.ts`): `thumb` (one fixed 384 px width, used by the grid,
-  the basket and the swap and cross-sell sheets) and `hero` (the item screen, over the thumbnail).
-  Never give the thumbnail `fill sizes`: Chromium then draws the 1080 px variant it already holds
-  and decodes it for every cell. Right after the menu loads, the journey preloads every photo in
-  the background (`photo-preload.ts`), so a category or an item opens with no image request.
-- The service worker keeps photos for 30 days (`photos` cache in `src/app/sw.ts`, up to 600) and
-  the optimizer for a day (`images.minimumCacheTTL`; not longer while COM-45 is open). On the first
-  kiosk render after a start, then every 10 minutes, the server resizes the active menu's photos
-  in the background (`warmMenuPhotos`, production only), in the widths of `KIOSK_PHOTO_WIDTHS`.
-- CSS transitions only. No blur or heavy shadows in animation.
-- Keep the bundle in check with `npm run analyze` (baseline: ~181 KB gzip of JS on `/kiosk`); the
-  real board is tested in phase 4, so do not let client code grow without a reason.
-
 ## Design
-
-The prototype (12 screens) is the visual reference: `docs/prototype/README.md` has the colour
-tokens, type scale and per-screen notes. It is drawn at 720x1280; the real screen is 1080x1920,
-so multiply prototype sizes by 1.5. Kiosk UI copy is pt-BR first, with English as the second
-language.
-
-The prototype rules the kiosk's **layout** only. Its colours, fonts and text sizes come from
-`docs/pastelaria/SPEC.md` (COM-176, Kai and Bruno, 28 Nov 2026): white and light grey, yellow
-buttons with dark text, red details, text about 15% larger than the prototype's. The tokens are
-overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office keeps the tokens of
-`@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
-it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
-no italics (Baloo 2 has none). The opening screen's phrases are the pastelaria's
-(`attract.*` in `src/lib/kiosk/strings.ts`), but its photo (`public/kiosk/hero.jpg`) is still the
-bakery's, until the pastelaria sends a large one.
-
-The kitchen has a large-type, dark look for older cooks reading from a step away (COM-178, Kai,
-28 Nov 2026): canvas row KG1–KG5 ("Cozinha com letra grande", option C), which replaces K1–K5 as
-the kitchen's visual reference. Its tokens are overridden on `.kitchen-stage` in
-`src/app/globals.css` (wrapper in `src/app/kitchen/layout.tsx`). `ground` is the dark page, and
-text on it is `on-dark` / `on-dark-muted`; inside a white surface a light fill is `chip`, never
-`ground`. Each order card says its state in colour and in words: a band and border in yellow (new),
-white (on time, a dark clock chip from 5 min), red (late, "Atrasado, 12 min") or green (ready).
-Item names are 30 px and main buttons at least 66 px tall; the header must fit 1280 px, so its
-rare actions are icon buttons ("Encerrar o dia") and the "Cozinha" title is for screen readers only.
-A table order (`PLACED`, COM-180) sits in Novos with the paid ones: a status reaches a column only
-through `columnOf()` (`src/lib/kitchen/board.ts`), never by comparing to `"PAID"`, and an unknown status
-leaves the board. Its card has a "Mesa 7" strip under the band (`bg-chip`, 28 px), its drawer a "Mesa 7"
-chip, its history "Lançado pelo garçom", and it has no "Cancelar pedido".
 
 Every other screen (new kiosk states, kitchen, back office on desktop and phone, and the waiter and
 table QR code apps) is in one canvas, sources in `docs/prototype/full/project/`; the README's "Full
@@ -266,48 +190,6 @@ npm run typecheck && npm run lint && npm test
 - Do not change `contract/openapi.yaml` silently. Propose the change to Kai first; it needs the
   partner's approval.
 - Never edit generated files.
-- Back office forms (`apps/web/src/lib/admin/form.ts`): read prices with `readPrice()` / `priceField()`
-  (decimal BRL), which refuse what is not a price and never guess. A form saved through
-  two Core calls uses `saveBoth()`: the part that can be read back and undone goes first, and it is
-  put back if the second call fails. The contract has no atomic save.
-- Back office selects and photos (COM-183): use `<Select>` (`components/admin/ui.tsx`), never a bare
-  `<select>`: after a save the form resets to its defaults, and React does not update a mounted
-  select's default, so the next save sent the old value (a photo just uploaded was lost).
-  `ActionForm` makes photos over 1 MB smaller in the browser before sending (`lib/admin/photos.ts`,
-  longest side 1920 px), because the Core API takes 5 MB and a Server Action stops at 6.
-- Back office menu editor (COM-147): every form is read by a pure reader in
-  `src/lib/admin/catalogue-form.ts` (FormData + current entity → v2 body; fields the form does not
-  show are kept), tested on its own and by `reference-menu.test.ts`, which builds the MODELS 5.20
-  menu through those readers (`MOCK_API_URL=http://localhost:4010` runs it through Prism). Catalogue
-  saves go through `attemptCatalogue()` (`src/lib/admin/catalogue.ts`), which lists each
-  `MENU_INVALID` rule by entity name.
-- What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
-  (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`,
-  separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
-  deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
-  brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,
-  `asDevice` or `connection()`), never in a prerendered shell: the build has no such variable.
-  A client component gets the answer as a prop (`KitchenBoard`'s `unserved`). A new control for an
-  operation the Core API lacks goes behind a name in that list, not behind a new variable.
-- Back office "Mesas" (COM-181): the store's tables for the waiter app. The list rules (one
-  number, a range of at most 200, the contract's `^[1-9][0-9]{0,3}$`) and the messages of a refused
-  save live in `src/lib/admin/tables.ts`; the editor (`components/admin/tables-editor.tsx`) keeps
-  the list in its own state and "Salvar" sends it whole in one `PUT /v2/admin/tables`. A `409
-  TABLE_HAS_OPEN_CHECK` or a `422` saves nothing: the owner's edited list stays on screen with the
-  tables named. Behind `tables` in `CORE_UNSERVED`: no menu entry and `/admin/mesas` is a 404.
-- Back office groups (COM-185): an option is an item and the same one may sit in several groups;
-  the group form links existing ones ("Puxar opções que já existem", field `opt.add`,
-  `src/lib/admin/group-options.ts`) and each shared row says where else it shows, because an edit
-  there changes every group. Menu products are not offered: their price would add to the combo's.
-  The Core API refuses one option in two groups of the same item.
-- Back office loading (COM-140, COM-141): a page part that loads data goes in
-  `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
-  `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a
-  skeleton). The skeleton has the page's shape with its fixed labels as real text; the
-  content then fades in at the same spot, without sliding. `NavProgress` and the page entrance live in
-  `app/admin/(panel)/admin.css` + `template.tsx`, admin only. With `cacheComponents`, visited
-  pages stay in `<main>` hidden (`display: none`): never rely on `:nth-child` across pages or on
-  the URL changing as "the new page is on screen".
 - Open questions. Settled by the pilot SPEC (section 9) and the contract: order number reset (per
   business day), offline ("Temporariamente offline" screen), device pairing (id + secret at
   `/setup`), `waitTime` (the owner's minutes for the pace) and a price changed mid-order
@@ -344,52 +226,6 @@ read or updated any more. Do not use the `linear-backlog` skill.
 Kai's standing rule (31 Oct 2026). You manage branches, PRs, tags and deploys for this repository.
 Follow these rules exactly. If a request conflicts with them, stop and say which rule it breaks.
 
-**How this repo applies it** (details and setup in `RELEASING.md`):
-- The default/prod branch was renamed `main` → `master` on 31 Oct 2026 (Kai's decision).
-- Automation comes from the release kit (`Kaina-Ribeiro/release-kit`, COM-70), the same in every
-  repo: `.github/workflows/release.yml` and `.github/workflows/pr-checks.yml` are short callers of
-  the kit's reusable workflows pinned at `@v1`, whose `release.mjs` holds the logic. No copy of it
-  lives in this repo: to run it locally, fetch it into `.git/release.mjs` (command at the top of
-  `RELEASING.md`). CI jobs `pr-checks / checks` and `pr-checks / conventions`, rulesets in
-  `.github/rulesets/*.json`. Never edit these files here: change the kit (a fix under `@v1`
-  arrives without a PR) and reinstall with its `install.sh` when the callers change. Rulesets and the
-  `RELEASE_TOKEN` secret are applied only with Kai's yes.
-- Applied rulesets differ from the kit's JSON on purpose (Kai, 4 Nov 2026): **no required
-  approval** (Kai merges alone), and the `v*` tag ruleset lets only admins bypass, because GitHub
-  refuses the Actions app as a bypass actor on a personal-account repo. So `RELEASE_TOKEN` must be
-  an admin's token (Kai's; Pull requests + Contents read/write) or rc/final tags fail to push.
-  The version-lines ruleset also has the admin role as bypass (`always`, 4 Nov 2026), so the
-  workflow can delete a shipped `release/*` or `hotfix/*` branch. Never reapply `.github/rulesets/*.json` here as they are. Kai manages tokens himself: never ask
-  for, read or handle a token value.
-- GitHub auto-merge is allowed on the repo (Kai, 13 Nov 2026): a work PR into `release/*` or
-  `hotfix/*` gets squash auto-merge when it opens, so it lands on green CI. Merged branches are not
-  deleted by GitHub (`delete_branch_on_merge` is off): delete them after the merge.
-- Deploy is Cubeship (`deploy/cubeship`), not Jenkins. The apps `comanda/production/web` and
-  `comanda/production/mock` build from a tag (`ref: v0.1.0` since 31 Oct 2026), never a branch.
-  On release day prod takes the open line's last rc, with Kai's confirmation: Actions → Release →
-  `deploy`, stage `prod` (needs `DEPLOY_PROD_APPS="comanda/production/mock comanda/production/web"`,
-  `CUBESHIP_URL` and the `CUBESHIP_TOKEN` secret); then the merge into master tags it final.
-  Without those variables, deploy by hand after `node .git/release.mjs deploy-check <rc> --prod` passes.
-- Test stage is the Cubeship environment `itodev` (5 Nov 2026, COM-70): apps `comanda/itodev/mock`
-  and `comanda/itodev/web`, same Dockerfiles as prod, at https://comanda-itodev.13-140-33-41.sslip.io
-  (prod: https://comanda.13-140-33-41.sslip.io; the instance moved from `5.189.167.204`, and the
-  Cubeship app list is the source of truth for the address). `web` is limited to 1 CPU like prod and
-  keeps the image optimizer's cache in a volume at `/repo/apps/web/.next/cache/images` (12 Nov 2026,
-  COM-173), so resized photos survive a deploy; an app with a volume stops before the new container
-  starts, so each deploy has a short gap. Prod's `web` has the same volume since 13 Nov 2026
-  (COM-173), mounted from its next deploy (a `v0.6.x` tag; the `v0.5.2` image lacks the directory).
-  Prod deploys are always done outside opening hours (Kai, 13 Nov 2026), so those few seconds
-  without answers are accepted. The itodev volume is not needed and stays only until Kai removes
-  it in the Cubeship panel (no tool removes a volume).
-  `DEPLOY_TEST_APPS="comanda/itodev/mock comanda/itodev/web"`, so every new rc deploys there by
-  itself (mock first). `web` has its own `DEVICE_COOKIE_SECRET`. Since 28 Nov 2026 it reaches the
-  Core API (`comanda/itodev/core-api`, internal host `cubeship-comanda-itodev-core-api`, port 8080,
-  deployed by Bruno from his own repository, not by this flow) instead of the mock, so a browser
-  pairs at `/setup` with the Core API's seeded devices (the README's test logins) and
-  `MOCK_AUTO_DEVICES` no longer applies; the `mock` app still deploys there and is unused.
-- `v0.1.0` is an annotated tag created by hand (Kai, 30 Oct 2026) on `b230cce`, before this flow;
-  it has no rc, so the gate refuses it for prod.
-
 ### Model
 - Version lines: `release/vX.Y` (next version) and `hotfix/vX.Y` (fix for what's in prod).
 - `master` = what's in prod. Only `release/vX.Y` and `hotfix/vX.Y` merge into it.
@@ -412,22 +248,13 @@ Follow these rules exactly. If a request conflicts with them, stop and say which
    reapply in the next release by reverting the revert.
 3. **New release:** run Actions → Release → `cut-release`. Never create `release/*` by hand.
    It branches from the newest open release (or master if none).
-4. **Release day:** deploy the line's last rc to prod first (see Deploy), then PR
+4. **Release day:** deploy the line's last rc to prod first (see Deploy in `.claude/rules/release-and-deploy.md`), then PR
    `release/vX.Y → master`, **merge commit** (never squash/rebase). The merge auto-tags the last
    rc's version (`v0.2.1-rc` → `v0.2.1`) with release notes; it refuses while prod runs another tag.
 5. **Hotfix:** Actions → Release → `cut-hotfix` (branches from the final tag in prod).
    Fix PRs into `hotfix/vX.Y` (squash) → test the rc → PR into master (merge commit).
 6. **Sync PRs** (`chore(sync): merge A into B`, opened automatically): review, merge with
    **merge commit**. Resolve conflicts on a branch off the target, never on the source.
-
-### Deploy (Cubeship here; the original flow named Jenkins `dev_tag` + `environment`)
-Every stage runs a tag, never a branch name. `release.mjs deploy-check <tag> [--prod]` is the gate.
-- Test stages: any `vX.Y.Z-rc` (or final tag), any time. On Cubeship: `itodev` (see above).
-- `prod`, on release day: the open line's **last** rc, deployed before the release PR merges
-  (Actions → Release → `deploy`, stage `prod`, run from the release branch); the merge then tags
-  it final. An older rc is refused.
-- `prod`, rollback: a final `vX.Y.Z` whose code equals its `-rc`.
-- Never deploy a branch name, or an rc that is not the line's last, to prod.
 
 ### Before acting
 - Run `git fetch --all --tags` first; reason from remote state, not local.
@@ -437,19 +264,3 @@ Every stage runs a tag, never a branch name. `release.mjs deploy-check <tag> [--
 - If something looks off (a release branch not based on the previous open release,
   a final tag whose code differs from its last rc, a manual tag), report it before continuing.
 
-### If this repo doesn't have the automation yet
-Set it up, adapted to the repo (same behavior, no repo-specific values in the script):
-- `.github/scripts/release.mjs` with commands `rc`, `final`, `sync`, `cut-release`,
-  `cut-hotfix`, and `--dry-run`. Every rc takes the next patch (`vX.Y.0-rc`,
-  `vX.Y.1-rc`, …); the final is the last rc without `-rc`.
-- `.github/workflows/release.yml`: on push to `release/v*`/`hotfix/v*` → `rc` + `sync`;
-  on PR merged into master from those branches → `final`; `workflow_dispatch` → cut.
-- CI job `checks` (install, lint, type-check) and job `conventions` (branch name, PR title,
-  only version lines into master) on every PR.
-- Rulesets: master (PR, 1 approval, `checks` + `conventions`, merge commit only, no force
-  push/delete); release/hotfix (same, squash + merge allowed); `v*` tags (only GitHub
-  Actions, app id 15368, and admins can create/update/delete).
-- Deploy gate: test stages take release tags only; prod takes only `vX.Y.Z` whose
-  tree equals its `vX.Y.Z-rc`.
-- A `RELEASING.md` with these rules. Test the script with `--dry-run` on real tags before
-  opening the PR, and don't apply settings without Kai's approval.
