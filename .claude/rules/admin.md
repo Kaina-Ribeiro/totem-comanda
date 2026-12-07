@@ -45,7 +45,7 @@ paths:
   (`readItem`, `readMenu`, `readSwapSell`). No loose "← Itens" links: a `Breadcrumb` or a
   secondary button.
   A category the kiosk leaves out carries a red badge from `kioskGap()` (`lib/admin/list-rows.ts`,
-  COM-193): "Some do totem: oculta" or "…: vazia" (no product, no subcategory that shows). A sold-out
+  COM-193): "Não aparece no totem: desligada" or "…: sem itens" (no product, no subcategory that shows). A sold-out
   product still shows on the kiosk, greyed out, so "todos esgotados" is not a gap; hours are left out.
 - Menu editor search and fields (COM-188): `Picker` (`components/admin/picker.tsx`) is the searchable
   pick. With `name` it posts its chips with the form ("✕" takes one out; the form's "Descartar" puts

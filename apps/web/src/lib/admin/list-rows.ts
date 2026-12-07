@@ -65,7 +65,7 @@ export function categoryCount(catalogue: Pick<Catalogue, "items">, section: Sect
  * because outside them it comes back by itself.
  */
 export function kioskGap(catalogue: Pick<Catalogue, "sections" | "items">, section: Section): string | null {
-  if (section.available === false) return "Some do totem: oculta";
+  if (section.available === false) return "Não aparece no totem: desligada";
   const sections = new Map(catalogue.sections.map((s) => [s.id, s]));
   const items = new Set(catalogue.items.map((i) => `${i.type}:${i.id}`));
   const shows = (s: Section, seen: Set<string>): boolean => {
@@ -77,7 +77,7 @@ export function kioskGap(catalogue: Pick<Catalogue, "sections" | "items">, secti
       return child !== undefined && shows(child, inside);
     });
   };
-  return shows(section, new Set()) ? null : "Some do totem: vazia";
+  return shows(section, new Set()) ? null : "Não aparece no totem: sem itens";
 }
 
 /** A category as a row: of a menu (`kind` "Categoria") or inside another ("Subcategoria"). */
