@@ -17,8 +17,9 @@ Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.m
 **How this repo applies it** (details and setup in `RELEASING.md`):
 - The default/prod branch was renamed `main` → `master` on 31 Oct 2026 (Kai's decision).
 - Automation comes from the release kit (`Kaina-Ribeiro/release-kit`, COM-70), the same in every
-  repo: `.github/workflows/release.yml` and `.github/workflows/pr-checks.yml` are short callers of
-  the kit's reusable workflows pinned at `@v1`, whose `release.mjs` holds the logic. No copy of it
+  repo: `.github/workflows/release.yml`, `deploy.yml` and `pr-checks.yml` are short callers of
+  the kit's reusable workflows pinned at `@v1`, whose `release.mjs` holds the logic. Callers and
+  `RELEASING.md` were last reinstalled from kit `v1.4.0` (COM-188, 7 Dec 2026). No copy of it
   lives in this repo: to run it locally, fetch it into `.git/release.mjs` (command at the top of
   `RELEASING.md`). CI jobs `pr-checks / checks` and `pr-checks / conventions`, rulesets in
   `.github/rulesets/*.json`. Never edit these files here: change the kit (a fix under `@v1`
@@ -36,9 +37,12 @@ Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.m
   deleted by GitHub (`delete_branch_on_merge` is off): delete them after the merge.
 - Deploy is Cubeship (`deploy/cubeship`), not Jenkins. The apps `comanda/production/web` and
   `comanda/production/mock` build from a tag (`ref: v0.1.0` since 31 Oct 2026), never a branch.
-  On release day prod takes the open line's last rc, with Kai's confirmation: Actions → Release →
-  `deploy`, stage `prod` (needs `DEPLOY_PROD_APPS="comanda/production/mock comanda/production/web"`,
-  `CUBESHIP_URL` and the `CUBESHIP_TOKEN` secret); then the merge into master tags it final.
+  On release day prod takes the open line's last rc, with Kai's confirmation: Actions → Deploy,
+  stage `prod` (needs `DEPLOY_PROD_APPS="comanda/production/mock comanda/production/web"`,
+  `DEPLOY_URL` and the `DEPLOY_TOKEN` secret); then the merge into master tags it final.
+  Until `deploy.yml` reaches master (the first release after COM-188), GitHub shows no Deploy
+  button: run Actions → Release **from master**, command `deploy`, stage `prod`, with the rc's tag
+  filled in. That old caller still reads `CUBESHIP_URL` and `CUBESHIP_TOKEN`, so keep both until then.
   Without those variables, deploy by hand after `node .git/release.mjs deploy-check <rc> --prod` passes.
 - Test stage is the Cubeship environment `itodev` (5 Nov 2026, COM-70): apps `comanda/itodev/mock`
   and `comanda/itodev/web`, same Dockerfiles as prod, at https://comanda-itodev.13-140-33-41.sslip.io
@@ -64,7 +68,7 @@ Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.m
 Every stage runs a tag, never a branch name. `release.mjs deploy-check <tag> [--prod]` is the gate.
 - Test stages: any `vX.Y.Z-rc` (or final tag), any time. On Cubeship: `itodev` (see above).
 - `prod`, on release day: the open line's **last** rc, deployed before the release PR merges
-  (Actions → Release → `deploy`, stage `prod`, run from the release branch); the merge then tags
+  (Actions → Deploy, stage `prod`, run from the release branch); the merge then tags
   it final. An older rc is refused.
 - `prod`, rollback: a final `vX.Y.Z` whose code equals its `-rc`.
 - Never deploy a branch name, or an rc that is not the line's last, to prod.
