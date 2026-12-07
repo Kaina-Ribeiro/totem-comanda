@@ -20,7 +20,7 @@ export type ListRow = {
   /** "R$ 9,50" or "a partir de R$ 7,00"; null when it has no price. */
   price: string | null;
   unavailable: boolean;
-  /** A red badge in place of "Indisponível": a category the kiosk leaves out ("Some do totem: vazia"). */
+  /** A red badge in place of "Indisponível": a category the kiosk leaves out ("Não aparece no totem: sem itens"). */
   warning?: string | null;
   /** Chips after the kind: an item's option groups. */
   groups: string[];

@@ -35,16 +35,16 @@ describe("kioskGap (COM-193)", () => {
   });
 
   it("says a hidden category is gone", () => {
-    expect(kioskGap({ items, sections: [] }, sec("s", [["ITEM", "a"]], false))).toBe("Some do totem: oculta");
+    expect(kioskGap({ items, sections: [] }, sec("s", [["ITEM", "a"]], false))).toBe("Não aparece no totem: desligada");
   });
 
   it("says an empty category is gone, counting empty or hidden subcategories and missing products as nothing", () => {
     const empty = sec("empty", []);
     const hidden = sec("hidden", [["ITEM", "a"]], false);
     const sections = [empty, hidden];
-    expect(kioskGap({ items, sections }, sec("s", [["IMAGE", "x"]]))).toBe("Some do totem: vazia");
-    expect(kioskGap({ items, sections }, sec("s", [["CATEGORY", "empty"], ["CATEGORY", "hidden"]]))).toBe("Some do totem: vazia");
-    expect(kioskGap({ items, sections }, sec("s", [["ITEM", "gone"], ["SIZED_ITEM", "a"]]))).toBe("Some do totem: vazia");
+    expect(kioskGap({ items, sections }, sec("s", [["IMAGE", "x"]]))).toBe("Não aparece no totem: sem itens");
+    expect(kioskGap({ items, sections }, sec("s", [["CATEGORY", "empty"], ["CATEGORY", "hidden"]]))).toBe("Não aparece no totem: sem itens");
+    expect(kioskGap({ items, sections }, sec("s", [["ITEM", "gone"], ["SIZED_ITEM", "a"]]))).toBe("Não aparece no totem: sem itens");
   });
 
   it("follows subcategories and stops at a loop", () => {
@@ -53,13 +53,13 @@ describe("kioskGap (COM-193)", () => {
     const loopB = sec("loopB", [["CATEGORY", "loopA"]]);
     const sections = [full, loopA, loopB];
     expect(kioskGap({ items, sections }, sec("s", [["CATEGORY", "full"]]))).toBeNull();
-    expect(kioskGap({ items, sections }, loopA)).toBe("Some do totem: vazia");
+    expect(kioskGap({ items, sections }, loopA)).toBe("Não aparece no totem: sem itens");
   });
 
   it("puts the warning on a category row instead of Indisponível", () => {
     const hidden = sec("hidden", [["ITEM", "a"]], false);
     const row = categoryRow({ items, sections: [hidden], groups: [], swapSells: [], images: [] }, { type: "CATEGORY", id: "hidden" }, { kind: "Categoria" });
-    expect(row.warning).toBe("Some do totem: oculta");
+    expect(row.warning).toBe("Não aparece no totem: desligada");
     expect(row.unavailable).toBe(false);
   });
 });
