@@ -202,7 +202,7 @@ function MenuCard({
       )}
 
       <div className="border-t border-line pt-4">
-        <DeleteButton kind="menu" id={menu.id} label="Apagar cardápio" />
+        <DeleteButton kind="menu" id={menu.id} name={menu.name} label="Apagar cardápio" />
         <p className="mt-2 text-xs text-muted">As categorias continuam existindo e podem estar em outros cardápios.</p>
       </div>
     </Card>

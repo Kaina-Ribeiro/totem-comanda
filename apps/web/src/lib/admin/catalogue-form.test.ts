@@ -15,6 +15,7 @@ import {
   readSection,
   readSwapSell,
   readTexts,
+  withContents,
 } from "./catalogue-form";
 
 const form = (fields: Record<string, string | string[]>) => {
@@ -136,6 +137,65 @@ describe("readSection", () => {
     const current = { id: "200", name: "x", type: "CATEGORY" as const, links: [], gfcId: 9 };
     const section = readSection(form({ id: "evil", "name.pt": "Bebidas" }), current);
     expect(section).toMatchObject({ id: "200", gfcId: 9, available: false, availableHours: [] });
+  });
+
+  it("keeps the current contents when the form has no content rows (COM-187)", () => {
+    const current = {
+      id: "200",
+      name: "Pastéis",
+      type: "CATEGORY" as const,
+      links: [
+        { type: "IMAGE" as const, id: "img-old" },
+        { type: "ITEM" as const, id: "1001" },
+        { type: "CATEGORY" as const, id: "110" },
+      ],
+    };
+    const section = readSection(form({ "name.pt": "Pastéis", image: "img-new" }), current);
+    expect(section.links).toEqual([
+      { type: "IMAGE", id: "img-new" },
+      { type: "ITEM", id: "1001" },
+      { type: "CATEGORY", id: "110" },
+    ]);
+  });
+});
+
+describe("withContents (COM-187)", () => {
+  const current = {
+    id: "200",
+    name: "Pastéis",
+    type: "CATEGORY" as const,
+    links: [
+      { type: "IMAGE" as const, id: "img-1" },
+      { type: "ITEM" as const, id: "1001" },
+    ],
+  };
+
+  it("keeps the picture and puts the contents in the given order", () => {
+    const section = withContents(current, [
+      { type: "CATEGORY", id: "110" },
+      { type: "SIZED_ITEM", id: "2001" },
+    ]);
+    expect(section).toMatchObject({ id: "200", name: "Pastéis" });
+    expect(section.links).toEqual([
+      { type: "IMAGE", id: "img-1" },
+      { type: "CATEGORY", id: "110" },
+      { type: "SIZED_ITEM", id: "2001" },
+    ]);
+  });
+
+  it("drops pictures, unknown kinds, the category itself and repeats", () => {
+    const section = withContents(current, [
+      { type: "IMAGE", id: "img-2" },
+      { type: "NOPE", id: "x" },
+      { type: "CATEGORY", id: "200" },
+      { type: "ITEM", id: "1001" },
+      { type: "ITEM", id: "1001" },
+      { type: "ITEM", id: "" },
+    ]);
+    expect(section.links).toEqual([
+      { type: "IMAGE", id: "img-1" },
+      { type: "ITEM", id: "1001" },
+    ]);
   });
 });
 

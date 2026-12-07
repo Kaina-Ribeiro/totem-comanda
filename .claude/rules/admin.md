@@ -22,7 +22,14 @@ paths:
   menu through those readers (`MOCK_API_URL=http://localhost:4010` runs it through Prism). Catalogue
   saves go through `attemptCatalogue()` (`src/lib/admin/catalogue.ts`), which lists each
   `MENU_INVALID` rule by entity name.
-
+- Menu editor usability (COM-187, plan `docs/plans/menu-editor-usability.md`): the admin may have
+  client components; the "minimal client" rule is the kiosk's. Two save modes: a category's
+  contents (`components/admin/section-contents.tsx`) save at once through `saveSectionContents`
+  (`withContents()` keeps the picture), with "Desfazer" and ↑↓; field forms pass `saveBar` to
+  `ActionForm` (sticky bar, "Descartar", and `useLeaveGuard` asks before leaving with edits). The
+  category form posts no content rows, and `readSection` keeps the current contents then. Photos
+  go through `PhotoField` (upload, drop, gallery, "Remover"); deletes through `DeleteButton`, which
+  asks with the entity's `name`.
 - Back office "Mesas" (COM-181): the store's tables for the waiter app. The list rules (one
   number, a range of at most 200, the contract's `^[1-9][0-9]{0,3}$`) and the messages of a refused
   save live in `src/lib/admin/tables.ts`; the editor (`components/admin/tables-editor.tsx`) keeps

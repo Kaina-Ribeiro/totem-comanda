@@ -135,7 +135,7 @@ export function GroupForm({ group, catalogue }: { group: Group | null; catalogue
           <SubmitButton>{group ? "Salvar grupo" : "Criar grupo"}</SubmitButton>
         </div>
       </ActionForm>
-      {group && <DeleteButton kind="group" id={group.id} label="Apagar grupo" then="/admin/grupos" />}
+      {group && <DeleteButton kind="group" id={group.id} name={group.name} label="Apagar grupo" then="/admin/grupos" />}
     </>
   );
 }
