@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Form from "next/form";
 import Link from "next/link";
 
 import { TYPE_LABEL } from "@/components/admin/catalogue-fields";
@@ -91,7 +92,7 @@ async function ItemList({ searchParams }: Pick<PageProps<"/admin/itens">, "searc
           </Link>
         ))}
       </nav>
-      <form action="/admin/itens" method="get" role="search" className="flex flex-wrap items-center gap-2">
+      <Form action="/admin/itens" role="search" className="flex flex-wrap items-center gap-2">
         {tab && <input type="hidden" name="ver" value={tab} />}
         {filter !== "todos" && <input type="hidden" name="filtro" value={filter} />}
         <input
@@ -105,7 +106,7 @@ async function ItemList({ searchParams }: Pick<PageProps<"/admin/itens">, "searc
         <button type="submit" className="h-10 rounded-[10px] bg-accent px-4 text-sm font-bold text-on-accent">
           Buscar
         </button>
-      </form>
+      </Form>
       <nav aria-label="Filtrar itens" className="flex flex-wrap gap-1.5">
         {filters.map(([value, label]) => (
           <Link

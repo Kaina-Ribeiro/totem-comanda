@@ -36,3 +36,37 @@ export function sectionChanges(
   }
   return changes;
 }
+
+type Linker = { id: string; type: string; name: string; links: Array<{ type: string; id: string }> };
+
+/** One place that shows an item, as a badge that links to it. */
+export type Place = { key: string; label: string; href: string };
+
+const LABEL: Record<string, string> = {
+  CATEGORY: "Categoria",
+  SIZED_ITEM: "Tamanho de",
+  MODIFIERS: "Grupo",
+  COMBO_MAIN: "Grupo",
+  COMBO_SIDE: "Grupo",
+  SWAP_SELL: "Oferta de troca",
+};
+
+/**
+ * Everywhere the item shows (COM-191): categories, groups, the sized item it
+ * is a size of, and swap sells, matched by id and type. Empty means "Nenhum lugar".
+ */
+export function placesOf(
+  catalogue: { sections: Linker[]; items: Linker[]; groups: Linker[]; swapSells: Linker[] },
+  item: ItemRef,
+): Place[] {
+  const href = (e: Linker) => {
+    const id = encodeURIComponent(e.id);
+    if (e.type === "CATEGORY") return `/admin/categorias?abrir=${id}#${id}`;
+    if (e.type === "SWAP_SELL") return "/admin/selos";
+    if (e.type === "MODIFIERS" || e.type === "COMBO_MAIN" || e.type === "COMBO_SIDE") return `/admin/grupos/${id}`;
+    return `/admin/itens/${id}`;
+  };
+  return [...catalogue.sections, ...catalogue.groups, ...catalogue.items, ...catalogue.swapSells]
+    .filter((e) => e.links.some(isItem(item)))
+    .map((e) => ({ key: `${e.type}:${e.id}`, label: `${LABEL[e.type] ?? "Item"} · ${e.name}`, href: href(e) }));
+}
