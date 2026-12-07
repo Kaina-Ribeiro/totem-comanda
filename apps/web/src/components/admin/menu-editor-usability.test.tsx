@@ -98,7 +98,9 @@ describe("SectionContents (COM-187)", () => {
   it("adds a picked item at the end at once", async () => {
     const user = userEvent.setup();
     renderContents();
-    await user.selectOptions(screen.getByLabelText("Adicionar item ou subcategoria"), "ITEM:9");
+    // A search, then the match (COM-188: the add is a searchable picker).
+    await user.type(screen.getByRole("combobox", { name: "Adicionar item ou subcategoria" }), "palmito");
+    await user.click(screen.getByRole("option", { name: "Pastel de palmito" }));
     expect(saveSectionContents).toHaveBeenLastCalledWith("cat-1", [
       { type: "ITEM", id: "1" },
       { type: "ITEM", id: "2" },

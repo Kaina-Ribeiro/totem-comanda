@@ -17,6 +17,10 @@ import type { FormState } from "@/lib/admin/form";
 import { useLeaveGuard } from "@/lib/admin/leave-guard";
 import { shrinkPhotos } from "@/lib/admin/photos";
 
+import { FieldErrors } from "./field";
+
+const NO_FIELD_ERRORS: Record<string, string> = {};
+
 /** Whether the ActionForm around a SubmitButton is saving. */
 const Saving = createContext(false);
 
@@ -92,7 +96,9 @@ export function ActionForm({
       className={className}
       key={resetOnSave && state.saved ? JSON.stringify(state) : undefined}
     >
-      <Saving value={saving}>{children}</Saving>
+      <FieldErrors.Provider value={shown.fieldErrors ?? NO_FIELD_ERRORS}>
+        <Saving value={saving}>{children}</Saving>
+      </FieldErrors.Provider>
       {shown.error && (
         <div role="alert" className="flex flex-col gap-1.5 text-sm font-semibold text-danger">
           <p>{shown.error}</p>

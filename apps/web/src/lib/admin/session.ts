@@ -92,6 +92,8 @@ export class AdminApiError extends Error {
     readonly code: ProblemCode | "CORE_UNAVAILABLE",
     readonly detail?: string,
     readonly errors?: ProblemFieldError[],
+    /** The form field a readers' check failed on (COM-188): its error shows next to it. */
+    readonly field?: string,
   ) {
     super(`Core API: ${code}`);
     this.name = "AdminApiError";

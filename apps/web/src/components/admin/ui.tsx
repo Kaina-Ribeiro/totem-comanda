@@ -36,25 +36,8 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-export function Field({
-  label,
-  hint,
-  children,
-  className = "",
-}: {
-  label: string;
-  hint?: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <label className={`flex flex-col gap-1.5 ${className}`}>
-      <span className="text-sm font-semibold text-muted">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-muted">{hint}</span>}
-    </label>
-  );
-}
+// A client component (field.tsx) so it can show a save's error next to it.
+export { Field } from "./field";
 
 /**
  * Every `<select>` of a back-office form. After a save the form resets to its
@@ -84,6 +67,43 @@ export function Checkbox({
         defaultChecked={defaultChecked}
         className="size-5 accent-[#4e3426]"
       />
+      {label}
+    </label>
+  );
+}
+
+/** An on/off switch that posts `name` = "on" when ticked, like a checkbox (COM-188). */
+export function Switch({
+  name,
+  label,
+  defaultChecked,
+  disabled,
+}: {
+  name: string;
+  label: string;
+  defaultChecked?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold has-[:disabled]:opacity-60">
+      <span className="relative inline-flex h-6 w-11 shrink-0">
+        <input
+          type="checkbox"
+          role="switch"
+          name={name}
+          defaultChecked={defaultChecked}
+          disabled={disabled}
+          className="peer sr-only"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full bg-line transition-colors peer-checked:bg-leaf peer-focus-visible:ring-2 peer-focus-visible:ring-detail"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute top-0.5 left-0.5 size-5 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-5"
+        />
+      </span>
       {label}
     </label>
   );

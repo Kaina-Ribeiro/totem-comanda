@@ -3,10 +3,8 @@ import { notFound } from "next/navigation";
 
 import { TitledFormSkeleton, Streamed } from "@/components/admin/skeleton";
 import { Badge, Card, LoadError, PageHeader } from "@/components/admin/ui";
-import { loadCatalogue, parentsOf } from "@/lib/admin/catalogue";
+import { loadCatalogue } from "@/lib/admin/catalogue";
 import { load } from "@/lib/admin/form";
-import { asOwner } from "@/lib/admin/session";
-import { coreApi } from "@/lib/core/client";
 
 import { TYPE_LABEL } from "@/components/admin/catalogue-fields";
 
@@ -23,14 +21,14 @@ export default function EditItemPage({ params, searchParams }: PageProps<"/admin
 async function EditItem({ params, searchParams }: PageProps<"/admin/itens/[itemId]">) {
   const [{ itemId: rawId }, { novo }] = await Promise.all([params, searchParams]);
   const itemId = decodeURIComponent(rawId);
-  const loaded = await load(() =>
-    Promise.all([loadCatalogue(), asOwner((headers) => coreApi().GET("/v2/admin/menus", { headers }))]),
-  );
+  const loaded = await load(loadCatalogue);
   if ("error" in loaded) return <LoadError message={loaded.error} />;
-  const [catalogue, menus] = loaded.data;
+  const catalogue = loaded.data;
   const item = catalogue.items.find((i) => i.id === itemId);
   if (!item) notFound();
-  const where = parentsOf(catalogue, menus)(item.type, item.id);
+  // Where it shows: each category and group, as a link to it (COM-188).
+  const sectionsWith = catalogue.sections.filter((s) => s.links.some((l) => l.type !== "IMAGE" && l.id === item.id));
+  const groupsWith = catalogue.groups.filter((g) => g.links.some((l) => l.id === item.id));
   return (
     <>
       <PageHeader
@@ -59,7 +57,17 @@ async function EditItem({ params, searchParams }: PageProps<"/admin/itens/[itemI
       )}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold text-muted">Aparece em:</span>
-        {where.length ? where.map((name) => <Badge key={name}>{name}</Badge>) : <Badge tone="danger">Nenhum lugar</Badge>}
+        {sectionsWith.length + groupsWith.length === 0 && <Badge tone="danger">Nenhum lugar</Badge>}
+        {sectionsWith.map((s) => (
+          <Link key={`cat-${s.id}`} href={`/admin/categorias#${encodeURIComponent(s.id)}`} className="hover:underline">
+            <Badge>Categoria · {s.name}</Badge>
+          </Link>
+        ))}
+        {groupsWith.map((g) => (
+          <Link key={`grp-${g.id}`} href={`/admin/grupos/${encodeURIComponent(g.id)}`} className="hover:underline">
+            <Badge>Grupo · {g.name}</Badge>
+          </Link>
+        ))}
       </div>
       <ItemForm item={item} catalogue={catalogue} />
     </>
