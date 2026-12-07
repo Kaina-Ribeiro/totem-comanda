@@ -1,8 +1,7 @@
 import { ANVISA_ALLERGENS, type Allergen, OTHER_ALLERGENS } from "@/lib/admin/allergens";
-import { DAYS, type EntityType, type Hours, type Link as EntityLink } from "@/lib/admin/catalogue-form";
+import { DAYS, type Hours } from "@/lib/admin/catalogue-form";
 
 import { Field } from "./field";
-import { Picker } from "./picker";
 import { type Picture, PhotoField } from "./photo-field";
 import { Checkbox, inputClass } from "./ui";
 
@@ -10,17 +9,7 @@ import { Checkbox, inputClass } from "./ui";
 // form and is read by lib/admin/catalogue-form. The photo and the delete
 // button are client components (COM-187).
 
-export const TYPE_LABEL: Partial<Record<EntityType, string>> = {
-  CATEGORY: "Categoria",
-  ITEM: "Item",
-  SIZED_ITEM: "Com tamanhos",
-  COMBO_MEAL: "Combo",
-  MODIFIERS: "Grupo de opções",
-  COMBO_MAIN: "Principal do combo",
-  COMBO_SIDE: "Acompanhamento do combo",
-  SWAP_SELL: "Oferta de troca",
-  IMAGE: "Foto",
-};
+export { TYPE_LABEL } from "@/lib/admin/catalogue-form";
 
 type Texts = {
   name?: string;
@@ -77,70 +66,6 @@ export function TextsFields({
 }
 
 export type Choice = { value: string; label: string };
-
-/**
- * Ordered links (`${name}.N.*`): a position number, the name and kind, and
- * "tirar"; then one select to add another. Lower numbers come first.
- */
-export function LinkRows({
-  name,
-  links,
-  nameOf,
-  choices,
-  legend,
-  addLabel = "Adicionar…",
-  empty = "Nada ainda.",
-}: {
-  name: string;
-  links: EntityLink[];
-  nameOf: (link: EntityLink) => string;
-  choices: Choice[];
-  legend: string;
-  addLabel?: string;
-  empty?: string;
-}) {
-  const taken = new Set(links.map((l) => `${l.type}:${l.id}`));
-  const free = choices.filter((c) => !taken.has(c.value));
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-2 text-sm font-semibold text-muted">{legend}</legend>
-      {links.length === 0 && <p className="text-sm text-muted">{empty}</p>}
-      {links.length > 0 && (
-        <ol className="flex flex-col divide-y divide-line rounded-[10px] border border-line">
-          {links.map((link, i) => (
-            <li key={`${link.type}:${link.id}`} className="flex items-center gap-3 px-3 py-2">
-              <input type="hidden" name={`${name}.${i}.type`} value={link.type} />
-              <input type="hidden" name={`${name}.${i}.id`} value={link.id} />
-              <input
-                name={`${name}.${i}.order`}
-                defaultValue={i + 1}
-                inputMode="numeric"
-                aria-label={`Posição de ${nameOf(link)}`}
-                className={`${inputClass.replace("w-full", "w-14")} h-9 shrink-0 px-2 text-center`}
-              />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-semibold">{nameOf(link)}</span>
-                <span className="text-xs text-muted">{TYPE_LABEL[link.type] ?? link.type}</span>
-              </span>
-              <label className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-danger">
-                <input type="checkbox" name={`${name}.${i}.remove`} className="size-4 accent-[#a3472f]" />
-                Tirar
-              </label>
-            </li>
-          ))}
-        </ol>
-      )}
-      <Picker
-        key={links.map((l) => `${l.type}:${l.id}`).join("|")}
-        label={addLabel}
-        name={`${name}.add`}
-        choices={free}
-        placeholder={addLabel}
-        emptyText="Todos já estão aqui."
-      />
-    </fieldset>
-  );
-}
 
 /** One window per day; `toggle` adds "só em certos horários" (`hours.on`) for sections. */
 export function HoursFields({

@@ -3,7 +3,7 @@
 Spec: `docs/specs/2026-12-07-menu-editor-usability-design.md` (Bruno's list, Kai's decisions of
 7 Dec 2026). One PR per phase into the open `release/v0.10`. Status: ⏳ pending · 🔨 in progress · ✅ merged.
 
-## Phase 1 — quick wins, no new dependency (COM-187) 🔨 PR open
+## Phase 1 — quick wins, no new dependency (COM-187) ✅
 
 | # | Task | Bruno's item | Status |
 |:--|:--|:--|:--|
@@ -16,7 +16,7 @@ Spec: `docs/specs/2026-12-07-menu-editor-usability-design.md` (Bruno's list, Kai
 Done when: `npm run typecheck && npm run lint && npm test` pass, and the category and item pages
 are seen at 375 / 768 / 1024 / 1440 px against the mock.
 
-## Phase 2 — search and the item's categories (COM-189) 🔨 PR open
+## Phase 2 — search and the item's categories (COM-189) ✅
 
 | # | Task | Bruno's item | Status |
 |:--|:--|:--|:--|
@@ -26,12 +26,12 @@ are seen at 375 / 768 / 1024 / 1440 px against the mock.
 | 2.4 | Validation errors next to the field (readers throw with the field name; `Field name=` shows it). | 4.3 | ✅ |
 | 2.5 | `OptionRows`: ↑↓ instead of "Pos.", "+ Adicionar opção" instead of 2 blank rows; "Disponível" and "Mostrar no totem" as switches. | 6.1–6.3 | ✅ |
 
-## Phase 3 — hierarchy and drag ⏳
+## Phase 3 — hierarchy (COM-192) 🔨 PR open; drag ⏳
 
-| # | Task | Bruno's item |
-|:--|:--|:--|
-| 3.1 | Navigation by hierarchy: menu → its categories → category page → items; lean category list with "Nova categoria" on top (canvas A10, A11). | 3.1, 3.3 |
-| 3.2 | Item page in tabs (Básico, Foto, Selos, Horário, Mais), tab with an error marked red (canvas A6). | 3.4 |
-| 3.3 | Loose links become breadcrumbs or secondary buttons. | 1.5 |
-| 3.4 | Drag to reorder with `@dnd-kit` — **ask Kai first** (new production dependency); arrows stay as fallback. Optional tree view. | 2.2 |
-| 3.5 | Immediate-save lists for the other link lists (menus, item groups, badges). | — |
+| # | Task | Bruno's item | Status |
+|:--|:--|:--|:--|
+| 3.1 | Navigation by hierarchy: menu → its categories → category page → items; lean category list with "Nova categoria" on top (canvas A10, A11). | 3.1, 3.3 | ✅ |
+| 3.2 | Item page in tabs (Básico, Foto, Selos, Mais), tab with an error marked red (canvas A6). "Horário" left out: an item has no hours in the contract (question for Kai). | 3.4 | ✅ |
+| 3.3 | Loose links become breadcrumbs or secondary buttons. | 1.5 | ✅ |
+| 3.4 | Drag to reorder with `@dnd-kit` — **ask Kai first** (new production dependency); arrows stay as fallback. Optional tree view. | 2.2 | ⏳ waits on Kai |
+| 3.5 | Immediate-save lists for the other link lists (menu categories, item groups, swap sell products). | — | ✅ |

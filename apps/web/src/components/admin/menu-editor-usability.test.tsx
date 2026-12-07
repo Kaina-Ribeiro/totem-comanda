@@ -4,17 +4,17 @@ import userEvent from "@testing-library/user-event";
 import type { ImgHTMLAttributes } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { saveSectionContents } from "@/app/admin/(panel)/catalogue-actions";
+import { saveLinks } from "@/app/admin/(panel)/catalogue-actions";
 import type { FormState } from "@/lib/admin/form";
 import { LEAVE_MESSAGE } from "@/lib/admin/leave-guard";
 
 import { DeleteButton } from "./delete-button";
 import { ActionForm } from "./form";
 import { PhotoField } from "./photo-field";
-import { type ContentRow, SectionContents } from "./section-contents";
+import { LinkList, type ListRow } from "./link-list";
 
 vi.mock("@/app/admin/(panel)/catalogue-actions", () => ({
-  saveSectionContents: vi.fn(async () => ({ saved: "Salvo." })),
+  saveLinks: vi.fn(async () => ({ saved: "Salvo." })),
   deleteEntity: vi.fn(async () => ({ saved: "Apagado." })),
 }));
 vi.mock("@/lib/admin/photos", () => ({ shrinkPhotos: vi.fn(async () => null) }));
@@ -25,7 +25,7 @@ vi.mock("next/image", () => ({
 
 afterEach(() => vi.clearAllMocks());
 
-const row = (id: string, name: string, extra: Partial<ContentRow> = {}): ContentRow => ({
+const row = (id: string, name: string, extra: Partial<ListRow> = {}): ListRow => ({
   type: "ITEM",
   id,
   name,
@@ -35,6 +35,7 @@ const row = (id: string, name: string, extra: Partial<ContentRow> = {}): Content
   unavailable: false,
   groups: [],
   href: `/admin/itens/${id}`,
+  hrefLabel: "Editar item",
   ...extra,
 });
 
@@ -42,9 +43,16 @@ const rows = [row("1", "Pastel de carne"), row("2", "Pastel de queijo", { unavai
 
 function renderContents() {
   render(
-    <SectionContents
-      sectionId="cat-1"
-      sectionName="Pastéis"
+    <LinkList
+      target={{ kind: "section", id: "cat-1" }}
+      photos
+      text={{
+        label: "Conteúdo de Pastéis",
+        title: "Itens e subcategorias, na ordem do totem",
+        empty: "Vazia: o totem não mostra categoria sem itens.",
+        from: "da categoria",
+        pick: { label: "Adicionar item ou subcategoria", placeholder: "Adicionar item existente…", emptyText: "Tudo já está aqui." },
+      }}
       rows={rows}
       choices={[{ value: "ITEM:9", label: "Pastel de palmito" }]}
     />,
@@ -56,7 +64,7 @@ const names = () =>
     .getAllByRole("listitem")
     .map((li) => within(li).getAllByText(/Pastel|Caldo/)[0].textContent);
 
-describe("SectionContents (COM-187)", () => {
+describe("LinkList, a category's contents (COM-187)", () => {
   it("shows price, Indisponível, groups and a link to edit each item", () => {
     renderContents();
     const second = screen.getAllByRole("listitem")[1];
@@ -70,13 +78,13 @@ describe("SectionContents (COM-187)", () => {
     const user = userEvent.setup();
     renderContents();
     await user.click(screen.getByRole("button", { name: "Remover Pastel de queijo da categoria" }));
-    expect(saveSectionContents).toHaveBeenLastCalledWith("cat-1", [
+    expect(saveLinks).toHaveBeenLastCalledWith({ kind: "section", id: "cat-1" }, [
       { type: "ITEM", id: "1" },
       { type: "ITEM", id: "3" },
     ]);
     expect(names()).toEqual(["Pastel de carne", "Caldo de cana"]);
     await user.click(await screen.findByRole("button", { name: "Desfazer" }));
-    expect(saveSectionContents).toHaveBeenLastCalledWith("cat-1", [
+    expect(saveLinks).toHaveBeenLastCalledWith({ kind: "section", id: "cat-1" }, [
       { type: "ITEM", id: "1" },
       { type: "ITEM", id: "2" },
       { type: "ITEM", id: "3" },
@@ -88,7 +96,7 @@ describe("SectionContents (COM-187)", () => {
     renderContents();
     expect((screen.getByRole("button", { name: "Subir Pastel de carne" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Descer Pastel de carne" }));
-    expect(saveSectionContents).toHaveBeenLastCalledWith("cat-1", [
+    expect(saveLinks).toHaveBeenLastCalledWith({ kind: "section", id: "cat-1" }, [
       { type: "ITEM", id: "2" },
       { type: "ITEM", id: "1" },
       { type: "ITEM", id: "3" },
@@ -101,7 +109,7 @@ describe("SectionContents (COM-187)", () => {
     // A search, then the match (COM-188: the add is a searchable picker).
     await user.type(screen.getByRole("combobox", { name: "Adicionar item ou subcategoria" }), "palmito");
     await user.click(screen.getByRole("option", { name: "Pastel de palmito" }));
-    expect(saveSectionContents).toHaveBeenLastCalledWith("cat-1", [
+    expect(saveLinks).toHaveBeenLastCalledWith({ kind: "section", id: "cat-1" }, [
       { type: "ITEM", id: "1" },
       { type: "ITEM", id: "2" },
       { type: "ITEM", id: "3" },
@@ -110,7 +118,7 @@ describe("SectionContents (COM-187)", () => {
   });
 
   it("goes back to the saved list when the save is refused", async () => {
-    vi.mocked(saveSectionContents).mockResolvedValueOnce({
+    vi.mocked(saveLinks).mockResolvedValueOnce({
       error: "O cardápio ficaria quebrado.",
       problems: ["Pastéis ficaria vazia."],
     });

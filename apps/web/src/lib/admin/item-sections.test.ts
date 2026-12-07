@@ -72,7 +72,7 @@ describe("placesOf (COM-191)", () => {
 
   it("links a category so it opens there, and a group to its page", () => {
     expect(placesOf(catalogue, { id: "S", type: "ITEM" })).toEqual([
-      { key: "CATEGORY:pasteis", label: "Categoria · pasteis", href: "/admin/categorias?abrir=pasteis#pasteis" },
+      { key: "CATEGORY:pasteis", label: "Categoria · pasteis", href: "/admin/categorias/pasteis" },
     ]);
     expect(placesOf(catalogue, { id: "X", type: "ITEM" })).toEqual([
       { key: "MODIFIERS:G1", label: "Grupo · Extras", href: "/admin/grupos/G1" },

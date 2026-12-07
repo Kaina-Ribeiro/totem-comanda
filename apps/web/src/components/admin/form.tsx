@@ -21,6 +21,9 @@ import { FieldErrors } from "./field";
 
 const NO_FIELD_ERRORS: Record<string, string> = {};
 
+/** A list inside the form that saves at once (`LinkList`, marked `data-instant`) is not an unsaved edit. */
+const isEdit = (target: EventTarget) => !(target instanceof Element && target.closest("[data-instant]"));
+
 /** Whether the ActionForm around a SubmitButton is saving. */
 const Saving = createContext(false);
 
@@ -90,8 +93,8 @@ export function ActionForm({
       // fields, a password included, in the URL); after it, `submit` takes over.
       action={formAction}
       onSubmit={submit}
-      onInput={() => setDirty(true)}
-      onChange={() => setDirty(true)}
+      onInput={(e) => isEdit(e.target) && setDirty(true)}
+      onChange={(e) => isEdit(e.target) && setDirty(true)}
       onReset={() => setDirty(false)}
       className={className}
       key={resetOnSave && state.saved ? JSON.stringify(state) : undefined}

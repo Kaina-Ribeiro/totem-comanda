@@ -23,13 +23,27 @@ paths:
   saves go through `attemptCatalogue()` (`src/lib/admin/catalogue.ts`), which lists each
   `MENU_INVALID` rule by entity name.
 - Menu editor usability (COM-187, plan `docs/plans/menu-editor-usability.md`): the admin may have
-  client components; the "minimal client" rule is the kiosk's. Two save modes: a category's
-  contents (`components/admin/section-contents.tsx`) save at once through `saveSectionContents`
-  (`withContents()` keeps the picture), with "Desfazer" and ↑↓; field forms pass `saveBar` to
+  client components; the "minimal client" rule is the kiosk's. Two save modes: link lists
+  (`LinkList`, `components/admin/link-list.tsx`) save at once through `saveLinks({ kind, id }, links)`
+  (`withContents`, `withRoot`, `withGroups`, `withProducts` keep what the list does not show), with
+  "Desfazer" and ↑↓; field forms pass `saveBar` to
   `ActionForm` (sticky bar, "Descartar", and `useLeaveGuard` asks before leaving with edits). The
   category form posts no content rows, and `readSection` keeps the current contents then. Photos
   go through `PhotoField` (upload, drop, gallery, "Remover"); deletes through `DeleteButton`, which
   asks with the entity's `name`.
+- Menu editor hierarchy (COM-192): `/admin/cardapios?cardapio=<id>` lists the menus and edits the
+  chosen one (its categories as a `LinkList`, then name and hours); `/admin/categorias` is a lean
+  list (count, menus, "No totem" switch that saves at once) and each category has its own page
+  `/admin/categorias/[id]` (contents, fields, delete; `?abrir=` redirects there), `/nova` creates
+  one. Breadcrumbs come from `lib/admin/trail.ts`: a link from a menu or a category carries
+  `?cardapio=` / `?categoria=` (`categoryHref`, `itemHref` in `lib/admin/list-rows.ts`) so the item
+  page reads "Cardápios › Manhã › Pastéis › Item". The item page is `FormTabs` (Básico, Foto,
+  Selos, Mais): one form, every panel stays mounted (hidden) so one save sends all; a tab whose
+  field shows an error (`data-field-error`) or a required field left empty is marked red and opens.
+  A list inside a field form (the item's groups) carries `data-instant`, so `ActionForm` does not
+  count its search as an unsaved edit. Readers keep the saved links when a form posts no link rows
+  (`readItem`, `readMenu`, `readSwapSell`). No loose "← Itens" links: a `Breadcrumb` or a
+  secondary button.
 - Menu editor search and fields (COM-188): `Picker` (`components/admin/picker.tsx`) is the searchable
   pick. With `name` it posts its chips with the form ("✕" takes one out; the form's "Descartar" puts
   the saved ones back); with `onPick` it saves one pick at once (a category's contents). `OptionRows`

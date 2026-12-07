@@ -29,7 +29,11 @@ export function Field({
       <span className="text-sm font-semibold text-muted">{label}</span>
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
-      {error && <span className="text-xs font-bold text-danger">{error}</span>}
+      {error && (
+        <span data-field-error className="text-xs font-bold text-danger">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

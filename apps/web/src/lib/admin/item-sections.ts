@@ -61,7 +61,7 @@ export function placesOf(
 ): Place[] {
   const href = (e: Linker) => {
     const id = encodeURIComponent(e.id);
-    if (e.type === "CATEGORY") return `/admin/categorias?abrir=${id}#${id}`;
+    if (e.type === "CATEGORY") return `/admin/categorias/${id}`;
     if (e.type === "SWAP_SELL") return "/admin/selos";
     if (e.type === "MODIFIERS" || e.type === "COMBO_MAIN" || e.type === "COMBO_SIDE") return `/admin/grupos/${id}`;
     return `/admin/itens/${id}`;

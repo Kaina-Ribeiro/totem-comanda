@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Breadcrumb } from "@/components/admin/breadcrumb";
 import { Streamed, TitledFormSkeleton } from "@/components/admin/skeleton";
 import { Badge, Card, LoadError, PageHeader } from "@/components/admin/ui";
 import { loadCatalogue, parentsOf } from "@/lib/admin/catalogue";
@@ -27,15 +28,8 @@ async function EditGroup({ params, searchParams }: PageProps<"/admin/grupos/[gro
   const where = parentsOf(catalogue)(group.type, group.id);
   return (
     <>
-      <PageHeader
-        title={group.name}
-        description={groupLabel(group.type)}
-        actions={
-          <Link href="/admin/grupos" className="text-sm font-bold text-detail-text">
-            ← Grupos
-          </Link>
-        }
-      />
+      <Breadcrumb trail={[{ label: "Grupos de opções", href: "/admin/grupos" }, { label: group.name, href: null }]} />
+      <PageHeader title={group.name} description={groupLabel(group.type)} />
       {novo && (
         <Card className="bg-butter">
           <p className="text-sm font-semibold">
