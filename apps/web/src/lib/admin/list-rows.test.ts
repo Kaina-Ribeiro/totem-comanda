@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AdminItem, Section } from "./catalogue-form";
 import { hoursText } from "./hours";
-import { categoryCount, itemHref } from "./list-rows";
+import { categoryCount, categoryRow, itemHref, kioskGap } from "./list-rows";
 
 const item = (id: string, available = true) => ({ id, type: "ITEM", name: id, price: 1, available, links: [] }) as AdminItem;
 const section = (links: Array<[string, string]>) =>
@@ -21,6 +21,46 @@ describe("categoryCount (COM-192)", () => {
   it("counts subcategories, and an empty one is Vazia", () => {
     expect(categoryCount({ items }, section([["CATEGORY", "x"]]))).toBe("1 subcategoria");
     expect(categoryCount({ items }, section([]))).toBe("Vazia");
+  });
+});
+
+describe("kioskGap (COM-193)", () => {
+  const items = [item("a"), item("c", false)];
+  const sec = (id: string, links: Array<[string, string]>, available?: boolean) =>
+    ({ ...section(links), id, name: id, ...(available === undefined ? {} : { available }) }) as Section;
+
+  it("is null while the kiosk shows the category, even with every product sold out", () => {
+    expect(kioskGap({ items, sections: [] }, sec("s", [["ITEM", "a"]]))).toBeNull();
+    expect(kioskGap({ items, sections: [] }, sec("s", [["ITEM", "c"]]))).toBeNull();
+  });
+
+  it("says a hidden category is gone", () => {
+    expect(kioskGap({ items, sections: [] }, sec("s", [["ITEM", "a"]], false))).toBe("Some do totem: oculta");
+  });
+
+  it("says an empty category is gone, counting empty or hidden subcategories and missing products as nothing", () => {
+    const empty = sec("empty", []);
+    const hidden = sec("hidden", [["ITEM", "a"]], false);
+    const sections = [empty, hidden];
+    expect(kioskGap({ items, sections }, sec("s", [["IMAGE", "x"]]))).toBe("Some do totem: vazia");
+    expect(kioskGap({ items, sections }, sec("s", [["CATEGORY", "empty"], ["CATEGORY", "hidden"]]))).toBe("Some do totem: vazia");
+    expect(kioskGap({ items, sections }, sec("s", [["ITEM", "gone"], ["SIZED_ITEM", "a"]]))).toBe("Some do totem: vazia");
+  });
+
+  it("follows subcategories and stops at a loop", () => {
+    const full = sec("full", [["ITEM", "a"]]);
+    const loopA = sec("loopA", [["CATEGORY", "loopB"]]);
+    const loopB = sec("loopB", [["CATEGORY", "loopA"]]);
+    const sections = [full, loopA, loopB];
+    expect(kioskGap({ items, sections }, sec("s", [["CATEGORY", "full"]]))).toBeNull();
+    expect(kioskGap({ items, sections }, loopA)).toBe("Some do totem: vazia");
+  });
+
+  it("puts the warning on a category row instead of Indisponível", () => {
+    const hidden = sec("hidden", [["ITEM", "a"]], false);
+    const row = categoryRow({ items, sections: [hidden], groups: [], swapSells: [], images: [] }, { type: "CATEGORY", id: "hidden" }, { kind: "Categoria" });
+    expect(row.warning).toBe("Some do totem: oculta");
+    expect(row.unavailable).toBe(false);
   });
 });
 

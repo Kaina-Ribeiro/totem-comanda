@@ -8,7 +8,7 @@ import { Streamed, TitledFormSkeleton } from "@/components/admin/skeleton";
 import { Badge, Card, LoadError, PageHeader } from "@/components/admin/ui";
 import { type Catalogue, loadCatalogue, optionIds } from "@/lib/admin/catalogue";
 import { load } from "@/lib/admin/form";
-import { categoryHref, categoryCount, contentRow } from "@/lib/admin/list-rows";
+import { categoryHref, categoryCount, contentRow, kioskGap } from "@/lib/admin/list-rows";
 import { asOwner } from "@/lib/admin/session";
 import { categoryTrail } from "@/lib/admin/trail";
 import { coreApi } from "@/lib/core/client";
@@ -53,6 +53,7 @@ async function EditSection({ params, searchParams }: PageProps<"/admin/categoria
   const inMenus = menus.filter((m) => m.root.some((l) => l.type === "CATEGORY" && l.id === section.id));
   const inside = catalogue.sections.filter((p) => p.links.some((l) => l.type === "CATEGORY" && l.id === section.id));
   const contents = section.links.filter((l) => l.type !== "IMAGE");
+  const gap = kioskGap(catalogue, section);
   return (
     <>
       <Breadcrumb trail={categoryTrail(catalogue.sections, menus, section.id, menuId)} />
@@ -81,7 +82,7 @@ async function EditSection({ params, searchParams }: PageProps<"/admin/categoria
             <Badge>Categoria · {p.name}</Badge>
           </Link>
         ))}
-        {section.available === false && <Badge tone="danger">Oculta</Badge>}
+        {gap && <Badge tone="danger">{gap}</Badge>}
       </div>
       <Card>
         <LinkList
