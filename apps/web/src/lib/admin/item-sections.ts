@@ -5,9 +5,14 @@ import { type Section, withContents } from "./catalogue-form";
 
 const contentsOf = (section: Section) => section.links.filter((l) => l.type !== "IMAGE");
 
+type ItemRef = { id: string; type: string };
+
+/** The item's own link: a subcategory with the same id is not it (COM-190). */
+const isItem = (item: ItemRef) => (l: { id: string; type: string }) => l.id === item.id && l.type === item.type;
+
 /** Ids of the sections that show this item. */
-export function sectionIdsOf(sections: Section[], itemId: string): string[] {
-  return sections.filter((s) => contentsOf(s).some((l) => l.id === itemId)).map((s) => s.id);
+export function sectionIdsOf(sections: Section[], item: ItemRef): string[] {
+  return sections.filter((s) => contentsOf(s).some(isItem(item))).map((s) => s.id);
 }
 
 /**
@@ -17,16 +22,16 @@ export function sectionIdsOf(sections: Section[], itemId: string): string[] {
  */
 export function sectionChanges(
   sections: Section[],
-  item: { id: string; type: string },
+  item: ItemRef,
   wanted: ReadonlySet<string>,
 ): Array<{ before: Section; after: Section }> {
   const changes: Array<{ before: Section; after: Section }> = [];
   for (const section of sections) {
-    const has = contentsOf(section).some((l) => l.id === item.id);
+    const has = contentsOf(section).some(isItem(item));
     if (has === wanted.has(section.id)) continue;
     const contents = wanted.has(section.id)
       ? [...contentsOf(section), { type: item.type, id: item.id }]
-      : contentsOf(section).filter((l) => l.id !== item.id);
+      : contentsOf(section).filter((l) => !isItem(item)(l));
     changes.push({ before: section, after: withContents(section, contents) });
   }
   return changes;

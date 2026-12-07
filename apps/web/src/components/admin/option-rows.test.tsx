@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Item } from "@/lib/admin/catalogue-form";
 
+import { ActionForm } from "./form";
 import { OptionRows } from "./option-rows";
+
+vi.mock("@/lib/admin/photos", () => ({ shrinkPhotos: vi.fn(async () => null) }));
 
 const option = (id: string, name: string) =>
   ({ id, type: "ITEM", name, price: 2, available: true, links: [] }) as unknown as Item;
@@ -46,5 +49,22 @@ describe("OptionRows (COM-188)", () => {
     render(<OptionRows options={[option("a", "Alpha")]} mode="options" />);
     const sw = screen.getByRole("switch", { name: "Disponível" }) as HTMLInputElement;
     expect(sw.checked).toBe(true);
+  });
+
+  it("a move or a new row is an unsaved edit, and Descartar puts the saved rows back (COM-190)", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ActionForm action={async () => ({})} saveBar="Salvar grupo">
+        <OptionRows options={[option("a", "Alpha"), option("b", "Beta")]} mode="options" />
+      </ActionForm>,
+    );
+    await user.click(screen.getByRole("button", { name: "Subir Beta" }));
+    await user.click(screen.getByRole("button", { name: "+ Adicionar opção" }));
+    expect(screen.getByText("Alterações não salvas")).toBeTruthy();
+    expect(idsOf(container)).toEqual(["b", "a", ""]);
+    const bar = screen.getAllByRole("button", { name: "Descartar" }).find((b) => b.getAttribute("type") === "reset")!;
+    await user.click(bar);
+    expect(idsOf(container)).toEqual(["a", "b"]);
+    expect(screen.getByText("Nenhuma alteração")).toBeTruthy();
   });
 });

@@ -157,7 +157,7 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
   );
   const optionItem = item as Item;
   const sectionChoices = sortByName(catalogue.sections.map((s) => ({ value: s.id, label: s.name })));
-  const currentSections = sectionIdsOf(catalogue.sections, item.id);
+  const currentSections = sectionIdsOf(catalogue.sections, item);
   return (
     <>
       <ActionForm action={saveItem} saveBar="Salvar item" className="flex flex-col gap-6">
