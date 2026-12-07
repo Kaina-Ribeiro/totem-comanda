@@ -71,7 +71,7 @@ async function ItemList({ searchParams }: Pick<PageProps<"/admin/itens">, "searc
     .filter((i) => (tab === "opcoes" ? isOption(i) : !isOption(i)))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const items = inTab.filter((i) =>
-    matchesItem(i, { query, filter, inCategory: sectionIdsOf(catalogue.sections, i.id).length > 0 }),
+    matchesItem(i, { query, filter, inCategory: sectionIdsOf(catalogue.sections, i).length > 0 }),
   );
   // "Sem categoria" is about products; options live in groups.
   const filters = ITEM_FILTERS.filter(([value]) => tab !== "opcoes" || value !== "sem-categoria");

@@ -14,9 +14,9 @@ const sections = [
 
 describe("sectionIdsOf (COM-188)", () => {
   it("lists the sections that show the item, not the picture", () => {
-    expect(sectionIdsOf(sections, "carne")).toEqual(["pasteis"]);
-    expect(sectionIdsOf(sections, "img-1")).toEqual([]);
-    expect(sectionIdsOf(sections, "nada")).toEqual([]);
+    expect(sectionIdsOf(sections, { id: "carne", type: "ITEM" })).toEqual(["pasteis"]);
+    expect(sectionIdsOf(sections, { id: "img-1", type: "ITEM" })).toEqual([]);
+    expect(sectionIdsOf(sections, { id: "nada", type: "ITEM" })).toEqual([]);
   });
 });
 
@@ -43,5 +43,14 @@ describe("sectionChanges (COM-188)", () => {
     const changes = sectionChanges(sections, item, new Set(["bebidas", "pasteis"]));
     expect(changes.map((c) => c.before.id)).toEqual(["pasteis"]);
     expect(changes[0].after.links.map((l) => l.id)).toEqual(["img-1", "carne", "cafe"]);
+  });
+});
+
+describe("an item and a subcategory with the same id (COM-190)", () => {
+  const twins = [section("lanches", [{ type: "CATEGORY", id: "100" }]), section("doces", [{ type: "ITEM", id: "100" }])];
+
+  it("only the item's own links count", () => {
+    expect(sectionIdsOf(twins, { id: "100", type: "ITEM" })).toEqual(["doces"]);
+    expect(sectionChanges(twins, { id: "100", type: "ITEM" }, new Set(["doces"]))).toEqual([]);
   });
 });

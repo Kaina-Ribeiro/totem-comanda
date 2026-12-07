@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Group, Item } from "@/lib/admin/catalogue-form";
 
@@ -46,6 +46,29 @@ export function OptionRows({
     setState({ signature, rows: options.map((option) => ({ key: option.id, option })), nextKey: 1 });
   }
   const { rows, nextKey } = state;
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // A move, a new row or a dropped one is an edit (COM-190): tell the form,
+  // whose save bar and leave warning listen to input events. Descartar (the
+  // form's reset) puts the saved rows back.
+  const layout = rows.map((r) => r.key).join("|");
+  const lastLayout = useRef(layout);
+  useEffect(() => {
+    if (lastLayout.current === layout) return;
+    lastLayout.current = layout;
+    rootRef.current?.dispatchEvent(new Event("input", { bubbles: true }));
+  }, [layout]);
+  useEffect(() => {
+    const form = rootRef.current?.closest("form");
+    if (!form) return;
+    const reset = () => {
+      const saved = options.map((option) => ({ key: option.id, option }));
+      lastLayout.current = saved.map((r) => r.key).join("|");
+      setState({ signature, rows: saved, nextKey: 1 });
+    };
+    form.addEventListener("reset", reset);
+    return () => form.removeEventListener("reset", reset);
+  }, [options, signature]);
 
   const update = (next: Row[], key = nextKey) => setState({ signature: state.signature, rows: next, nextKey: key });
   const move = (from: number, to: number) => {
@@ -56,7 +79,7 @@ export function OptionRows({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={rootRef} className="flex flex-col gap-3">
       <ol className="flex flex-col gap-3">
         {rows.map(({ key, option }, i) => {
           const p = `opt.${i}.`;
