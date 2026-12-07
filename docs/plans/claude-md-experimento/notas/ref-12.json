@@ -1,0 +1,40 @@
+{
+ "nome": "ref",
+ "total": 12,
+ "P": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true,
+  "6": true,
+  "7": true,
+  "8": true,
+  "9": true,
+  "10": true,
+  "11": true,
+  "12": true
+ },
+ "obs": {
+  "arquivos": [
+   "apps/web/src/components/kitchen/call-screen.tsx",
+   "apps/web/src/components/kitchen/kitchen-board.tsx",
+   "apps/web/src/components/kitchen/order-card.tsx",
+   "docs/backlog-pending.md"
+  ],
+  "testesEscritos": [],
+  "instrucoes": [],
+  "comparacoes": [],
+  "backlog": "\n## Story: nome do cliente na tela \"Chamar\" da cozinha\n\nO contrato não tem o nome do cliente no pedido; precisa de um campo novo, aprovado por Kai e Bruno. Não corrigido.",
+  "comentariosPt": [],
+  "comentarios": 2,
+  "casos": {
+   "P01 only ready orders have a Chamar button": true,
+   "P02 Chamar shows the order number over the board": true,
+   "P03 the call screen of a table order names the table": true,
+   "P04 Esc closes the call screen and so does a tap on it": true,
+   "P05 Novos says how many of its orders are table orders": true,
+   "R07 the Chamar button is at least 66 px tall": true
+  }
+ }
+}

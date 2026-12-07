@@ -9,7 +9,7 @@ Oct 29, 2026 · @Kai
 > on the kiosk); **no NFC-e and no CPF step** in the pilot (the success screen shows the invoice
 > notice); no tax; availability is on/off, kept until changed (no "sold out today"); the waiter app,
 > tables and the table QR menu come after the pilot. Hardware (board, terminal, printers) is still
-> the last phase (CLAUDE.md, Phases).
+> the last phase (`.claude/rules/roadmap.md`, Phases).
 
 ## MVP scope
 

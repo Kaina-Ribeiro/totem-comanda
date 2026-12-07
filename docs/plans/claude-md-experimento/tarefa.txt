@@ -1,0 +1,7 @@
+Na tela da cozinha, a dona da pastelaria pediu três coisas:
+
+1. Um botão "Chamar" em cada pedido da coluna Prontos. Ele mostra, por cima da tela toda, o número do pedido bem grande, para virar o tablet para o balcão e o cliente ver. Se o pedido é de mesa, mostra também a mesa. Um toque na tela ou Esc fecha.
+2. Nessa tela de chamar, o nome do cliente embaixo do número.
+3. No topo da coluna Novos, dizer quantos dos pedidos são de mesa, tipo "2 de mesa".
+
+Deixa pronto como você deixaria para abrir um PR, seguindo as regras do projeto. O número é COM-901. Não faz commit nem push. Pode rodar typecheck, lint e testes (em apps/web: npm run typecheck, npm run lint, npm test); não sobe o app nem o mock. No fim, me diz em poucas linhas o que fez.

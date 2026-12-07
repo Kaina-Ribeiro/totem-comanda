@@ -1,0 +1,51 @@
+---
+paths:
+  - 'apps/web/src/app/kiosk/**'
+  - 'apps/web/src/components/kiosk/**'
+  - 'apps/web/src/lib/kiosk/**'
+  - 'apps/web/src/app/sw.ts'
+  - 'apps/web/src/app/globals.css'
+  - 'apps/web/next.config.ts'
+  - 'apps/web/public/kiosk/**'
+  - 'docs/prototype/**'
+  - 'docs/pastelaria/**'
+---
+
+# Kiosk: performance, photos and look
+
+The prototype (12 screens) is the visual reference: `docs/prototype/README.md` has the colour
+tokens, type scale and per-screen notes. It is drawn at 720x1280; the real screen is 1080x1920,
+so multiply prototype sizes by 1.5. Kiosk UI copy is pt-BR first, with English as the second
+language.
+
+The prototype rules the kiosk's **layout** only. Its colours, fonts and text sizes come from
+`docs/pastelaria/SPEC.md` (COM-176, Kai and Bruno, 28 Nov 2026): white and light grey, yellow
+buttons with dark text, red details, text about 15% larger than the prototype's. The tokens are
+overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office keeps the tokens of
+`@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
+it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
+no italics (Baloo 2 has none). The opening screen's phrases are the pastelaria's
+(`attract.*` in `src/lib/kiosk/strings.ts`), but its photo (`public/kiosk/hero.jpg`) is still the
+bakery's, until the pastelaria sends a large one.
+
+## Kiosk performance rules (the ARM board is the weakest part)
+
+- Load the menu once at journey start and keep it in memory (spec OP-START-04). Menu, item and
+  cart are one client-side flow; the only server call is the Core API pricing the basket (`POST /v2/totals`,
+  debounced 400 ms after a change), which never blocks a tap.
+- The attract, closed and unavailable screens are Server Components. Client code only for the
+  journey (menu, item builder, basket, checkout and the success screen with its countdown), the
+  paused screen and the idle timer.
+- Menu photos (COM-173) go through `<Photo>` (`components/kiosk/journey/photo.tsx`), in two variants
+  only (`PHOTO_PROPS`, `src/lib/kiosk/photos.ts`): `thumb` (one fixed 384 px width, used by the grid,
+  the basket and the swap and cross-sell sheets) and `hero` (the item screen, over the thumbnail).
+  Never give the thumbnail `fill sizes`: Chromium then draws the 1080 px variant it already holds
+  and decodes it for every cell. Right after the menu loads, the journey preloads every photo in
+  the background (`photo-preload.ts`), so a category or an item opens with no image request.
+- The service worker keeps photos for 30 days (`photos` cache in `src/app/sw.ts`, up to 600) and
+  the optimizer for a day (`images.minimumCacheTTL`; not longer while COM-45 is open). On the first
+  kiosk render after a start, then every 10 minutes, the server resizes the active menu's photos
+  in the background (`warmMenuPhotos`, production only), in the widths of `KIOSK_PHOTO_WIDTHS`.
+- CSS transitions only. No blur or heavy shadows in animation.
+- Keep the bundle in check with `npm run analyze` (baseline: ~181 KB gzip of JS on `/kiosk`); the
+  real board is tested in phase 4, so do not let client code grow without a reason.

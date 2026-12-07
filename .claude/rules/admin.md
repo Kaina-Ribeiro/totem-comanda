@@ -1,0 +1,44 @@
+---
+paths:
+  - 'apps/web/src/app/admin/**'
+  - 'apps/web/src/components/admin/**'
+  - 'apps/web/src/lib/admin/**'
+---
+
+# Back office: forms, menu editor, tables, groups and loading
+
+- Back office forms (`apps/web/src/lib/admin/form.ts`): read prices with `readPrice()` / `priceField()`
+  (decimal BRL), which refuse what is not a price and never guess. A form saved through
+  two Core calls uses `saveBoth()`: the part that can be read back and undone goes first, and it is
+  put back if the second call fails. The contract has no atomic save.
+- Back office selects and photos (COM-183): use `<Select>` (`components/admin/ui.tsx`), never a bare
+  `<select>`: after a save the form resets to its defaults, and React does not update a mounted
+  select's default, so the next save sent the old value (a photo just uploaded was lost).
+  `ActionForm` makes photos over 1 MB smaller in the browser before sending (`lib/admin/photos.ts`,
+  longest side 1920 px), because the Core API takes 5 MB and a Server Action stops at 6.
+- Back office menu editor (COM-147): every form is read by a pure reader in
+  `src/lib/admin/catalogue-form.ts` (FormData + current entity → v2 body; fields the form does not
+  show are kept), tested on its own and by `reference-menu.test.ts`, which builds the MODELS 5.20
+  menu through those readers (`MOCK_API_URL=http://localhost:4010` runs it through Prism). Catalogue
+  saves go through `attemptCatalogue()` (`src/lib/admin/catalogue.ts`), which lists each
+  `MENU_INVALID` rule by entity name.
+
+- Back office "Mesas" (COM-181): the store's tables for the waiter app. The list rules (one
+  number, a range of at most 200, the contract's `^[1-9][0-9]{0,3}$`) and the messages of a refused
+  save live in `src/lib/admin/tables.ts`; the editor (`components/admin/tables-editor.tsx`) keeps
+  the list in its own state and "Salvar" sends it whole in one `PUT /v2/admin/tables`. A `409
+  TABLE_HAS_OPEN_CHECK` or a `422` saves nothing: the owner's edited list stays on screen with the
+  tables named. Behind `tables` in `CORE_UNSERVED`: no menu entry and `/admin/mesas` is a 404.
+- Back office groups (COM-185): an option is an item and the same one may sit in several groups;
+  the group form links existing ones ("Puxar opções que já existem", field `opt.add`,
+  `src/lib/admin/group-options.ts`) and each shared row says where else it shows, because an edit
+  there changes every group. Menu products are not offered: their price would add to the combo's.
+  The Core API refuses one option in two groups of the same item.
+- Back office loading (COM-140, COM-141): a page part that loads data goes in
+  `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
+  `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a
+  skeleton). The skeleton has the page's shape with its fixed labels as real text; the
+  content then fades in at the same spot, without sliding. `NavProgress` and the page entrance live in
+  `app/admin/(panel)/admin.css` + `template.tsx`, admin only. With `cacheComponents`, visited
+  pages stay in `<main>` hidden (`display: none`): never rely on `:nth-child` across pages or on
+  the URL changing as "the new page is on screen".

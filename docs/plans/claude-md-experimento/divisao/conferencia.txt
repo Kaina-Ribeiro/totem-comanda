@@ -1,0 +1,16 @@
+original non-empty lines 402 | missing or repeated: [] | extra: []
+kiosk                3197 characters 
+kitchen              1453 characters 
+admin                3238 characters 
+core-unserved        1776 characters 
+roadmap              1715 characters 
+release-and-deploy   6817 characters 
+CLAUDE.md            16886 bytes 267 lines | before 32889 456
+
+files named in a rule that do not load it:
+  kiosk: none
+  kitchen: none
+  admin: none
+  core-unserved: core-api-first-version.md (docs/plans/core-api-first-version.md)
+  roadmap: none
+  release-and-deploy: waiter-app-support.md (docs/plans/waiter-app-support.md)

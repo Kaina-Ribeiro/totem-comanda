@@ -1,0 +1,385 @@
+diff --git a/apps/web/src/components/kitchen/call-screen.tsx b/apps/web/src/components/kitchen/call-screen.tsx
+new file mode 100644
+index 0000000..9fdcccf
+--- /dev/null
++++ b/apps/web/src/components/kitchen/call-screen.tsx
+@@ -0,0 +1,52 @@
++"use client";
++
++import { useEffect, useRef } from "react";
++
++import { type KitchenOrder, orderLabel, tableLabel } from "@/lib/kitchen/order";
++
++/**
++ * "Chamar" (COM-901): a ready order's number over the whole screen, so the
++ * kitchen turns the tablet to the counter and the guest sees it. A table order
++ * shows its table too. One tap anywhere, or Esc, closes it. Yellow fill with
++ * dark text, the kitchen's main-button colours, sized by the viewport so it
++ * fits the tablet either way round.
++ */
++export function CallScreen({ order, onClose }: { order: KitchenOrder; onClose: () => void }) {
++  const ref = useRef<HTMLDivElement>(null);
++  const table = tableLabel(order);
++
++  useEffect(() => {
++    ref.current?.focus();
++    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
++  }, [onClose]);
++
++  return (
++    <div
++      ref={ref}
++      role="dialog"
++      aria-modal="true"
++      aria-label={`Chamando ${orderLabel(order).toLowerCase()}`}
++      tabIndex={-1}
++      onClick={onClose}
++      className="fixed inset-0 z-[60] flex animate-fade-in cursor-pointer flex-col items-center justify-center gap-[4vmin] bg-accent px-[4vmin] text-on-accent outline-none select-none"
++    >
++      <span
++        className={`leading-[0.9] font-bold tracking-tight tabular-nums ${
++          table ? "text-[length:min(48vh,34vw)]" : "text-[length:min(60vh,38vw)]"
++        }`}
++      >
++        {order.customerCheckNumber}
++      </span>
++      {table && (
++        <span className="rounded-[3vmin] bg-ink px-[5vmin] py-[1.5vmin] text-[length:min(11vh,8vw)] leading-none font-bold text-on-dark">
++          {table}
++        </span>
++      )}
++      <span className="absolute bottom-[3vmin] text-[length:min(3.4vh,24px)] font-bold text-on-accent-muted">
++        Toque na tela para fechar
++      </span>
++    </div>
++  );
++}
+diff --git a/apps/web/src/components/kitchen/kitchen-board.test.tsx b/apps/web/src/components/kitchen/kitchen-board.test.tsx
+index fe98ebd..2f34612 100644
+--- a/apps/web/src/components/kitchen/kitchen-board.test.tsx
++++ b/apps/web/src/components/kitchen/kitchen-board.test.tsx
+@@ -3,6 +3,7 @@ import { act, render, screen } from "@testing-library/react";
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+ 
+ import type { components } from "@/lib/core-api";
++import type { KitchenOrder } from "@/lib/kitchen/order";
+ 
+ type StorePace = components["schemas"]["StorePace"];
+ 
+@@ -323,4 +324,101 @@ describe("KitchenBoard table orders (COM-180)", () => {
+     expect(screen.getByRole("region", { name: "Novos" }).contains(card)).toBe(true);
+     expect(card.textContent).toContain("Novo");
+   });
++
++  it("says on top of Novos how many of its orders are table orders (COM-901)", () => {
++    const table12 = { ...table, number: "20261110-0044", customerCheckNumber: "44", tableNumber: "12" };
++    renderBoard([kiosk, table, table12]);
++    const title = screen.getByRole("heading", { name: /Novos/ });
++    expect(title.textContent).toContain("2 de mesa");
++    expect(title.textContent).toContain("3");
++  });
++
++  it("says nothing about tables when Novos has none, nor in the other columns", () => {
++    renderBoard([kiosk, { ...table, status: "READY" as never }]);
++    expect(screen.getByRole("heading", { name: /Novos/ }).textContent).not.toContain("de mesa");
++    expect(screen.getByRole("heading", { name: /Prontos/ }).textContent).not.toContain("de mesa");
++  });
++});
++
++describe("KitchenBoard call a ready order (COM-901)", () => {
++  beforeEach(() => {
++    vi.useFakeTimers({ shouldAdvanceTime: true });
++    vi.resetAllMocks();
++    vi.stubGlobal("EventSource", FakeEventSource);
++    vi.stubGlobal(
++      "fetch",
++      vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })),
++    );
++    actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
++  });
++  afterEach(() => {
++    vi.useRealTimers();
++    vi.unstubAllGlobals();
++  });
++
++  const at = new Date().toISOString();
++  const ready = {
++    number: "20261110-0042",
++    customerCheckNumber: "42",
++    orderType: "DINEIN" as const,
++    status: "READY" as const,
++    version: 3,
++    placedAt: at,
++    history: [
++      { status: "PAID" as const, at, by: "KIOSK" as const },
++      { status: "READY" as const, at, by: "KITCHEN" as const },
++    ],
++    basketId: "B-1",
++    subTotal: 12,
++    tax: 0,
++    total: 12,
++    orderItems: [{ id: "it-pastel-carne", name: "Pastel de Carne", quantity: 1 }],
++  };
++  const readyTable = {
++    ...ready,
++    number: "20261110-0043",
++    customerCheckNumber: "43",
++    tableNumber: "7",
++    basketId: undefined,
++  };
++  const preparing = { ...ready, number: "20261110-0044", customerCheckNumber: "44", status: "PREPARING" as const };
++
++  function renderBoard(initial: KitchenOrder[]) {
++    render(<KitchenBoard initial={initial} initialCollected={[]} initialPace={null} />);
++    act(() => FakeEventSource.last!.onopen?.());
++  }
++  const callScreen = () => screen.queryByRole("dialog", { name: /^Chamando/ });
++
++  it("offers Chamar only on the ready cards", () => {
++    renderBoard([ready, preparing]);
++    const prontos = screen.getByRole("region", { name: "Prontos" });
++    const call = screen.getByRole("button", { name: "Chamar pedido 42" });
++    expect(prontos.contains(call)).toBe(true);
++    expect(screen.queryByRole("button", { name: "Chamar pedido 44" })).toBeNull();
++  });
++
++  it("shows the order number over the whole screen and closes on a tap", () => {
++    renderBoard([ready]);
++    act(() => screen.getByRole("button", { name: "Chamar pedido 42" }).click());
++    expect(callScreen()?.getAttribute("aria-label")).toBe("Chamando pedido 42");
++    expect(callScreen()?.textContent).toContain("42");
++    expect(callScreen()?.textContent).not.toContain("Mesa");
++    expect(actions.moveOrder).not.toHaveBeenCalled();
++
++    act(() => callScreen()!.click());
++    expect(callScreen()).toBeNull();
++  });
++
++  it("shows the table of a table order and closes on Esc", () => {
++    renderBoard([ready, readyTable]);
++    act(() => screen.getByRole("button", { name: "Chamar mesa 7, pedido 43" }).click());
++    expect(callScreen()?.getAttribute("aria-label")).toBe("Chamando mesa 7, pedido 43");
++    expect(callScreen()?.textContent).toContain("43");
++    expect(callScreen()?.textContent).toContain("Mesa 7");
++
++    act(() => {
++      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
++    });
++    expect(callScreen()).toBeNull();
++  });
+ });
+diff --git a/apps/web/src/components/kitchen/kitchen-board.tsx b/apps/web/src/components/kitchen/kitchen-board.tsx
+index c56ff66..7518b81 100644
+--- a/apps/web/src/components/kitchen/kitchen-board.tsx
++++ b/apps/web/src/components/kitchen/kitchen-board.tsx
+@@ -23,6 +23,7 @@ import {
+   NEXT_STATUS,
+   PREVIOUS_STATUS,
+   type Seen,
++  tableOrdersLabel,
+ } from "@/lib/kitchen/board";
+ import { closeDayError, closedDayLabel } from "@/lib/kitchen/close-day";
+ import { applyCollected } from "@/lib/kitchen/collected";
+@@ -30,6 +31,7 @@ import type { Feature } from "@/lib/core/served";
+ import { kitchenLines, type KitchenOrder, orderLabel } from "@/lib/kitchen/order";
+ import { newerPace } from "@/lib/kitchen/pace";
+ 
++import { CallScreen } from "./call-screen";
+ import { CancelDialog, cancelErrorText } from "./cancel-dialog";
+ import { CloseDayButton, CloseDayDialog } from "./close-day-dialog";
+ import { CollectedView } from "./collected-view";
+@@ -132,6 +134,9 @@ export function KitchenBoard({
+   );
+   const [soldOutError, setSoldOutError] = useState<string | null>(null);
+   const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
++  // "Chamar" (COM-901): the ready order shown over the whole screen for the counter. A copy,
++  // so the number stays up even if another device collects the order meanwhile.
++  const [calling, setCalling] = useState<KitchenOrder | null>(null);
+   // Highest version seen per order, so late events and reloads cannot move a card back (G-K3).
+   const seen = useRef<Seen>(
+     new Map([...initial, ...initialCollected].map((o) => [o.number, { version: o.version, at: 0 }])),
+@@ -578,14 +583,23 @@ export function KitchenBoard({
+         <div className="grid min-h-0 flex-1 grid-cols-3 gap-4 px-6 pt-3">
+           {COLUMNS.map((column) => {
+             const list = orders.filter((o) => columnOf(o.status) === column);
++            const tables = column === "PAID" ? tableOrdersLabel(list) : null;
+             return (
+               <section
+                 key={column}
+                 aria-label={COLUMN_LABEL[column]}
+                 className="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-t-[20px] bg-tray p-3"
+               >
+-                <h2 className="flex min-h-[42px] shrink-0 items-center justify-between px-1 text-[30px] font-bold text-on-dark">
+-                  {COLUMN_LABEL[column]}
++                <h2 className="flex min-h-[42px] shrink-0 items-center justify-between gap-2.5 px-1 text-[30px] font-bold text-on-dark">
++                  <span className="flex min-w-0 items-center gap-3">
++                    {COLUMN_LABEL[column]}
++                    {/* Same light fill as the card's "Mesa 7" strip, so the two read together. */}
++                    {tables && (
++                      <span className="flex h-[38px] items-center rounded-xl bg-chip px-3 text-[21px] whitespace-nowrap text-ink">
++                        {tables}
++                      </span>
++                    )}
++                  </span>
+                   <span className="flex h-[38px] min-w-[38px] items-center justify-center rounded-[19px] bg-surface px-[9px] text-[21px] text-ink">
+                     {list.length}
+                   </span>
+@@ -599,6 +613,7 @@ export function KitchenBoard({
+                     isNew={alert.unseen.includes(order.number)}
+                     onOpen={() => openOrder(order.number)}
+                     onAdvance={() => advance(order)}
++                    onCall={() => setCalling(order)}
+                   />
+                 ))}
+               </section>
+@@ -721,6 +736,7 @@ export function KitchenBoard({
+         />
+       )}
+       {alert.dialogOpen && <SoundDialog {...alert.dialogProps} />}
++      {calling && <CallScreen order={calling} onClose={() => setCalling(null)} />}
+     </main>
+   );
+ }
+diff --git a/apps/web/src/components/kitchen/order-card.tsx b/apps/web/src/components/kitchen/order-card.tsx
+index 6bf84b5..72c2aab 100644
+--- a/apps/web/src/components/kitchen/order-card.tsx
++++ b/apps/web/src/components/kitchen/order-card.tsx
+@@ -37,6 +37,7 @@ export function OrderCard({
+   isNew = false,
+   onOpen,
+   onAdvance,
++  onCall,
+ }: {
+   order: KitchenOrder;
+   now: number;
+@@ -46,6 +47,8 @@ export function OrderCard({
+   /** Opens the order detail (prototype K2). */
+   onOpen: () => void;
+   onAdvance: () => void;
++  /** Shows the number over the whole screen for the counter (COM-901); only on ready cards. */
++  onCall?: () => void;
+ }) {
+   const column = columnOf(order.status) ?? "PAID";
+   const table = tableLabel(order);
+@@ -120,15 +123,41 @@ export function OrderCard({
+           ))}
+         </span>
+       </button>
+-      <button
+-        onClick={onAdvance}
+-        disabled={busy}
+-        className={`m-3 h-[66px] rounded-2xl text-[28px] font-bold transition-transform active:scale-[.97] disabled:opacity-60 ${
+-          ready ? "border-[3px] border-ink bg-surface text-ink" : "bg-accent text-on-accent"
+-        }`}
+-      >
+-        {BUTTON_LABEL[column]}
+-      </button>
++      <span className="m-3 flex gap-2.5">
++        {ready && onCall && (
++          <button
++            onClick={onCall}
++            aria-label={`Chamar ${orderLabel(order).toLowerCase()}`}
++            className="flex h-[66px] flex-1 items-center justify-center gap-2.5 rounded-2xl bg-accent text-[28px] font-bold text-on-accent transition-transform active:scale-[.97]"
++          >
++            <svg
++              width="30"
++              height="30"
++              viewBox="0 0 24 24"
++              fill="none"
++              stroke="currentColor"
++              strokeWidth="2.2"
++              strokeLinecap="round"
++              strokeLinejoin="round"
++              aria-hidden="true"
++            >
++              <path d="M3 10v4h4l6 5V5L7 10H3z" />
++              <path d="M16.5 8.5a5 5 0 010 7" />
++              <path d="M19 6a8.5 8.5 0 010 12" />
++            </svg>
++            Chamar
++          </button>
++        )}
++        <button
++          onClick={onAdvance}
++          disabled={busy}
++          className={`h-[66px] flex-1 rounded-2xl text-[28px] font-bold transition-transform active:scale-[.97] disabled:opacity-60 ${
++            ready ? "border-[3px] border-ink bg-surface text-ink" : "bg-accent text-on-accent"
++          }`}
++        >
++          {BUTTON_LABEL[column]}
++        </button>
++      </span>
+     </article>
+   );
+ }
+diff --git a/apps/web/src/lib/kitchen/board.test.ts b/apps/web/src/lib/kitchen/board.test.ts
+index 07f9ef0..efbf025 100644
+--- a/apps/web/src/lib/kitchen/board.test.ts
++++ b/apps/web/src/lib/kitchen/board.test.ts
+@@ -7,6 +7,7 @@ import {
+   mergeSnapshot,
+   moveErrorMessage,
+   movedLabel,
++  tableOrdersLabel,
+   waitingMinutes,
+   waitLabel,
+   waitState,
+@@ -133,4 +134,14 @@ describe("table orders on the board", () => {
+     expect(movedLabel(order("43", "READY", "2026-10-30T12:04:00Z"))).toBe("Pedido 43 pronto");
+     expect(movedLabel(order("43", "COLLECTED", "2026-10-30T12:04:00Z"))).toBe("Pedido 43 retirado");
+   });
++
++  it("counts the table orders for the top of Novos (COM-901)", () => {
++    const table = (id: string, tableNumber: string) =>
++      ({ ...(order(id, "PLACED", "2026-10-30T12:04:00Z") as object), tableNumber }) as never;
++    const kiosk = order("42", "PAID", "2026-10-30T12:03:00Z");
++    expect(tableOrdersLabel([kiosk, table("43", "7"), table("44", "12")])).toBe("2 de mesa");
++    expect(tableOrdersLabel([table("43", "7")])).toBe("1 de mesa");
++    expect(tableOrdersLabel([kiosk])).toBeNull();
++    expect(tableOrdersLabel([])).toBeNull();
++  });
+ });
+diff --git a/apps/web/src/lib/kitchen/board.ts b/apps/web/src/lib/kitchen/board.ts
+index 34b5558..eb14ba7 100644
+--- a/apps/web/src/lib/kitchen/board.ts
++++ b/apps/web/src/lib/kitchen/board.ts
+@@ -17,7 +17,16 @@ export function columnOf(status: KitchenOrder["status"]): Column | null {
+   return (COLUMNS as readonly string[]).includes(status) ? (status as Column) : null;
+ }
+ 
+-const byPlacedAt = (a: KitchenOrder, b: KitchenOrder) =>
++/**
++ * "2 de mesa" on top of Novos (COM-901): how many of `orders` a waiter sent
++ * to a table. Null without any, so the column shows nothing extra.
++ */
++export function tableOrdersLabel(orders: KitchenOrder[]): string | null {
++  const count = orders.filter((o) => o.tableNumber).length;
++  return count > 0 ? `${count} de mesa` : null;
++}
++
++const byPlacedAt =(a: KitchenOrder, b: KitchenOrder) =>
+   Date.parse(a.placedAt) - Date.parse(b.placedAt);
+ 
+ /** The board after an event or a status answer: upsert, drop collected, oldest first. */
+diff --git a/docs/backlog-pending.md b/docs/backlog-pending.md
+index b1a452d..2fd601f 100644
+--- a/docs/backlog-pending.md
++++ b/docs/backlog-pending.md
+@@ -28,6 +28,15 @@ Na COM-177 a chave `CORE_UNSERVED` tem teste na função e na tela da cozinha; n
+ em Cardápios o sumiço dos controles foi conferido só no navegador, num build de produção, com a
+ chave ligada e desligada. Não corrigido.
+ 
++## Story: nome do cliente na tela "Chamar" da cozinha
++
++Pedido da dona da pastelaria na COM-901 (6 dez 2026): o nome do cliente embaixo do número, na
++tela de chamar. Não há nome para mostrar: o totem não pede o nome no piloto (`Customer` no
++contrato: "Not collected by the kiosk in the pilot") e o pedido da cozinha
++(`SubmitOrderResponse`) não traz cliente. Precisa de três coisas: o totem pedir o nome (tela
++nova), a Core API guardar e devolver o nome no pedido (mudança no contrato, com o parceiro do Go),
++e a tela "Chamar" mostrar. Esperando a resposta da dona. Não corrigido.
++
+ ## Story: confirmar antes de apagar no back office
+ 
+ "Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em
