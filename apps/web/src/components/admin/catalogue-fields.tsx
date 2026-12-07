@@ -1,17 +1,10 @@
-import Link from "next/link";
-
 import { ANVISA_ALLERGENS, type Allergen, OTHER_ALLERGENS } from "@/lib/admin/allergens";
-import {
-  DAYS,
-  type EntityType,
-  type Group,
-  type Hours,
-  type Item,
-  type Link as EntityLink,
-} from "@/lib/admin/catalogue-form";
+import { DAYS, type EntityType, type Hours, type Link as EntityLink } from "@/lib/admin/catalogue-form";
 
+import { Field } from "./field";
+import { Picker } from "./picker";
 import { type Picture, PhotoField } from "./photo-field";
-import { Checkbox, Field, inputClass, Select } from "./ui";
+import { Checkbox, inputClass } from "./ui";
 
 // Fields shared by the v2 menu editor (COM-147): every field posts with its
 // form and is read by lib/admin/catalogue-form. The photo and the delete
@@ -47,7 +40,7 @@ export function TextsFields({
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Nome (PT)">
+      <Field label="Nome (PT)" name="name.pt">
         <input
           name="name.pt"
           defaultValue={entity?.name}
@@ -56,12 +49,12 @@ export function TextsFields({
           className={inputClass}
         />
       </Field>
-      <Field label="Nome (EN)">
+      <Field label="Nome (EN)" name="name.en">
         <input name="name.en" defaultValue={entity?.translations?.en?.name} className={inputClass} />
       </Field>
       {description && (
         <>
-          <Field label="Descrição (PT)">
+          <Field label="Descrição (PT)" name="description.pt">
             <textarea
               name="description.pt"
               defaultValue={entity?.description ?? ""}
@@ -69,7 +62,7 @@ export function TextsFields({
               className={`${inputClass} h-auto py-2`}
             />
           </Field>
-          <Field label="Descrição (EN)">
+          <Field label="Descrição (EN)" name="description.en">
             <textarea
               name="description.en"
               defaultValue={entity?.translations?.en?.description}
@@ -137,16 +130,14 @@ export function LinkRows({
           ))}
         </ol>
       )}
-      {free.length > 0 && (
-        <Select name={`${name}.add`} defaultValue="" aria-label={addLabel}>
-          <option value="">{addLabel}</option>
-          {free.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
-      )}
+      <Picker
+        key={links.map((l) => `${l.type}:${l.id}`).join("|")}
+        label={addLabel}
+        name={`${name}.add`}
+        choices={free}
+        placeholder={addLabel}
+        emptyText="Todos já estão aqui."
+      />
     </fieldset>
   );
 }
@@ -293,109 +284,4 @@ export function AllergenFields({
 
 export { DeleteButton } from "./delete-button";
 
-const reais = (value: number | null | undefined) => (value == null ? "" : value.toFixed(2).replace(".", ","));
-
-/**
- * Inline options of a group (`mode="options"`) or sizes of a sized item
- * (`mode="sizes"`): rows `opt.N.*` read by readOptionRows, plus `blank` empty
- * rows for new ones. An option is an item: the same one may sit in several
- * groups, and a change here changes it everywhere.
- */
-export function OptionRows({
-  options,
-  groups = [],
-  mode,
-  blank = 2,
-  alsoIn = () => [],
-}: {
-  options: Item[];
-  groups?: Group[];
-  /** Names of the other groups that show an option: a change here is a change there. */
-  alsoIn?: (optionId: string) => string[];
-  mode: "options" | "sizes";
-  blank?: number;
-}) {
-  const rows: Array<Item | null> = [...options, ...Array.from({ length: blank }, () => null)];
-  const noun = mode === "sizes" ? "tamanho" : "opção";
-  return (
-    <ol className="flex flex-col gap-3">
-      {rows.map((option, i) => {
-        const p = `opt.${i}.`;
-        const shared = option ? alsoIn(option.id) : [];
-        const nested = option?.links.find((l) => l.type === "MODIFIERS")?.id ?? "";
-        return (
-          <li key={option?.id ?? `new-${i}`} className="flex flex-col gap-3 rounded-[10px] border border-line p-3">
-            <input type="hidden" name={`${p}id`} value={option?.id ?? ""} />
-            <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 sm:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1fr)_7rem]">
-              <Field label="Pos.">
-                <input
-                  name={`${p}order`}
-                  defaultValue={option ? i + 1 : ""}
-                  inputMode="numeric"
-                  className={`${inputClass} px-2 text-center`}
-                />
-              </Field>
-              <Field label={option ? `Nome (PT)` : `Nova ${noun} (PT)`}>
-                <input name={`${p}name.pt`} defaultValue={option?.name} className={inputClass} />
-              </Field>
-              <Field label="Nome (EN)" className="col-span-2 sm:col-span-1">
-                <input name={`${p}name.en`} defaultValue={option?.translations?.en?.name} className={inputClass} />
-              </Field>
-              <Field label="Preço (R$)" className="col-span-2 sm:col-span-1">
-                <input
-                  name={`${p}price`}
-                  defaultValue={reais(option?.price)}
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  className={inputClass}
-                />
-              </Field>
-            </div>
-            {mode === "options" && (
-              <div className="grid grid-cols-3 gap-3 sm:grid-cols-[repeat(3,minmax(0,7rem))_minmax(0,1fr)]">
-                <Field label="Inicial">
-                  <input name={`${p}defaultQuantity`} defaultValue={option?.defaultQuantity ?? ""} inputMode="numeric" placeholder="0" className={inputClass} />
-                </Field>
-                <Field label="Mín.">
-                  <input name={`${p}minChoices`} defaultValue={option?.minChoices ?? ""} inputMode="numeric" placeholder="0" className={inputClass} />
-                </Field>
-                <Field label="Máx.">
-                  <input name={`${p}maxChoices`} defaultValue={option?.maxChoices ?? ""} inputMode="numeric" placeholder="1" className={inputClass} />
-                </Field>
-                <Field label="Abre outro grupo" className="col-span-3 sm:col-span-1">
-                  <Select name={`${p}nested`} defaultValue={nested}>
-                    <option value="">Nenhum</option>
-                    {groups
-                      .filter((g) => g.type === "MODIFIERS")
-                      .map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                        </option>
-                      ))}
-                  </Select>
-                </Field>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <Checkbox name={`${p}available`} label="Disponível" defaultChecked={option?.available ?? true} />
-              {option && (
-                <>
-                  <label className="flex items-center gap-1.5 text-sm font-semibold text-danger">
-                    <input type="checkbox" name={`${p}remove`} className="size-4 accent-[#a3472f]" />
-                    Tirar daqui
-                  </label>
-                  <Link href={`/admin/itens/${encodeURIComponent(option.id)}`} className="text-sm font-bold text-detail-text">
-                    Alergênicos e mais →
-                  </Link>
-                </>
-              )}
-            </div>
-            {shared.length > 0 && (
-              <p className="text-xs text-muted">Também em: {shared.join(", ")}. O que você mudar aqui muda lá.</p>
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
+export { OptionRows } from "./option-rows";

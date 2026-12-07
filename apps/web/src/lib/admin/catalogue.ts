@@ -107,6 +107,35 @@ export function optionsPart(options: Item[], before: ReadonlyMap<string, AdminIt
   };
 }
 
+/**
+ * The categories an item moves into or out of, as the undoable first part of
+ * `saveBoth()` (COM-188): one PUT per changed category. If one PUT fails, the
+ * ones already saved are put back before the error goes on. Null when none changed.
+ */
+export function sectionsPart(changes: Array<{ before: Section; after: Section }>) {
+  if (!changes.length) return null;
+  const saved: Section[] = [];
+  const undo = async () => {
+    for (const before of saved.reverse()) await putSection(before);
+    saved.length = 0;
+  };
+  return {
+    label: changes.length === 1 ? "a categoria" : "as categorias",
+    save: async () => {
+      for (const { before, after } of changes) {
+        try {
+          await putSection(after);
+        } catch (error) {
+          await undo();
+          throw error;
+        }
+        saved.push(before);
+      }
+    },
+    undo,
+  };
+}
+
 /** The next free `comboMealId` for a new combo (Go keeps it afterwards). */
 export function nextComboId(items: AdminItem[]): number {
   const ids = items.map((i) => (i.type === "COMBO_MEAL" ? i.comboMealId : 0));

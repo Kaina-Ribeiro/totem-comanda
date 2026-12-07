@@ -30,6 +30,16 @@ paths:
   category form posts no content rows, and `readSection` keeps the current contents then. Photos
   go through `PhotoField` (upload, drop, gallery, "Remover"); deletes through `DeleteButton`, which
   asks with the entity's `name`.
+- Menu editor search and fields (COM-188): `Picker` (`components/admin/picker.tsx`) is the searchable
+  pick. With `name` it posts its chips with the form ("✕" takes one out; the form's "Descartar" puts
+  the saved ones back); with `onPick` it saves one pick at once (a category's contents). `OptionRows`
+  (`option-rows.tsx`, client) orders with ↑↓: the order is the row's position, so there is no number
+  to type. `Switch` (`ui.tsx`) is an on/off. A reader's `VALIDATION_FAILED` carries the field name
+  (`AdminApiError.field`): `attempt()` returns it as `fieldErrors`, and a `Field` with that `name`
+  shows "Confira este campo." under its input. An item's categories (`Categorias`, posted with the
+  `categories` marker) save as `sectionsPart()` first, one PUT per changed category, undone if the
+  item fails (`lib/admin/item-sections.ts`). The item list reads `q` and `filtro` from the URL
+  (`lib/admin/item-list.ts`).
 - Back office "Mesas" (COM-181): the store's tables for the waiter app. The list rules (one
   number, a range of at most 200, the contract's `^[1-9][0-9]{0,3}$`) and the messages of a refused
   save live in `src/lib/admin/tables.ts`; the editor (`components/admin/tables-editor.tsx`) keeps

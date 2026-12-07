@@ -10,7 +10,7 @@ import {
 import { type ContentRow, SectionContents } from "@/components/admin/section-contents";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
-import { Badge, Card, Checkbox, LoadError, PageHeader } from "@/components/admin/ui";
+import { Badge, Card, LoadError, PageHeader, Switch } from "@/components/admin/ui";
 import {
   attemptCatalogue,
   type Catalogue,
@@ -149,7 +149,7 @@ function SectionCard({ section, catalogue, where }: { section: Section; catalogu
   const products = contents.filter((l) => l.type !== "CATEGORY").length;
   const subsections = contents.length - products;
   return (
-    <details className="group rounded-[14px] border border-line bg-surface">
+    <details id={section.id} className="group scroll-mt-4 rounded-[14px] border border-line bg-surface">
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-5 py-4 [&::-webkit-details-marker]:hidden">
         <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0 fill-none stroke-current stroke-2 text-muted transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
         <span className="text-lg font-bold tracking-[-0.01em]">{section.name}</span>
@@ -172,7 +172,7 @@ function SectionCard({ section, catalogue, where }: { section: Section; catalogu
         <ActionForm action={saveSection} saveBar="Salvar categoria" className="flex flex-col gap-5 border-t border-line pt-5">
           <input type="hidden" name="sectionId" value={section.id} />
           <TextsFields entity={section} description />
-          <Checkbox name="available" label="Mostrar no totem" defaultChecked={section.available !== false} />
+          <Switch name="available" label="Mostrar no totem" defaultChecked={section.available !== false} />
           <ImageField current={imageOf(section.links)} images={catalogue.images} />
           <HoursFields hours={section.availableHours ?? []} toggle legend="Horário da categoria" />
         </ActionForm>

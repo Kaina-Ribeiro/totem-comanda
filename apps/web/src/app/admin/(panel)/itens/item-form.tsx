@@ -12,7 +12,8 @@ import {
   TextsFields,
 } from "@/components/admin/catalogue-fields";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
-import { Card, Checkbox, Field, inputClass } from "@/components/admin/ui";
+import { Picker } from "@/components/admin/picker";
+import { Card, Checkbox, Field, inputClass, Switch } from "@/components/admin/ui";
 import {
   attemptCatalogue,
   byId,
@@ -23,9 +24,11 @@ import {
   optionIds,
   optionsPart,
   putItem,
+  sectionsPart,
 } from "@/lib/admin/catalogue";
 import { type AdminItem, type Item, readItem, readOptionRows } from "@/lib/admin/catalogue-form";
 import { type FormState, saveBoth, text } from "@/lib/admin/form";
+import { sectionChanges, sectionIdsOf } from "@/lib/admin/item-sections";
 import { uploadImage } from "@/lib/admin/media";
 
 const reais = (value: number | null | undefined) => (value == null ? "" : value.toFixed(2).replace(".", ","));
@@ -42,15 +45,24 @@ async function saveItem(_: FormState, form: FormData): Promise<FormState> {
     const uploaded = await uploadImage(form, "imageFile");
     if (uploaded) form.set("image", uploaded);
     const item = readItem(form, current, { nextComboId: nextComboId(catalogue.items) });
-    if (item.type === "SIZED_ITEM" && form.has("sizes")) {
-      // Sizes are items too: saved first and put back if the sized item fails (COM-129).
-      const { links: sizes, options } = readOptionRows(form, "opt", items);
+    const sized = item.type === "SIZED_ITEM" && form.has("sizes");
+    let options: Item[] = [];
+    if (sized) {
+      const { links: sizes, options: rows } = readOptionRows(form, "opt", items);
+      options = rows;
       const images = item.links.filter((l) => l.type === "IMAGE");
       item.links = [...images, ...sizes, ...item.links.filter((l) => l.type !== "IMAGE")];
-      await saveBoth(optionsPart(options, items), { label: "o item", save: () => putItem(item) });
-    } else {
-      await putItem(item);
     }
+    // Categories first, undone if the item fails (COM-188). Sizes are items too:
+    // saved first and put back if the sized item fails (COM-129).
+    const categories =
+      current && form.has("categories")
+        ? sectionsPart(sectionChanges(catalogue.sections, item, new Set(form.getAll("sectionIds").map(String))))
+        : null;
+    await saveBoth(categories, {
+      label: "o item",
+      save: () => saveBoth(sized ? optionsPart(options, items) : null, { label: "o item", save: () => putItem(item) }),
+    });
     await refreshAdmin();
     if (!current) createdId = item.id;
     return "Item salvo. Aparece no totem na próxima jornada.";
@@ -144,6 +156,8 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
       .map((i) => ({ value: i.id, label: i.name })),
   );
   const optionItem = item as Item;
+  const sectionChoices = sortByName(catalogue.sections.map((s) => ({ value: s.id, label: s.name })));
+  const currentSections = sectionIdsOf(catalogue.sections, item.id);
   return (
     <>
       <ActionForm action={saveItem} saveBar="Salvar item" className="flex flex-col gap-6">
@@ -154,14 +168,34 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
         </Card>
 
         <Card className="flex flex-col gap-4">
+          <input type="hidden" name="categories" value="on" />
+          <div>
+            <h2 className="text-lg font-bold tracking-[-0.01em]">Categorias</h2>
+            <p className="text-sm text-muted">Onde o item aparece no totem. Entra no fim da categoria; a ordem muda lá.</p>
+          </div>
+          <Picker
+            key={currentSections.join("|")}
+            label="Categorias do item"
+            name="sectionIds"
+            choices={sectionChoices}
+            selected={currentSections}
+            placeholder="Buscar categoria…"
+            emptyText="Já está em todas as categorias."
+            createHref="/admin/categorias"
+            createLabel="Criar categoria"
+          />
+          {!isOption && currentSections.length === 0 && <p className="text-sm font-semibold text-danger">Fora do cardápio: o totem não mostra este item.</p>}
+        </Card>
+
+        <Card className="flex flex-col gap-4">
           <h2 className="text-lg font-bold tracking-[-0.01em]">Preço e venda</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             {item.type !== "SIZED_ITEM" && (
               <>
-                <Field label="Preço (R$)" hint={isOption ? "Numa opção, quanto ela soma. 0 = grátis." : undefined}>
+                <Field label="Preço (R$)" name="price" hint={isOption ? "Numa opção, quanto ela soma. 0 = grátis." : undefined}>
                   <input name="price" defaultValue={reais(item.price)} required inputMode="decimal" placeholder="9,50" className={inputClass} />
                 </Field>
-                <Field label="Preço para comer aqui (R$)" hint="Vazio usa o preço.">
+                <Field label="Preço para comer aqui (R$)" name="dineInPrice" hint="Vazio usa o preço.">
                   <input name="dineInPrice" defaultValue={reais(item.dineInPriceOverride)} inputMode="decimal" className={inputClass} />
                 </Field>
               </>
@@ -175,12 +209,12 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
             <Field label="Calorias" hint="Ex.: 320 kcal">
               <input name="calories" defaultValue={item.calories ?? ""} className={inputClass} />
             </Field>
-            <Field label="Idade mínima" hint="Vazio = livre.">
+            <Field label="Idade mínima" name="ageRestriction" hint="Vazio = livre.">
               <input name="ageRestriction" defaultValue={item.ageRestriction ?? ""} inputMode="numeric" className={inputClass} />
             </Field>
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <Checkbox name="available" label="Disponível" defaultChecked={item.available} />
+            <Switch name="available" label="Disponível" defaultChecked={item.available} />
             <Checkbox name="alcoholic" label="Bebida alcoólica" defaultChecked={item.alcoholic ?? false} />
           </div>
         </Card>
@@ -219,13 +253,13 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
           <details open={isOption} className="rounded-[14px] border border-line bg-surface px-5 py-[18px]">
             <summary className="cursor-pointer text-lg font-bold tracking-[-0.01em]">Quando é opção de um grupo</summary>
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <Field label="Começa com" hint="1 = já vem marcado (ingredientes).">
+              <Field label="Começa com" name="defaultQuantity" hint="1 = já vem marcado (ingredientes).">
                 <input name="defaultQuantity" defaultValue={optionItem.defaultQuantity ?? ""} inputMode="numeric" placeholder="0" className={inputClass} />
               </Field>
-              <Field label="Mínimo desta opção">
+              <Field label="Mínimo desta opção" name="minChoices">
                 <input name="minChoices" defaultValue={optionItem.minChoices ?? ""} inputMode="numeric" placeholder="0" className={inputClass} />
               </Field>
-              <Field label="Máximo desta opção">
+              <Field label="Máximo desta opção" name="maxChoices">
                 <input name="maxChoices" defaultValue={optionItem.maxChoices ?? ""} inputMode="numeric" placeholder="1" className={inputClass} />
               </Field>
             </div>
@@ -249,7 +283,15 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
           </fieldset>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-semibold text-muted">Sugerir depois de adicionar (“Que tal…?”)</legend>
-            <CheckList name="crossSellIds" choices={productChoices} selected={item.crossSellIds ?? []} />
+            <Picker
+              key={(item.crossSellIds ?? []).join("|")}
+              label="Sugerir depois de adicionar"
+              name="crossSellIds"
+              choices={productChoices}
+              selected={item.crossSellIds ?? []}
+              placeholder="Buscar produto…"
+              emptyText="Nenhum outro produto para sugerir."
+            />
           </fieldset>
         </Card>
 

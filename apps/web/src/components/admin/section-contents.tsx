@@ -7,7 +7,7 @@ import { useState, useTransition } from "react";
 import { saveSectionContents } from "@/app/admin/(panel)/catalogue-actions";
 import type { FormState } from "@/lib/admin/form";
 
-import { Select } from "./ui";
+import { Picker } from "./picker";
 
 /** One row of a category's contents, prepared on the server. */
 export type ContentRow = {
@@ -182,22 +182,16 @@ export function SectionContents({
           </div>
         )}
       </div>
-      {free.length > 0 && (
-        <Select
-          key={order.join("|")}
-          defaultValue=""
-          disabled={pending}
-          aria-label="Adicionar item ou subcategoria"
-          onChange={(e) => e.target.value && save([...order, e.target.value])}
-        >
-          <option value="">+ Adicionar item ou subcategoria…</option>
-          {free.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label}
-            </option>
-          ))}
-        </Select>
-      )}
+      <Picker
+        label="Adicionar item ou subcategoria"
+        choices={free}
+        disabled={pending}
+        placeholder="Adicionar item existente…"
+        emptyText="Tudo já está aqui."
+        onPick={(value) => save([...order, value])}
+        createHref="/admin/itens/novo"
+        createLabel="Criar novo item"
+      />
     </section>
   );
 }

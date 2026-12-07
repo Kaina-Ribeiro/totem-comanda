@@ -53,7 +53,7 @@ const ENTITY_TYPES = new Set<string>([
   "SWAP_SELL",
 ]);
 
-const invalid = (label: string) => new AdminApiError("VALIDATION_FAILED", label);
+const invalid = (label: string, field?: string) => new AdminApiError("VALIDATION_FAILED", label, undefined, field);
 
 /** A fresh id the owner never types: `cat-3fa9c1`. Matches the contract's EntityId. */
 export function newId(prefix: string): string {
@@ -65,7 +65,7 @@ export function newId(prefix: string): string {
 export function readTexts(form: FormData, prefix = "") {
   const field = (name: string) => text(form, `${prefix}${name}`);
   const name = field("name.pt");
-  if (!name) throw invalid("nome");
+  if (!name) throw invalid("nome", `${prefix}name.pt`);
   const enName = field("name.en");
   const enDescription = field("description.en");
   const en = {
@@ -89,13 +89,13 @@ function wholeNumber(
   if (!form.has(name)) return fallback;
   const value = text(form, name);
   if (!value) return null;
-  if (!/^\d{1,6}$/.test(value)) throw invalid(label);
+  if (!/^\d{1,6}$/.test(value)) throw invalid(label, name);
   return Number(value);
 }
 
 function requiredWholeNumber(form: FormData, name: string, label: string): number {
   const value = wholeNumber(form, name, label, null);
-  if (value == null) throw invalid(label);
+  if (value == null) throw invalid(label, name);
   return value;
 }
 
@@ -134,8 +134,8 @@ export function readLinks(form: FormData, prefix: string): Link[] {
   });
 }
 
-const time = (value: string, label: string) => {
-  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value)) throw invalid(label);
+const time = (value: string, label: string, field: string) => {
+  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value)) throw invalid(label, field);
   return `${value}:00`;
 };
 
@@ -143,8 +143,8 @@ const time = (value: string, label: string) => {
 export function readHours(form: FormData): Hours[] {
   return DAYS.filter(([day]) => checked(form, `${day}.open`)).map(([day, label]) => ({
     dayOfWeek: day,
-    open: time(text(form, `${day}.start`), `${label}, abre`),
-    close: time(text(form, `${day}.end`), `${label}, fecha`),
+    open: time(text(form, `${day}.start`), `${label}, abre`, `${day}.start`),
+    close: time(text(form, `${day}.end`), `${label}, fecha`, `${day}.end`),
   }));
 }
 

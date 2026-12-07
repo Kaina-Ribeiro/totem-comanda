@@ -15,7 +15,12 @@ export type FormState = {
   reveal?: { label: string; value: string };
   /** One line per broken rule of a `MENU_INVALID` save (Review Focus 3). */
   problems?: string[];
+  /** The message to show next to each field that failed, by field name (COM-188). */
+  fieldErrors?: Record<string, string>;
 };
+
+/** What a field that failed a check says next to itself. */
+export const FIELD_ERROR = "Confira este campo.";
 
 const MESSAGES: Partial<Record<AdminApiError["code"], string>> = {
   CORE_UNAVAILABLE: "Não foi possível falar com o servidor. Tente de novo.",
@@ -70,6 +75,9 @@ export async function attempt(
     unstable_rethrow(error);
     if (error instanceof AdminApiError && error.code === "MENU_INVALID" && error.errors?.length) {
       return { error: errorMessage(error), problems: describeMenuErrors(error.errors, nameOf) };
+    }
+    if (error instanceof AdminApiError && error.field) {
+      return { error: errorMessage(error), fieldErrors: { [error.field]: FIELD_ERROR } };
     }
     return { error: errorMessage(error) };
   }
@@ -145,7 +153,7 @@ export function priceField(
   const value = text(form, name);
   if (!value && optional) return null;
   const parsed = readPrice(value);
-  if (parsed === null) throw new AdminApiError("VALIDATION_FAILED", label);
+  if (parsed === null) throw new AdminApiError("VALIDATION_FAILED", label, undefined, name);
   return parsed;
 }
 

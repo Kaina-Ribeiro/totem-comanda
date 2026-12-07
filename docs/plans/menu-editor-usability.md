@@ -16,15 +16,15 @@ Spec: `docs/specs/2026-12-07-menu-editor-usability-design.md` (Bruno's list, Kai
 Done when: `npm run typecheck && npm run lint && npm test` pass, and the category and item pages
 are seen at 375 / 768 / 1024 / 1440 px against the mock.
 
-## Phase 2 — search and the item's categories ⏳
+## Phase 2 — search and the item's categories (COM-189) 🔨 PR open
 
-| # | Task | Bruno's item |
-|:--|:--|:--|
-| 2.1 | Searchable multi-pick (`Picker`): add to a category, cross-sell (chips), groups on an item; menu "Criar novo item" / "Adicionar existente". | 1.3, 5.1 |
-| 2.2 | "Categorias" field on the item page (one `PUT` per changed category, `saveBoth`-style undo); "Aparece em" badges link to their category. | 3.2 |
-| 2.3 | Search and filter on the item list. | 5.2 |
-| 2.4 | Validation errors next to the field (readers throw with the field name). | 4.3 |
-| 2.5 | `OptionRows`: ↑↓ instead of "Pos.", "+ Adicionar opção" instead of 2 blank rows; "Disponível" and "Mostrar no totem" as switches. | 6.1–6.3 |
+| # | Task | Bruno's item | Status |
+|:--|:--|:--|:--|
+| 2.1 | Searchable multi-pick (`Picker`): add to a category, cross-sell (chips), groups on an item; menu "Criar novo item" / "Adicionar existente". | 1.3, 5.1 | ✅ |
+| 2.2 | "Categorias" field on the item page (one `PUT` per changed category, `saveBoth`-style undo); "Aparece em" badges link to their category. | 3.2 | ✅ |
+| 2.3 | Search and filter on the item list (`q`, `filtro` in the URL). | 5.2 | ✅ |
+| 2.4 | Validation errors next to the field (readers throw with the field name; `Field name=` shows it). | 4.3 | ✅ |
+| 2.5 | `OptionRows`: ↑↓ instead of "Pos.", "+ Adicionar opção" instead of 2 blank rows; "Disponível" and "Mostrar no totem" as switches. | 6.1–6.3 | ✅ |
 
 ## Phase 3 — hierarchy and drag ⏳
 
