@@ -8,7 +8,7 @@ import { Badge, Card, LoadError, PageHeader } from "@/components/admin/ui";
 import { imageOf, loadCatalogue } from "@/lib/admin/catalogue";
 import type { Section } from "@/lib/admin/catalogue-form";
 import { load } from "@/lib/admin/form";
-import { categoryCount, categoryHref } from "@/lib/admin/list-rows";
+import { categoryCount, categoryHref, kioskGap } from "@/lib/admin/list-rows";
 import { asOwner } from "@/lib/admin/session";
 import { coreApi } from "@/lib/core/client";
 
@@ -73,6 +73,7 @@ async function SectionList({ searchParams }: Pick<PageProps<"/admin/categorias">
           const image = images.get(imageOf(section.links) ?? "");
           const inMenus = menusOf(section);
           const inside = parentsOf(section);
+          const gap = kioskGap(catalogue, section);
           return (
             <li key={section.id} className="flex items-center gap-3 py-2 pr-3 pl-2 sm:gap-4 sm:pr-5 sm:pl-3">
               <Link
@@ -97,6 +98,7 @@ async function SectionList({ searchParams }: Pick<PageProps<"/admin/categorias">
                       </span>
                     ))}
                     {inMenus.length === 0 && inside.length === 0 && <Badge tone="danger">Fora do cardápio</Badge>}
+                    {gap && <Badge tone="danger">{gap}</Badge>}
                     {(section.availableHours?.length ?? 0) > 0 && <Badge tone="warn">Com horário</Badge>}
                   </span>
                 </span>

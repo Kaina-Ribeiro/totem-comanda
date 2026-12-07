@@ -57,6 +57,29 @@ export function categoryCount(catalogue: Pick<Catalogue, "items">, section: Sect
   return parts.length ? parts.join(" · ") : "Vazia";
 }
 
+/**
+ * Why the kiosk leaves a category out, as its badge: hidden ("Mostrar no totem"
+ * off), or nothing to show (no product, and no subcategory that shows). A
+ * product sold out still shows, greyed out, so it does not count here. Mirrors
+ * the kiosk's `readSection` (`lib/kiosk/menu-graph.ts`); hours are left out,
+ * because outside them it comes back by itself.
+ */
+export function kioskGap(catalogue: Pick<Catalogue, "sections" | "items">, section: Section): string | null {
+  if (section.available === false) return "Some do totem: oculta";
+  const sections = new Map(catalogue.sections.map((s) => [s.id, s]));
+  const items = new Set(catalogue.items.map((i) => `${i.type}:${i.id}`));
+  const shows = (s: Section, seen: Set<string>): boolean => {
+    if (s.available === false || seen.has(s.id)) return false;
+    const inside = new Set(seen).add(s.id);
+    return s.links.some((l) => {
+      if (l.type !== "CATEGORY") return items.has(`${l.type}:${l.id}`);
+      const child = sections.get(l.id);
+      return child !== undefined && shows(child, inside);
+    });
+  };
+  return shows(section, new Set()) ? null : "Some do totem: vazia";
+}
+
 /** A category as a row: of a menu (`kind` "Categoria") or inside another ("Subcategoria"). */
 export function categoryRow(
   catalogue: Rows,
@@ -71,7 +94,8 @@ export function categoryRow(
     kind: section ? (kind === "Categoria" ? "" : `${kind} · `) + categoryCount(catalogue, section) : kind,
     imageUrl: section ? photoOf(catalogue, section.links) : null,
     price: null,
-    unavailable: section?.available === false,
+    unavailable: false,
+    warning: section ? kioskGap(catalogue, section) : null,
     groups: [],
     href: section ? categoryHref(section.id, { menuId }) : null,
     hrefLabel: "Abrir categoria",

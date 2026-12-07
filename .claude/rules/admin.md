@@ -44,6 +44,9 @@ paths:
   count its search as an unsaved edit. Readers keep the saved links when a form posts no link rows
   (`readItem`, `readMenu`, `readSwapSell`). No loose "← Itens" links: a `Breadcrumb` or a
   secondary button.
+  A category the kiosk leaves out carries a red badge from `kioskGap()` (`lib/admin/list-rows.ts`,
+  COM-193): "Some do totem: oculta" or "…: vazia" (no product, no subcategory that shows). A sold-out
+  product still shows on the kiosk, greyed out, so "todos esgotados" is not a gap; hours are left out.
 - Menu editor search and fields (COM-188): `Picker` (`components/admin/picker.tsx`) is the searchable
   pick. With `name` it posts its chips with the form ("✕" takes one out; the form's "Descartar" puts
   the saved ones back); with `onPick` it saves one pick at once (a category's contents). `OptionRows`

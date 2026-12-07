@@ -20,6 +20,8 @@ export type ListRow = {
   /** "R$ 9,50" or "a partir de R$ 7,00"; null when it has no price. */
   price: string | null;
   unavailable: boolean;
+  /** A red badge in place of "Indisponível": a category the kiosk leaves out ("Some do totem: vazia"). */
+  warning?: string | null;
   /** Chips after the kind: an item's option groups. */
   groups: string[];
   /** Its page, or null. */
@@ -231,8 +233,10 @@ function RowBody({ row }: { row: ListRow }) {
     <>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className="line-clamp-2 min-w-0 font-semibold break-words">{row.name}</span>
-        {row.unavailable && (
-          <span className="rounded-full bg-danger-bg px-2 py-0.5 text-[11px] font-bold text-danger">Indisponível</span>
+        {(row.warning || row.unavailable) && (
+          <span className="rounded-full bg-danger-bg px-2 py-0.5 text-[11px] font-bold text-danger">
+            {row.warning || "Indisponível"}
+          </span>
         )}
       </span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
