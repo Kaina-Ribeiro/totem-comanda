@@ -9,6 +9,7 @@ import {
 } from "@/components/admin/catalogue-fields";
 import { type ContentRow, SectionContents } from "@/components/admin/section-contents";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
+import { ScrollHere } from "@/components/admin/scroll-here";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
 import { Badge, Card, LoadError, PageHeader, Switch } from "@/components/admin/ui";
 import {
@@ -41,7 +42,7 @@ async function saveSection(_: FormState, form: FormData): Promise<FormState> {
   });
 }
 
-export default function SectionsPage() {
+export default function SectionsPage({ searchParams }: PageProps<"/admin/categorias">) {
   return (
     <>
       <PageHeader
@@ -49,13 +50,15 @@ export default function SectionsPage() {
         description="Categorias guardam itens e outras categorias. Um cardápio mostra as categorias de cima; as de dentro aparecem ao tocar."
       />
       <Streamed fallback={<FormSkeleton cards={3} fields={3} />}>
-        <SectionList />
+        <SectionList searchParams={searchParams} />
       </Streamed>
     </>
   );
 }
 
-async function SectionList() {
+async function SectionList({ searchParams }: Pick<PageProps<"/admin/categorias">, "searchParams">) {
+  // `?abrir=<id>` opens that category, for the links on an item's page (COM-191).
+  const { abrir } = await searchParams;
   const loaded = await load(() =>
     Promise.all([loadCatalogue(), asOwner((headers) => coreApi().GET("/v2/admin/menus", { headers }))]),
   );
@@ -74,7 +77,13 @@ async function SectionList() {
     <>
       <div className="flex flex-col gap-3">
         {sections.map((section) => (
-          <SectionCard key={section.id} section={section} catalogue={catalogue} where={parents("CATEGORY", section.id)} />
+          <SectionCard
+            key={section.id}
+            section={section}
+            catalogue={catalogue}
+            where={parents("CATEGORY", section.id)}
+            open={abrir === section.id}
+          />
         ))}
       </div>
       <Card>
@@ -144,12 +153,23 @@ function contentRow(link: Link, catalogue: Catalogue): ContentRow {
   };
 }
 
-function SectionCard({ section, catalogue, where }: { section: Section; catalogue: Catalogue; where: string[] }) {
+function SectionCard({
+  section,
+  catalogue,
+  where,
+  open,
+}: {
+  section: Section;
+  catalogue: Catalogue;
+  where: string[];
+  open: boolean;
+}) {
   const contents = section.links.filter((l) => l.type !== "IMAGE");
   const products = contents.filter((l) => l.type !== "CATEGORY").length;
   const subsections = contents.length - products;
   return (
-    <details id={section.id} className="group scroll-mt-4 rounded-[14px] border border-line bg-surface">
+    <details id={section.id} open={open} className="group scroll-mt-4 rounded-[14px] border border-line bg-surface">
+      {open && <ScrollHere />}
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-5 py-4 [&::-webkit-details-marker]:hidden">
         <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0 fill-none stroke-current stroke-2 text-muted transition-transform group-open:rotate-90"><path d="M9 6l6 6-6 6" /></svg>
         <span className="text-lg font-bold tracking-[-0.01em]">{section.name}</span>
