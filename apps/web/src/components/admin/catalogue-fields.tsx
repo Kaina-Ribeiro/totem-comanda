@@ -1,7 +1,4 @@
-import Image from "next/image";
 import Link from "next/link";
-
-import { deleteEntity } from "@/app/admin/(panel)/catalogue-actions";
 
 import { ANVISA_ALLERGENS, type Allergen, OTHER_ALLERGENS } from "@/lib/admin/allergens";
 import {
@@ -13,11 +10,12 @@ import {
   type Link as EntityLink,
 } from "@/lib/admin/catalogue-form";
 
-import { ActionForm, SubmitButton } from "./form";
+import { type Picture, PhotoField } from "./photo-field";
 import { Checkbox, Field, inputClass, Select } from "./ui";
 
-// Server-rendered fields shared by the v2 menu editor (COM-147). No client
-// code: every field posts with its form and is read by lib/admin/catalogue-form.
+// Fields shared by the v2 menu editor (COM-147): every field posts with its
+// form and is read by lib/admin/catalogue-form. The photo and the delete
+// button are client components (COM-187).
 
 export const TYPE_LABEL: Partial<Record<EntityType, string>> = {
   CATEGORY: "Categoria",
@@ -211,37 +209,11 @@ export function HoursFields({
   );
 }
 
-export type Picture = { id: string; url: string; name: string; altText?: string | null };
+export type { Picture } from "./photo-field";
 
-/** The picture: keep one already uploaded, pick another, upload a new one, or none. */
+/** The picture: upload, pick one already sent, or none (COM-187: `PhotoField`). */
 export function ImageField({ current, images }: { current: string | null; images: Picture[] }) {
-  const shown = images.find((i) => i.id === current);
-  return (
-    <Field label="Foto" hint="JPEG ou PNG. Foto grande é reduzida ao salvar. Uma foto nova substitui a escolhida.">
-      <div className="flex items-center gap-3">
-        <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-wheat">
-          {shown && <Image src={shown.url} alt={shown.altText ?? ""} fill sizes="64px" className="object-cover" />}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <Select name="image" defaultValue={current ?? ""} aria-label="Foto escolhida">
-            <option value="">Sem foto</option>
-            {images.map((image) => (
-              <option key={image.id} value={image.id}>
-                {image.altText || image.name}
-              </option>
-            ))}
-          </Select>
-          <input
-            name="imageFile"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            aria-label="Enviar foto nova"
-            className="text-sm"
-          />
-        </div>
-      </div>
-    </Field>
-  );
+  return <PhotoField current={current} images={images} />;
 }
 
 /** Checkboxes posting `name` once per ticked value. */
@@ -319,31 +291,7 @@ export function AllergenFields({
   );
 }
 
-/** "Apagar" for one entity; Go refuses while something links it, and says what. */
-export function DeleteButton({
-  kind,
-  id,
-  label,
-  then = "",
-}: {
-  kind: "section" | "item" | "group" | "swapSell" | "badge" | "coupon" | "menu";
-  id: string;
-  label: string;
-  then?: string;
-}) {
-  return (
-    <ActionForm action={deleteEntity} className="flex flex-col gap-2">
-      <input type="hidden" name="kind" value={kind} />
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="then" value={then} />
-      <div>
-        <SubmitButton variant="danger" pendingLabel="Apagando…">
-          {label}
-        </SubmitButton>
-      </div>
-    </ActionForm>
-  );
-}
+export { DeleteButton } from "./delete-button";
 
 const reais = (value: number | null | undefined) => (value == null ? "" : value.toFixed(2).replace(".", ","));
 

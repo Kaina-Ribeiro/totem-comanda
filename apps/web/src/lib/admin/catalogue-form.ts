@@ -168,7 +168,36 @@ export function readSection(form: FormData, current: Section | null): Section {
     translations,
     available: checked(form, "available"),
     availableHours: checked(form, "hours.on") ? readHours(form) : [],
-    links: [...imageLink(form), ...withoutImages(readLinks(form, "links"))],
+    // The category page edits its contents apart (COM-187): a form without
+    // content rows keeps them.
+    links: [
+      ...imageLink(form),
+      ...withoutImages(hasRows(form, "links") ? readLinks(form, "links") : (current?.links ?? [])),
+    ],
+  };
+}
+
+const hasRows = (form: FormData, prefix: string) => [...form.keys()].some((k) => k.startsWith(`${prefix}.`));
+
+/**
+ * The category with these contents, in this order (COM-187): its picture is
+ * kept; pictures, unknown kinds, the category itself and repeats are dropped.
+ */
+export function withContents(current: Section, contents: ReadonlyArray<{ type: string; id: string }>): Section {
+  const seen = new Set<string>();
+  const kept = contents.filter((l) => {
+    const key = `${l.type}:${l.id}`;
+    if (!l.id || l.type === "IMAGE" || !ENTITY_TYPES.has(l.type) || seen.has(key)) return false;
+    if (l.type === "CATEGORY" && l.id === current.id) return false;
+    seen.add(key);
+    return true;
+  });
+  return {
+    ...current,
+    links: [
+      ...current.links.filter((l) => l.type === "IMAGE"),
+      ...kept.map((l) => ({ type: l.type as EntityType, id: l.id })),
+    ],
   };
 }
 

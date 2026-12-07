@@ -116,7 +116,7 @@ function BadgeCard({ badge }: { badge: Badge | null }) {
           <SubmitButton>{badge ? "Salvar selo" : "Criar selo"}</SubmitButton>
         </div>
       </ActionForm>
-      {badge && <DeleteButton kind="badge" id={badge.id} label="Apagar selo" />}
+      {badge && <DeleteButton kind="badge" id={badge.id} name={badge.name} label="Apagar selo" />}
     </Card>
   );
 }
@@ -156,7 +156,7 @@ function SwapCard({ swap, catalogue }: { swap: SwapSell | null; catalogue: Catal
           <SubmitButton>{swap ? "Salvar oferta" : "Criar oferta"}</SubmitButton>
         </div>
       </ActionForm>
-      {swap && <DeleteButton kind="swapSell" id={swap.id} label="Apagar oferta" />}
+      {swap && <DeleteButton kind="swapSell" id={swap.id} name={swap.name} label="Apagar oferta" />}
     </Card>
   );
 }

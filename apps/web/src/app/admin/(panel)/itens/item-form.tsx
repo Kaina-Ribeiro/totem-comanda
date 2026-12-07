@@ -146,7 +146,7 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
   const optionItem = item as Item;
   return (
     <>
-      <ActionForm action={saveItem} className="flex flex-col gap-6">
+      <ActionForm action={saveItem} saveBar="Salvar item" className="flex flex-col gap-6">
         <input type="hidden" name="itemId" value={item.id} />
         <Card className="flex flex-col gap-4">
           <h2 className="text-lg font-bold tracking-[-0.01em]">Textos</h2>
@@ -256,13 +256,9 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
         <Card>
           <ImageField current={imageOf(item.links)} images={catalogue.images} />
         </Card>
-
-        <div>
-          <SubmitButton>Salvar item</SubmitButton>
-        </div>
       </ActionForm>
 
-      <DeleteButton kind="item" id={item.id} label="Apagar item" then="/admin/itens" />
+      <DeleteButton kind="item" id={item.id} name={item.name} label="Apagar item" then="/admin/itens" />
     </>
   );
 }
