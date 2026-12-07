@@ -153,8 +153,11 @@ export function OptionRows({
                         <input type="checkbox" name={`${p}remove`} className="size-4 accent-[#a3472f]" />
                         Tirar daqui
                       </label>
-                      <Link href={`/admin/itens/${encodeURIComponent(option.id)}`} className="text-sm font-bold text-detail-text">
-                        Alergênicos e mais →
+                      <Link
+                        href={`/admin/itens/${encodeURIComponent(option.id)}`}
+                        className="flex h-9 items-center rounded-[10px] border border-line bg-surface px-3 text-sm font-bold text-ink transition-colors hover:bg-hover"
+                      >
+                        Alergênicos e mais
                       </Link>
                     </>
                   ) : (

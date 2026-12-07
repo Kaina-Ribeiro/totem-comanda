@@ -16,6 +16,9 @@ import {
   readSwapSell,
   readTexts,
   withContents,
+  withGroups,
+  withProducts,
+  withRoot,
 } from "./catalogue-form";
 
 const form = (fields: Record<string, string | string[]>) => {
@@ -422,5 +425,75 @@ describe("readDiscountRule (Review Focus 5)", () => {
       maxDiscount: 15,
       maxUses: 50,
     });
+  });
+});
+
+describe("lists edited apart from their forms (COM-192)", () => {
+  const noRows = (extra: Record<string, string> = {}) => form({ "name.pt": "Hambúrguer clássico", price: "9,50", ...extra });
+  const sized = {
+    ...burger,
+    id: "CAFE",
+    type: "SIZED_ITEM",
+    links: [
+      { type: "IMAGE", id: "img-1" },
+      { type: "ITEM", id: "CAFE-P" },
+      { type: "MODIFIERS", id: "M-LEITE" },
+    ],
+  } as AdminItem;
+
+  it("readItem keeps the saved groups when the form posts no link rows", () => {
+    expect(readItem(noRows({ image: "img-2" }), burger).links).toEqual([
+      { type: "IMAGE", id: "img-2" },
+      { type: "MODIFIERS", id: "M-EXTRAS" },
+    ]);
+  });
+
+  it("readMenu and readSwapSell keep their links when the form posts none", () => {
+    const menu = { id: "mnu-1", name: "Manhã", root: [{ type: "CATEGORY" as const, id: "100" }], isActive: false, forcedUntil: null };
+    expect(readMenu(form({ "name.pt": "Manhã cedo" }), menu).root).toEqual([{ type: "CATEGORY", id: "100" }]);
+    const swap = { id: "troca-1", type: "SWAP_SELL" as const, name: "Turbine", links: [{ type: "ITEM" as const, id: "1003" }] };
+    expect(readSwapSell(form({ "name.pt": "Turbine" }), swap).links).toEqual([{ type: "ITEM", id: "1003" }]);
+  });
+
+  it("withRoot keeps categories in order, without repeats", () => {
+    const menu = { id: "mnu-1", name: "Manhã", root: [], isActive: true, forcedUntil: null };
+    expect(
+      withRoot(menu, [
+        { type: "CATEGORY", id: "200" },
+        { type: "ITEM", id: "1001" },
+        { type: "CATEGORY", id: "100" },
+        { type: "CATEGORY", id: "200" },
+      ]),
+    ).toEqual({ id: "mnu-1", name: "Manhã", translations: undefined, root: [{ type: "CATEGORY", id: "200" }, { type: "CATEGORY", id: "100" }] });
+  });
+
+  it("withGroups keeps the photo and sizes in front, takes only groups and swap sells, drops displayPrice", () => {
+    const item = withGroups(sized, [
+      { type: "SWAP_SELL", id: "troca-1" },
+      { type: "MODIFIERS", id: "M-ACUCAR" },
+      { type: "ITEM", id: "1001" },
+      { type: "IMAGE", id: "img-9" },
+    ]);
+    expect(item.links).toEqual([
+      { type: "IMAGE", id: "img-1" },
+      { type: "ITEM", id: "CAFE-P" },
+      { type: "SWAP_SELL", id: "troca-1" },
+      { type: "MODIFIERS", id: "M-ACUCAR" },
+    ]);
+    expect(item).not.toHaveProperty("displayPrice");
+  });
+
+  it("withProducts keeps only products", () => {
+    const swap = { id: "troca-1", type: "SWAP_SELL" as const, name: "Turbine", links: [] };
+    expect(
+      withProducts(swap, [
+        { type: "SIZED_ITEM", id: "CAFE" },
+        { type: "CATEGORY", id: "100" },
+        { type: "ITEM", id: "1003" },
+      ]).links,
+    ).toEqual([
+      { type: "SIZED_ITEM", id: "CAFE" },
+      { type: "ITEM", id: "1003" },
+    ]);
   });
 });
