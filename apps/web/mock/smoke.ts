@@ -156,6 +156,9 @@ async function main() {
   const o = { token: owner };
   const store = (await call("GET", "/v2/admin/store", 200, o)).body;
   await call("PUT", "/v2/admin/store", 200, { ...o, body: { ...store, locationName: "Padaria (smoke)" } });
+  const attract = { image: "/media/img-smoke.jpg", title: { "pt-BR": "O melhor\npastel.", en: "The best\npastel." }, body: { "pt-BR": "Sem fila." } };
+  await call("PUT", "/v2/admin/store", 200, { ...o, body: { ...store, attract } });
+  await call("PUT", "/v2/admin/store", 200, { ...o, body: { ...store, attract: null } });
   await call("PUT", "/v2/admin/store", 422, { ...o, body: { ...store, businessDayCutoff: "25:00" } });
   const form = new FormData();
   const png = Buffer.from(
