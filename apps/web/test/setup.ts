@@ -24,4 +24,6 @@ vi.mock("next/image", async () => {
 if (typeof window !== "undefined") {
   const { cleanup } = await import("@testing-library/react");
   afterEach(() => cleanup());
+  // jsdom lays nothing out, so it has no scrollIntoView; the kiosk's category rail calls it.
+  Element.prototype.scrollIntoView ??= () => {};
 }
