@@ -23,18 +23,16 @@ describe("journeyReducer (v2, dine-in only)", () => {
     expect(journey.basket).toEqual([{ ...pint, quantity: 2 }]);
   });
 
-  it("offers the swap sell first, then the cross-sells, until the guest turns them off", () => {
+  it("offers the swap sell first, then the cross-sells; 'Não, obrigado' skips them for that product only", () => {
     const added = journeyAt({ type: "addLine", line: burger });
     expect(added.offer).toEqual({ kind: "swap", guid: burger.guid, productId: "1001" });
     const kept = journeyReducer(added, { type: "swapDone" });
     expect(kept.offer).toEqual({ kind: "crossSell", productId: "1001" });
     const off = journeyReducer(kept, { type: "crossSellDismissed" });
     expect(off.offer).toBeNull();
-    expect(journeyReducer(off, { type: "addLine", line: { ...burger, guid: "b2", picks: [{ groupKey: "1001/M-EXTRAS", optionId: "X-CHEESE", quantity: 1 }] } }).offer).toEqual({
-      kind: "swap",
-      guid: "b2",
-      productId: "1001",
-    });
+    const next = journeyReducer(off, { type: "addLine", line: { ...burger, guid: "b2", picks: [{ groupKey: "1001/M-EXTRAS", optionId: "X-CHEESE", quantity: 1 }] } });
+    expect(next.offer).toEqual({ kind: "swap", guid: "b2", productId: "1001" });
+    expect(journeyReducer(next, { type: "swapDone" }).offer).toEqual({ kind: "crossSell", productId: "1001" });
   });
 
   it("a taken swap replaces the line and goes on to cross-sells", () => {
@@ -44,9 +42,12 @@ describe("journeyReducer (v2, dine-in only)", () => {
     expect(swapped.offer).toBeNull(); // 1003 has no cross-sells
   });
 
-  it("does not suggest a cross-sell already in the basket", () => {
-    const journey = journeyAt({ type: "addLine", line: line("2001") }, { type: "addLine", line: burger }, { type: "swapDone" });
-    expect(journey.offer).toBeNull();
+  it("suggests a cross-sell already in the basket again, and taking it adds one more", () => {
+    const first = journeyAt({ type: "addLine", line: burger }, { type: "swapDone" }, { type: "crossSellAccepted", lines: [line("2001")] });
+    const second = journeyReducer(journeyReducer(first, { type: "addLine", line: { ...burger, guid: "b2" } }), { type: "swapDone" });
+    expect(second.offer).toEqual({ kind: "crossSell", productId: "1001" });
+    const taken = journeyReducer(second, { type: "crossSellAccepted", lines: [{ ...line("2001"), guid: "c2" }] });
+    expect(taken.basket.find((l) => l.productId === "2001")?.quantity).toBe(2);
   });
 
   it("keeps Go's totals only for the basket they priced, and Go's basket id always", () => {

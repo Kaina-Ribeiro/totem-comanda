@@ -237,7 +237,6 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
         <CrossSellSheet
           menu={journey.menu}
           productId={journey.offer.productId}
-          basket={journey.basket}
           strings={strings}
           onAccept={(lines) => dispatch({ type: "crossSellAccepted", lines })}
           onChoose={(product) => dispatch({ type: "openItem", productId: product.id })}

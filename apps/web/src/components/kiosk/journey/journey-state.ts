@@ -29,7 +29,6 @@ export type Journey = {
   checkout: { key: string; orderKey: string } | null;
   /** What to offer after an add: the product's swap sell, then its cross-sells. */
   offer: { kind: "swap"; guid: string; productId: string } | { kind: "crossSell"; productId: string } | null;
-  crossSellOff: boolean;
   /** The placed order: its number comes from Go. */
   placed: SubmitOrderResponse | null;
 };
@@ -85,7 +84,6 @@ export function initialJourney(language: Language): Journey {
     totals: null,
     checkout: null,
     offer: null,
-    crossSellOff: false,
     placed: null,
   };
 }
@@ -149,7 +147,7 @@ export function journeyReducer(state: Journey, action: JourneyAction): Journey {
     case "crossSellAccepted":
       return { ...state, offer: null, basket: action.lines.reduce(addOrMerge, state.basket) };
     case "crossSellDismissed":
-      return { ...state, offer: null, crossSellOff: true };
+      return { ...state, offer: null };
     case "openBasket":
       return state.basket.length > 0 ? { ...state, phase: "basket", offer: null } : state;
     case "openMenu":
@@ -229,13 +227,14 @@ function withOffer(state: Journey, line: BasketLine): Journey {
   return { ...state, offer: crossSellOffer(state, line.productId) };
 }
 
-/** Cross-sells of `productId` worth showing: some available and not in the basket already. */
+/**
+ * Cross-sells of `productId` worth showing: some available. One already in the
+ * basket is offered again (each guest orders their own drink); taking it adds one.
+ */
 function crossSellOffer(state: Journey, productId: string): Journey["offer"] {
-  if (state.crossSellOff || !state.menu) return null;
+  if (!state.menu) return null;
   const ids = findProduct(state.menu, productId)?.crossSellIds ?? [];
-  const offered = ids.filter(
-    (id) => findProduct(state.menu!, id)?.available && !state.basket.some((line) => line.productId === id),
-  );
+  const offered = ids.filter((id) => findProduct(state.menu!, id)?.available);
   return offered.length > 0 ? { kind: "crossSell", productId } : null;
 }
 

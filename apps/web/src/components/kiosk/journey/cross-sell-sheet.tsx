@@ -13,12 +13,12 @@ import { Photo } from "./photo";
  * "Que tal acompanhar?" after a product is added (`crossSellIds`). Not drawn
  * in the prototype: a sheet in the 09-Cpf style. Products that need no choice
  * toggle and go in together; one that needs a choice (a size) opens the
- * builder. "Não, obrigado" stops suggestions for this journey.
+ * builder. "Não, obrigado" skips them for this product only. A product already
+ * in the basket is offered too: taking it adds one more.
  */
 export function CrossSellSheet({
   menu,
   productId,
-  basket,
   strings,
   onAccept,
   onChoose,
@@ -26,7 +26,6 @@ export function CrossSellSheet({
 }: {
   menu: KioskMenu;
   productId: string;
-  basket: BasketLine[];
   strings: Strings;
   onAccept: (lines: BasketLine[]) => void;
   onChoose: (product: Product) => void;
@@ -35,7 +34,7 @@ export function CrossSellSheet({
   const [picked, setPicked] = useState<string[]>([]);
   const products = (findProduct(menu, productId)?.crossSellIds ?? [])
     .map((id) => findProduct(menu, id))
-    .filter((p): p is Product => !!p && p.available && !basket.some((line) => line.productId === p.id));
+    .filter((p): p is Product => !!p && p.available);
   if (products.length === 0) return null;
 
   const ready = (p: Product) => canAdd(p, initialDraft(p));
