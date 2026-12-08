@@ -5,7 +5,7 @@
 source of truth: the TypeScript types and the Java server interface are both generated from it, so
 neither side can drift without the build noticing.
 
-Version `2.1.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
+Version `2.2.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
 `docs/v2-research/MODELS.md` (the "v2" models of `lib-pos-integration`): same schema names without
 the Java `I` prefix, same JSON field names and types.
 
@@ -149,6 +149,9 @@ What the contract expects from the implementation:
   kitchen moves it like a paid one (`PLACED` → `PREPARING` or `READY`), `listKitchenOrders` (`open`)
   and `closeKitchenDay` include it, and the stream announces it with `order.paid`. A table order
   cannot be cancelled (`cancelOrder` answers `409 INVALID_STATUS_TRANSITION`).
+- **Opening screen** (`attract`, 2.2.0): `replaceStore` saves it as sent and `getStore` and the
+  device config return it; `null` clears it. The photo is an uploaded `MediaAsset.url`, so a new
+  photo has a new address. The Core API checks nothing else in it.
 - **Store pace**: one per store. PAUSED sets `atCapacityMode` on every kiosk until `pausedUntil`,
   then the Core API returns to NORMAL by itself and sends `store.pace_changed`. The wait time on the
   success screen is the owner's minutes for NORMAL or BUSY.

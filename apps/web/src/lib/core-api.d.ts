@@ -1540,6 +1540,7 @@ export interface components {
             hours?: components["schemas"]["Hours"][];
             /** @description Address of the store logo (an uploaded `MediaAsset.url`). */
             logo?: string | null;
+            attract?: components["schemas"]["AttractScreen"];
             /** @description Languages the kiosk offers. */
             languages: components["schemas"]["LanguageCode"][];
             defaultLanguage: components["schemas"]["LanguageCode"];
@@ -1561,6 +1562,46 @@ export interface components {
              */
             businessDayCutoff: string;
         };
+        /**
+         * @description The kiosk's opening screen ("Tela de abertura"), in the store settings (`attract`),
+         *     edited in the back office and saved by `replaceStore` as sent. `null` or left out: the
+         *     kiosk's own photo and phrases. Each field left out (the photo also `null`) keeps the
+         *     kiosk's own: the photo bundled with the app and its phrases. A text with no `en` shows
+         *     the kiosk's own English phrase on the English screen. The "Toque para começar" button
+         *     is not editable.
+         */
+        AttractScreen: {
+            /**
+             * @description Address of the cover photo, portrait 1080x1920 (an uploaded `MediaAsset.url`). Every
+             *     upload gets a new address, so a new photo is never held by a cache.
+             * @example /media/img-3f9a1c2e.jpg
+             */
+            image?: string | null;
+            /**
+             * @description The line under the store name, at the top.
+             * @example {
+             *       "pt-BR": "Pastéis, lanches e salgados",
+             *       "en": "Pastéis, sandwiches and snacks"
+             *     }
+             */
+            tagline?: components["schemas"]["LocalizedText"];
+            /**
+             * @description The large title. A line break (`\n`) starts a new line.
+             * @example {
+             *       "pt-BR": "O melhor pastel\nda cidade.",
+             *       "en": "The best pastel\nin town."
+             *     }
+             */
+            title?: components["schemas"]["LocalizedText"];
+            /**
+             * @description The phrase under the title.
+             * @example {
+             *       "pt-BR": "Escolha aqui e retire no balcão, sem fila.",
+             *       "en": "Order here and collect at the counter, no queue."
+             *     }
+             */
+            body?: components["schemas"]["LocalizedText"];
+        } | null;
         /** @description MODELS 9.10. Day `1` Sunday … `7` Saturday; times `HH:mm:ss.SSS`. */
         Hours: {
             day: number;
