@@ -41,6 +41,16 @@ describe("MenuScreen (v2)", () => {
     expect(on.onOpenProduct).toHaveBeenCalledTimes(1);
   });
 
+  it("scrolls the rail and keeps the picked category in view", () => {
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    renderMenu(journeyAt({ type: "pickSection", sectionId: "200" }));
+    const rail = screen.getByRole("navigation", { name: "Categorias" });
+    expect(rail.className).toContain("overflow-y-auto");
+    expect(within(rail).getAllByRole("button").every((b) => b.className.includes("shrink-0"))).toBe(true);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(within(rail).getByRole("button", { name: "Bebidas" }));
+  });
+
   it("uses Go's displayPrice as 'A partir de'", () => {
     renderMenu(journeyAt({ type: "pickSection", sectionId: "200" }));
     expect(screen.getByText(/^A partir de R\$\s2,50$/)).toBeTruthy();

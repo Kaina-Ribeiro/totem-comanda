@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+
 import { formatMoney } from "@/lib/format/money";
 import { basketUnits } from "@/lib/kiosk/basket";
 import type { Badge, Product, Section } from "@/lib/kiosk/menu-graph";
@@ -55,6 +57,21 @@ export function MenuScreen({
   const units = basketUnits(journey.basket);
   const totals = currentTotals(journey);
   const shown = totals?.total ?? lastTotal(journey);
+  const rail = useRef<HTMLElement>(null);
+  const picked = useRef<HTMLButtonElement>(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+
+  function checkMoreBelow() {
+    const el = rail.current;
+    if (el) setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 1);
+  }
+
+  // A long menu (16+ categories) runs past the screen: the rail scrolls, and
+  // the picked category is always brought into view.
+  useEffect(() => {
+    picked.current?.scrollIntoView({ block: "nearest" });
+    checkMoreBelow();
+  }, [sectionIndex]);
 
   return (
     <div className="flex h-full flex-col bg-ground text-ink">
@@ -75,25 +92,40 @@ export function MenuScreen({
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Categorias" className="flex w-[312px] shrink-0 flex-col gap-[9px] pt-3 pr-[18px] pl-[30px]">
-          {sections.map((s, index) => {
-            const on = index === sectionIndex;
-            const sTint = TINTS[index % TINTS.length];
-            return (
-              <button
-                key={s.id}
-                onClick={() => onPickSection(s.id)}
-                aria-pressed={on}
-                className={`flex min-h-[108px] w-full items-center gap-[18px] rounded-[27px] px-[21px] text-left text-[29px] ${
-                  on ? "bg-accent font-extrabold text-on-accent" : "font-semibold text-muted"
-                }`}
-              >
-                <span className={`size-[15px] shrink-0 rounded-full ${sTint} shadow-[inset_0_0_0_1.5px_rgba(43,33,28,0.15)]`} />
-                <span>{s.name}</span>
-              </button>
-            );
-          })}
-        </nav>
+        <div className="relative flex w-[312px] shrink-0 flex-col">
+          <nav
+            ref={rail}
+            onScroll={checkMoreBelow}
+            aria-label="Categorias"
+            className="flex min-h-0 flex-1 flex-col gap-[9px] overflow-y-auto overscroll-contain pt-3 pr-[18px] pb-[30px] pl-[30px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {sections.map((s, index) => {
+              const on = index === sectionIndex;
+              const sTint = TINTS[index % TINTS.length];
+              return (
+                <button
+                  key={s.id}
+                  ref={on ? picked : undefined}
+                  onClick={() => onPickSection(s.id)}
+                  aria-pressed={on}
+                  className={`flex min-h-[108px] w-full shrink-0 items-center gap-[18px] rounded-[27px] px-[21px] py-[18px] text-left text-[29px] leading-[1.15] ${
+                    on ? "bg-accent font-extrabold text-on-accent" : "font-semibold text-muted"
+                  }`}
+                >
+                  <span className={`size-[15px] shrink-0 rounded-full ${sTint} shadow-[inset_0_0_0_1.5px_rgba(43,33,28,0.15)]`} />
+                  <span>{s.name}</span>
+                </button>
+              );
+            })}
+          </nav>
+          {/* The rail goes on below: a fade over the next button hints at it. */}
+          <div
+            aria-hidden
+            className={`pointer-events-none absolute inset-x-0 bottom-0 h-[90px] bg-linear-to-t from-ground/90 to-transparent transition-opacity ${
+              moreBelow ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        </div>
 
         <main className="flex min-w-0 flex-1 flex-col gap-9 overflow-y-auto rounded-tl-[48px] bg-surface pt-12 pr-[42px] pb-12 pl-12">
           <div className="flex items-baseline justify-between gap-6">
