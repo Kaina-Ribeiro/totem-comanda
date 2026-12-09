@@ -38,3 +38,10 @@ chave ligada e desligada. Não corrigido.
 
 "Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em
 uso o servidor recusa; o que está solto some na hora. Visto em 2 dez 2026, na COM-184. Não corrigido.
+
+## Tech Debt: totem na Orange Pi ainda sem teste de pedido, cozinha e offline
+
+O kit de `infra/kiosk` rodou na Orange Pi 4 Pro em 9 dez 2026 (boot, toque, rolagem, GPU e reboot
+conferidos). Faltam os itens da seção 7 do `infra/kiosk/README.md`: um pedido completo, ele na tela
+da cozinha, a tela offline, o FPS da rolagem e a memória depois de 1 h. Relacionado: COM-11, COM-200.
+Não corrigido.

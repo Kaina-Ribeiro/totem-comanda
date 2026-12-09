@@ -60,8 +60,9 @@ if [ "$DISPLAY_SERVER" = "xorg" ]; then
     exec chromium --window-position=0,0 --window-size="${size:-1080,1920}" "$@"
   '
   while true; do
+    # Same restart and journal as with Cage below.
     ROTATE="${ROTATE:-0}" xinit /bin/sh -c "$inner" chromium "${chromium_args[@]}" "$KIOSK_URL" \
-      -- :0 vt1 -keeptty -nocursor -nolisten tcp
+      -- :0 vt1 -keeptty -nocursor -nolisten tcp 2>&1 | systemd-cat -t comanda-kiosk
     sleep 2
   done
 fi
@@ -79,7 +80,9 @@ inner='
 
 while true; do
   # A crash or a closed window brings Chromium back after 2 s; the guest never
-  # sees a desktop.
-  ROTATE="${ROTATE:-0}" cage -- sh -c "$inner" chromium "${chromium_args[@]}" "$KIOSK_URL"
+  # sees a desktop. What Cage and Chromium print goes to the journal, so a start
+  # that fails can be read over SSH: journalctl -t comanda-kiosk -b
+  ROTATE="${ROTATE:-0}" cage -- sh -c "$inner" chromium "${chromium_args[@]}" "$KIOSK_URL" 2>&1 |
+    systemd-cat -t comanda-kiosk
   sleep 2
 done
