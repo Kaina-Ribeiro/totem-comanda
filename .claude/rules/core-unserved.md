@@ -20,7 +20,7 @@ management and coupons (`docs/plans/core-api-first-version.md`). Left out of the
 hides their controls where `CORE_UNSERVED` names them (below).
 
 - What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
-  (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`,
+  (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`, `attract`,
   separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
   deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
   brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,

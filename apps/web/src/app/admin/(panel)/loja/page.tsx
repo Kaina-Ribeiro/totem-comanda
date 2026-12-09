@@ -36,10 +36,14 @@ async function saveStore(_: FormState, form: FormData): Promise<FormState> {
     const logo =
       (await uploadImageUrl(form, "logo")) ?? (checked(form, "removeLogo") ? null : (current.logo ?? null));
     // A new cover photo has a new address, so no cache on the kiosk keeps the old one.
-    const cover =
-      (await uploadImageUrl(form, "cover")) ??
-      (checked(form, "removeCover") ? null : (current.attract?.image ?? null));
-    const opening = readAttract(form, cover);
+    // A Core API that does not serve `attract` yet (COM-177) gets no field at all.
+    const opening = isServed("attract")
+      ? readAttract(
+          form,
+          (await uploadImageUrl(form, "cover")) ??
+            (checked(form, "removeCover") ? null : (current.attract?.image ?? null)),
+        )
+      : null;
     const languages: Language[] = checked(form, "english") ? ["pt-BR", "en"] : ["pt-BR"];
     const defaultLanguage =
       text(form, "defaultLanguage") === "en" && languages.includes("en") ? "en" : "pt-BR";
@@ -59,7 +63,7 @@ async function saveStore(_: FormState, form: FormData): Promise<FormState> {
       businessDayCutoff: cutoff,
       closedMessage: { title: localized("closedTitle"), description: localized("closedBody") },
       invoiceNotice: localized("invoice"),
-      attract: "attract" in opening ? opening.attract : null,
+      ...(opening && "attract" in opening ? { attract: opening.attract } : {}),
     };
     await asOwner((headers) => coreApi().PUT("/v2/admin/store", { headers, body }));
     // React resets the form after the action: re-render it with what was saved.
@@ -224,7 +228,7 @@ async function StoreForm() {
         </Field>
       </Card>
 
-      <AttractCard attract={r.attract ?? null} />
+      {isServed("attract") && <AttractCard attract={r.attract ?? null} />}
 
       <Card className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-1 sm:col-span-2">
