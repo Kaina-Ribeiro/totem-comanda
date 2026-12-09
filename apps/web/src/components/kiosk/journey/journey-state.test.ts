@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   currentTotals,
   currentTotalsFailure,
+  initialJourney,
+  type Journey,
   type JourneyAction,
   journeyReducer,
   lastTotal,
@@ -13,8 +15,10 @@ import { deepMenu, journeyAt, line, menu, pricedAt, strings, totals } from "./te
 const burger = line("1001");
 const pint = line("2010");
 
-describe("journeyReducer (v2, dine-in only)", () => {
-  it("goes from the tap straight to the menu: no order-type screen", () => {
+describe("journeyReducer (v2)", () => {
+  it("goes from the tap straight to the menu when take-out is not served: dine-in, no choice", () => {
+    const tapped = journeyReducer(initialJourney("pt-BR"), { type: "start" });
+    expect([tapped.phase, tapped.orderType]).toEqual(["starting", "DINEIN"]);
     expect(journeyAt().phase).toBe("menu");
   });
 
@@ -98,6 +102,99 @@ describe("journeyReducer (v2, dine-in only)", () => {
   });
 });
 
+describe("journeyReducer: take-out (COM-204)", () => {
+  const started: JourneyAction = {
+    type: "started",
+    orderNonce: "00000000-0000-4000-8000-000000000001",
+    journeyStartedTimestamp: null,
+    menu,
+    strings,
+  };
+  const play = (journey: Journey, ...actions: JourneyAction[]) => actions.reduce(journeyReducer, journey);
+  const chosen = (orderType: Journey["orderType"]) =>
+    play(initialJourney("pt-BR"), { type: "start", askOrderType: true }, { type: "pickOrderType", orderType }, started);
+  const switchTo = (orderType: Journey["orderType"]): JourneyAction => ({
+    type: "switchOrderType",
+    orderType,
+    menu,
+    strings,
+  });
+
+  it("starts as dine-in", () => {
+    expect(initialJourney("pt-BR").orderType).toBe("DINEIN");
+  });
+
+  it("the tap opens the choice, and the choice starts the journey with its type", () => {
+    const tapped = journeyReducer(initialJourney("pt-BR"), { type: "start", askOrderType: true });
+    expect(tapped.phase).toBe("orderType");
+    const picked = journeyReducer(tapped, { type: "pickOrderType", orderType: "TAKE_OUT" });
+    expect([picked.phase, picked.orderType]).toEqual(["starting", "TAKE_OUT"]);
+    expect(journeyReducer(picked, started).orderType).toBe("TAKE_OUT");
+  });
+
+  it("a type is picked only on the choice screen", () => {
+    const menuPhase = journeyAt();
+    expect(journeyReducer(menuPhase, { type: "pickOrderType", orderType: "TAKE_OUT" })).toBe(menuPhase);
+  });
+
+  it("a failed start, tried again, keeps the type picked", () => {
+    const failed = play(
+      initialJourney("pt-BR"),
+      { type: "start", askOrderType: true },
+      { type: "pickOrderType", orderType: "TAKE_OUT" },
+      { type: "startFailed" },
+    );
+    const again = journeyReducer(failed, { type: "start", askOrderType: true });
+    expect([again.phase, again.orderType]).toEqual(["starting", "TAKE_OUT"]);
+  });
+
+  it("a switch on the menu keeps the basket, the coupon and the trail, and changes totalsKey", () => {
+    const before = play(
+      chosen("DINEIN"),
+      { type: "addLine", line: pint },
+      { type: "crossSellDismissed" },
+      { type: "coupon", code: "BEMVINDO10" },
+      { type: "pickSection", sectionId: "100" },
+      { type: "openSubsection", sectionId: "110" },
+    );
+    const priced = journeyReducer(before, pricedAt(before, 5.2));
+    const switched = journeyReducer(priced, switchTo("TAKE_OUT"));
+    expect(switched.orderType).toBe("TAKE_OUT");
+    expect(switched.basket).toEqual(before.basket);
+    expect(switched.coupon).toBe("BEMVINDO10");
+    expect(switched.sectionPath).toEqual(["100", "110"]);
+    expect(totalsKey(switched)).not.toBe(totalsKey(priced));
+    // The dine-in totals are no longer current; the bar keeps the last total, greyed.
+    expect(currentTotals(switched)).toBeNull();
+    expect(lastTotal(switched)).toBe(5.2);
+  });
+
+  it("a switch on the basket screen stays on the basket", () => {
+    const onBasket = play(chosen("TAKE_OUT"), { type: "addLine", line: pint }, { type: "openBasket" });
+    const switched = journeyReducer(onBasket, switchTo("DINEIN"));
+    expect([switched.phase, switched.orderType]).toEqual(["basket", "DINEIN"]);
+  });
+
+  it("ignores a switch outside the menu and the basket: the type is fixed once checkout opens", () => {
+    const journey = journeyReducer(chosen("DINEIN"), { type: "addLine", line: pint });
+    const checkout = journeyReducer(journeyReducer(journey, pricedAt(journey, 5.2)), {
+      type: "openCheckout",
+      orderKey: "k1",
+    });
+    expect(checkout.phase).toBe("checkout");
+    expect(journeyReducer(checkout, switchTo("TAKE_OUT"))).toBe(checkout);
+    const item = journeyReducer(chosen("DINEIN"), { type: "openItem", productId: "2010" });
+    expect(journeyReducer(item, switchTo("TAKE_OUT"))).toBe(item);
+    const attract = initialJourney("pt-BR");
+    expect(journeyReducer(attract, switchTo("TAKE_OUT"))).toBe(attract);
+  });
+
+  it("reset goes back to dine-in", () => {
+    const takeOut = chosen("TAKE_OUT");
+    expect(journeyReducer(takeOut, { type: "reset", language: "pt-BR" }).orderType).toBe("DINEIN");
+  });
+});
+
 describe("journeyReducer: the section trail (subcategories, COM-202)", () => {
   const deep = (...actions: JourneyAction[]) =>
     journeyAt({ type: "relocalized", language: "pt-BR", menu: deepMenu, strings }, ...actions);
@@ -149,6 +246,19 @@ describe("journeyReducer: the section trail (subcategories, COM-202)", () => {
     const inside = journeyAt({ type: "pickSection", sectionId: "100" }, { type: "openSubsection", sectionId: "110" });
     const relocalized = journeyReducer(inside, { type: "relocalized", language: "en", menu, strings });
     expect(relocalized.sectionPath).toEqual(["100", "110"]);
+  });
+
+  it("keeps the trail across an order-type switch (same ids)", () => {
+    const inside = journeyAt({ type: "pickSection", sectionId: "100" }, { type: "openSubsection", sectionId: "110" });
+    const switched = journeyReducer(inside, { type: "switchOrderType", orderType: "TAKE_OUT", menu, strings });
+    expect(switched.sectionPath).toEqual(["100", "110"]);
+  });
+
+  it("cuts the trail on an order-type switch where a section left the menu", () => {
+    const inC = deep({ type: "openSubsection", sectionId: "B" }, { type: "openSubsection", sectionId: "C" });
+    const withoutB = { ...deepMenu, sections: [{ ...deepMenu.sections[0], sections: [] }, deepMenu.sections[1]] };
+    const switched = journeyReducer(inC, { type: "switchOrderType", orderType: "TAKE_OUT", menu: withoutB, strings });
+    expect(switched.sectionPath).toEqual(["A"]);
   });
 
   it("cuts the trail to the deepest level that still exists after a reload", () => {

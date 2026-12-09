@@ -6,7 +6,7 @@ import { type JourneyAction, journeyReducer } from "./journey-state";
 import { MenuScreen } from "./menu-screen";
 import { journeyAt, line, menu, menuWithSection, pricedAt, strings } from "./test-journey";
 
-function renderMenu(journey = journeyAt()) {
+function renderMenu(journey = journeyAt(), onSwitchOrderType?: () => void) {
   const on = { onOpenProduct: vi.fn(), onAddProduct: vi.fn(), onOpenSubsection: vi.fn(), onSectionBack: vi.fn() };
   render(
     <MenuScreen
@@ -17,6 +17,7 @@ function renderMenu(journey = journeyAt()) {
       {...on}
       onOpenBasket={vi.fn()}
       onCancel={vi.fn()}
+      onSwitchOrderType={onSwitchOrderType}
     />,
   );
   return on;
@@ -173,5 +174,27 @@ describe("MenuScreen: subcategories (COM-202)", () => {
     expect(screen.queryByRole("button", { name: strings["menu.back"] })).toBeNull();
     expect(screen.queryByRole("button", { name: /, \d+ opç/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Refrigerante de cola" })).toBeTruthy();
+  });
+});
+
+describe("MenuScreen: the order-type pill (take-out, COM-204)", () => {
+  it("shows 'Para comer aqui' as before, not tappable, when take-out is not served", () => {
+    renderMenu();
+    expect(screen.getByText(strings["menu.dineIn"])).toBeTruthy();
+    expect(screen.queryByRole("button", { name: new RegExp(strings["menu.switchType"]) })).toBeNull();
+  });
+
+  it("switches with one tap when take-out is served", () => {
+    const onSwitch = vi.fn();
+    renderMenu(journeyAt(), onSwitch);
+    const pill = screen.getByRole("button", { name: `${strings["menu.dineIn"]} ${strings["menu.switchType"]}` });
+    fireEvent.click(pill);
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says 'Para levar' on a take-out order", () => {
+    renderMenu({ ...journeyAt(), orderType: "TAKE_OUT" }, vi.fn());
+    expect(screen.getByRole("button", { name: `${strings["menu.takeOut"]} ${strings["menu.switchType"]}` })).toBeTruthy();
+    expect(screen.queryByText(strings["menu.dineIn"])).toBeNull();
   });
 });

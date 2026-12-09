@@ -7,6 +7,7 @@ import { format, type Strings } from "@/lib/kiosk/strings";
 
 import { ChevronLeft, ChevronRight, Close, Plus } from "../icons";
 import { currentTotals, type Journey, lastTotal } from "./journey-state";
+import { orderTypeLabel, OrderTypeSwitch } from "./order-type-screen";
 import { Photo } from "./photo";
 import { resolveTrail } from "./section-trail";
 
@@ -35,6 +36,7 @@ export function MenuScreen({
   onAddProduct,
   onOpenBasket,
   onCancel,
+  onSwitchOrderType,
 }: {
   brand: string;
   journey: Journey;
@@ -50,6 +52,8 @@ export function MenuScreen({
   onAddProduct: (product: Product) => void;
   onOpenBasket: () => void;
   onCancel: () => void;
+  /** The pill switches eat in / take away; absent while the Core API does not serve take-out. */
+  onSwitchOrderType?: () => void;
 }) {
   const sections = journey.menu!.sections;
   const trail = resolveTrail(journey.menu!, journey.sectionPath);
@@ -88,9 +92,13 @@ export function MenuScreen({
       <header className="flex shrink-0 items-center justify-between px-12 pt-[42px] pb-[30px]">
         <div className="flex items-center gap-[30px]">
           <div className="font-display text-[45px] font-medium">{brand}</div>
-          <span className="flex h-[72px] items-center rounded-full bg-surface px-[27px] text-[29.5px] font-bold">
-            {strings["menu.dineIn"]}
-          </span>
+          {onSwitchOrderType ? (
+            <OrderTypeSwitch orderType={journey.orderType} strings={strings} onSwitch={onSwitchOrderType} />
+          ) : (
+            <span className="flex h-[72px] items-center rounded-full bg-surface px-[27px] text-[29.5px] font-bold">
+              {orderTypeLabel(journey.orderType, strings)}
+            </span>
+          )}
         </div>
         <button
           onClick={onCancel}

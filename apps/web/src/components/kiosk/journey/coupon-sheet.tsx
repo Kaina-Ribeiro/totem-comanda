@@ -2,6 +2,7 @@ import { useState, useTransition } from "react";
 
 import { applyCoupon, type OrderItem } from "@/app/kiosk/actions";
 import type { ResultCode } from "@/lib/kiosk/core";
+import type { KioskOrderType } from "@/lib/kiosk/menu-graph";
 import { format, type Language, type Strings } from "@/lib/kiosk/strings";
 
 const ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
@@ -20,6 +21,7 @@ export function CouponSheet({
   basketId,
   items,
   language,
+  orderType,
   strings,
   onClose,
   onApplied,
@@ -28,6 +30,7 @@ export function CouponSheet({
   basketId: string;
   items: OrderItem[];
   language: Language;
+  orderType: KioskOrderType;
   strings: Strings;
   onClose: () => void;
   onApplied: (code: string) => void;
@@ -47,7 +50,7 @@ export function CouponSheet({
     setConfirmReplace(false);
     startChecking(async () => {
       // A Server Action that never reached the BFF (kiosk offline) is a failure too.
-      const result = await applyCoupon({ basketId, items, code, language }).catch(() => null);
+      const result = await applyCoupon({ basketId, items, code, language, orderType }).catch(() => null);
       if (result?.ok) onApplied(result.data.awards[0]?.id ?? code);
       else setError(result && !result.ok ? { code: result.code, detail: result.detail } : { code: "CORE_UNAVAILABLE" });
     });
