@@ -7,11 +7,14 @@ paths:
 
 # Where it stands and the release flow: how this repo applies it, deploy, setup
 
-**Where it stands (2 Dec 2026, `v0.9` in prod, no release open):** the kiosk, the kitchen screen, the back office and the
-BFF are built and run end to end against the stateful mock, on contract `2.1.0` (66 operations, all
-answered by the mock through Prism; `2.1.0` added tables and table orders, 28 Nov 2026). Prod has
-the pastelaria's look (COM-176), the large-type kitchen (COM-178) and table orders with the "Mesas"
-page (COM-179–181), and the menu editor fixes of COM-183–185; it sets no `CORE_UNSERVED`, so every control shows there, against the mock.
+**Where it stands (9 Dec 2026, `v0.10` going to prod):** the kiosk, the kitchen screen, the back office and the
+BFF are built and run end to end against the stateful mock, on contract `2.3.0` (2.2.0 added the
+store's opening screen, 2.3.0 take-out orders). Prod has the pastelaria's look (COM-176), the
+large-type kitchen (COM-178), table orders with "Mesas" (COM-179–181), and with `v0.10` the menu
+editor by hierarchy (COM-187–196), the opening screen (COM-197–199), the reconnect fixes (COM-201),
+subcategory tiles (COM-202) and take-out (COM-203–204); it sets no `CORE_UNSERVED`, so every control
+shows there, against the mock. **itodev is not in use** (Kai, 9 Dec 2026: "não estamos usando o
+itodev", deploy straight to prod; he may stop it): a prod deploy does not wait for an itodev pass.
 Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.md`) waits on Bruno.
 
 **How this repo applies it** (details and setup in `RELEASING.md`):

@@ -13,7 +13,7 @@ of the spec (juice packaging and take-out prices on itodev) waits for the Core A
 |:--|:--|:--|:--|:--|:--|
 | 1. Menu look and subcategory navigation | COM-202 | `feat/COM-202-kiosk-menu-subcategories` | 5.3, 5.4, 5.5, 5.6 | none | merged (#134) |
 | 2. Contract 2.3.0, mock, BFF, kitchen, back office | COM-203 | `feat/COM-203-contract-take-out` | 5.1, 5.2 (gate, BFF, menu reading, kitchen, back office, mock, docs) | none; merge needs Kai's yes (contract) | merged (#136) |
-| 3. Take-out on the kiosk journey | COM-204 | `feat/COM-204-kiosk-take-out` | 5.2 (journey state, choice screen, pill, strings) | phases 1 and 2 merged | PR open |
+| 3. Take-out on the kiosk journey | COM-204 | `feat/COM-204-kiosk-take-out` | 5.2 (journey state, choice screen, pill, strings) | phases 1 and 2 merged | merged (#138) |
 
 Phase 3's choice screen follows prototype `02-OrderType`'s layout in the shop's look, with the spec's
 labels ("Comer aqui" / "Para levar") and no card subtitles; Kai approved it from screenshots on
