@@ -47,11 +47,14 @@ address and no cache keeps the old one.
   reads `isServed("take-out")` and passes `takeOut` to `KioskJourney`), the tap opens
   `OrderTypeScreen` ("Onde você vai comer?", phase `orderType`, prototype 02-OrderType's layout);
   unserved, the tap starts dine-in as before. Every call that loads the menu or sends the basket
-  carries the journey's type, and `totalsKey` includes it.
+  carries the journey's type, and `totalsKey` includes it. The cards fill the screen under the tap,
+  so the choice ignores taps for its first 400 ms (`ORDER_TYPE_TAP_GUARD_MS`): a double tap on the
+  attract screen does not pick a type.
 - The pill (`OrderTypeSwitch`) on the menu and basket screens switches the type in one tap: the menu
   reloads (`switchLanguage(language, type)`, loading overlay), basket, coupon and trail stay, and the
   basket is re-priced. The reducer ignores `switchOrderType` outside menu and basket: the type is
-  fixed once checkout opens. Unserved, the pill is plain text, as before.
+  fixed once checkout opens. A switch that cannot load keeps type and menu and shows a retry notice
+  (`RetryNotice`, like a failed language change). Unserved, the pill is plain text, as before.
 
 ## Kiosk performance rules (the ARM board is the weakest part)
 
