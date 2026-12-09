@@ -36,6 +36,15 @@ describe("ItemScreen (v2 groups)", () => {
     ]);
   });
 
+  it("shows the description large and dark under the name (COM-202)", () => {
+    renderItem("1001");
+    const description = screen.getByText("Carne bovina, alface, tomate e molho da casa");
+    expect(description.className).toContain("text-[42px]");
+    expect(description.className).toContain("leading-[1.4]");
+    expect(description.classList.contains("text-ink")).toBe(true);
+    expect(description.classList.contains("text-muted")).toBe(false);
+  });
+
   it("asks for a size first and sends it as a pick; the button carries no total", async () => {
     const onSave = renderItem("2001");
     expect(add().disabled).toBe(true);

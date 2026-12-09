@@ -5,12 +5,10 @@ import { basketUnits } from "@/lib/kiosk/basket";
 import type { Badge, Product, Section } from "@/lib/kiosk/menu-graph";
 import { format, type Strings } from "@/lib/kiosk/strings";
 
-import { Close, Plus } from "../icons";
+import { ChevronLeft, ChevronRight, Close, Plus } from "../icons";
 import { currentTotals, type Journey, lastTotal } from "./journey-state";
 import { Photo } from "./photo";
-
-/** Pastel tints the prototype rotates through the categories (03-Menu). */
-const TINTS = ["bg-butter", "bg-wheat", "bg-sage", "bg-oat"];
+import { resolveTrail } from "./section-trail";
 
 /** "A partir de R$ X" when Go sent a display price, else the product's own price. */
 export function productPrice(product: Product, strings: Strings): string {
@@ -20,9 +18,10 @@ export function productPrice(product: Product, strings: Strings): string {
 }
 
 /**
- * Prototype 03-Menu at 1080x1920 on the v2 menu: top sections on the rail,
- * products and sub-sections in the grid, all from the menu loaded at journey
- * start (changing section never calls the server). The bar's total is Go's,
+ * Prototype 03-Menu at 1080x1920 on the v2 menu: top sections on the rail; the
+ * open section's products, then a tile per subcategory, which opens it with a
+ * "Voltar" back up (COM-202). All from the menu loaded at journey start
+ * (changing section never calls the server). The bar's total is Go's,
  * from the last `POST /v2/totals`; it greys out while the basket is re-priced.
  */
 export function MenuScreen({
@@ -30,6 +29,8 @@ export function MenuScreen({
   journey,
   strings,
   onPickSection,
+  onOpenSubsection,
+  onSectionBack,
   onOpenProduct,
   onAddProduct,
   onOpenBasket,
@@ -39,6 +40,10 @@ export function MenuScreen({
   journey: Journey;
   strings: Strings;
   onPickSection: (sectionId: string) => void;
+  /** A subcategory tile: one level down. */
+  onOpenSubsection: (sectionId: string) => void;
+  /** "Voltar": one level up. */
+  onSectionBack: () => void;
   /** The card: opens the product's screen. */
   onOpenProduct: (product: Product) => void;
   /** The +: adds the product, or opens it when it has choices to make. */
@@ -47,18 +52,18 @@ export function MenuScreen({
   onCancel: () => void;
 }) {
   const sections = journey.menu!.sections;
-  const sectionIndex = Math.max(
-    0,
-    sections.findIndex((s) => s.id === journey.sectionId),
-  );
-  const section = sections[sectionIndex];
-  const tint = TINTS[sectionIndex % TINTS.length];
+  const trail = resolveTrail(journey.menu!, journey.sectionPath);
+  // The rail marks the top category, also inside one of its subcategories.
+  const topId = trail[0]?.id;
+  const section = trail.at(-1);
+  const sectionId = section?.id;
   const count = section ? countProducts(section) : 0;
   const units = basketUnits(journey.basket);
   const totals = currentTotals(journey);
   const shown = totals?.total ?? lastTotal(journey);
   const rail = useRef<HTMLElement>(null);
   const picked = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLElement>(null);
   const [moreBelow, setMoreBelow] = useState(false);
 
   function checkMoreBelow() {
@@ -71,7 +76,12 @@ export function MenuScreen({
   useEffect(() => {
     picked.current?.scrollIntoView({ block: "nearest" });
     checkMoreBelow();
-  }, [sectionIndex]);
+  }, [topId]);
+
+  // Another section (a category, a tile, "Voltar") opens at its top, not where the last one was scrolled.
+  useEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [sectionId]);
 
   return (
     <div className="flex h-full flex-col bg-ground text-ink">
@@ -97,11 +107,11 @@ export function MenuScreen({
             ref={rail}
             onScroll={checkMoreBelow}
             aria-label="Categorias"
-            className="flex min-h-0 flex-1 flex-col gap-[9px] overflow-y-auto overscroll-contain pt-3 pr-[18px] pb-[30px] pl-[30px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            // kiosk-rail (globals.css): an always-visible scrollbar, so guests see the rail goes on.
+            className="kiosk-rail flex min-h-0 flex-1 flex-col gap-[9px] overflow-y-auto overscroll-contain pt-3 pr-[10px] pb-[30px] pl-[30px]"
           >
-            {sections.map((s, index) => {
-              const on = index === sectionIndex;
-              const sTint = TINTS[index % TINTS.length];
+            {sections.map((s) => {
+              const on = s.id === topId;
               return (
                 <button
                   key={s.id}
@@ -112,39 +122,56 @@ export function MenuScreen({
                     on ? "bg-accent font-extrabold text-on-accent" : "font-semibold text-muted"
                   }`}
                 >
-                  <span className={`size-[15px] shrink-0 rounded-full ${sTint} shadow-[inset_0_0_0_1.5px_rgba(43,33,28,0.15)]`} />
+                  <span aria-hidden className="size-[15px] shrink-0 rounded-full bg-detail" />
                   <span>{s.name}</span>
                 </button>
               );
             })}
           </nav>
-          {/* The rail goes on below: a fade over the next button hints at it. */}
+          {/* The rail goes on below: a fade over the next button hints at it, clear of the scrollbar. */}
           <div
             aria-hidden
-            className={`pointer-events-none absolute inset-x-0 bottom-0 h-[90px] bg-linear-to-t from-ground/90 to-transparent transition-opacity ${
+            className={`pointer-events-none absolute right-[14px] bottom-0 left-0 h-[90px] bg-linear-to-t from-ground/90 to-transparent transition-opacity ${
               moreBelow ? "opacity-100" : "opacity-0"
             }`}
           />
         </div>
 
-        <main className="flex min-w-0 flex-1 flex-col gap-9 overflow-y-auto rounded-tl-[48px] bg-surface pt-12 pr-[42px] pb-12 pl-12">
+        <main
+          ref={content}
+          className="flex min-w-0 flex-1 flex-col gap-9 overflow-y-auto rounded-tl-[48px] bg-surface pt-12 pr-[42px] pb-12 pl-12"
+        >
+          {trail.length > 1 && (
+            <button
+              onClick={onSectionBack}
+              className="flex h-[84px] shrink-0 items-center gap-3 self-start rounded-full bg-ground pr-[33px] pl-[21px] text-[33px] font-bold"
+            >
+              <ChevronLeft size={36} />
+              {strings["menu.back"]}
+            </button>
+          )}
           <div className="flex items-baseline justify-between gap-6">
             <h1 className="font-display text-[72px] font-semibold tracking-[-0.02em]">{section?.name}</h1>
-            <div className="shrink-0 text-[29.5px] font-semibold text-muted">
-              {count === 1 ? strings["menu.option"] : format(strings["menu.options"], { n: count })}
-            </div>
+            <div className="shrink-0 text-[29.5px] font-semibold text-muted">{optionsLabel(count, strings)}</div>
           </div>
           {section?.description && <p className="-mt-6 text-[33px] text-muted">{section.description}</p>}
           {!section && <p className="text-[34.5px] text-muted">{strings["menu.empty"]}</p>}
-          {section && (
-            <SectionGrid
-              section={section}
-              tint={tint}
-              strings={strings}
-              onOpenProduct={onOpenProduct}
-              onAddProduct={onAddProduct}
-              first
-            />
+          {section && section.products.length > 0 && (
+            <div className="grid grid-cols-2 gap-x-[30px] gap-y-[42px]">
+              {section.products.map((product, index) => (
+                <ProductCell
+                  key={product.id}
+                  product={product}
+                  priority={index < 4}
+                  strings={strings}
+                  onOpen={() => onOpenProduct(product)}
+                  onAdd={() => onAddProduct(product)}
+                />
+              ))}
+            </div>
+          )}
+          {section && section.sections.length > 0 && (
+            <SubsectionTiles sections={section.sections} strings={strings} onOpen={onOpenSubsection} />
           )}
         </main>
       </div>
@@ -183,66 +210,63 @@ export function MenuScreen({
 const countProducts = (section: Section): number =>
   section.products.length + section.sections.reduce((n, s) => n + countProducts(s), 0);
 
-/** A section's own products, then each sub-section under its heading. */
-function SectionGrid({
-  section,
-  tint,
+const optionsLabel = (count: number, strings: Strings) =>
+  count === 1 ? strings["menu.option"] : format(strings["menu.options"], { n: count });
+
+/** One tile per subcategory, in the product grid's shape; a tile opens its subcategory. */
+function SubsectionTiles({
+  sections,
   strings,
-  onOpenProduct,
-  onAddProduct,
-  first,
+  onOpen,
 }: {
-  section: Section;
-  tint: string;
+  sections: Section[];
   strings: Strings;
-  onOpenProduct: (product: Product) => void;
-  onAddProduct: (product: Product) => void;
-  first?: boolean;
+  onOpen: (sectionId: string) => void;
 }) {
   return (
-    <>
-      {!first && (
-        <h2 className="mt-3 font-display text-[48px] font-semibold tracking-[-0.02em]">{section.name}</h2>
-      )}
-      {section.products.length > 0 && (
-        <div className="grid grid-cols-2 gap-x-[30px] gap-y-[42px]">
-          {section.products.map((product, index) => (
-            <ProductCell
-              key={product.id}
-              product={product}
-              tint={tint}
-              priority={first && index < 4}
-              strings={strings}
-              onOpen={() => onOpenProduct(product)}
-              onAdd={() => onAddProduct(product)}
-            />
-          ))}
-        </div>
-      )}
-      {section.sections.map((sub) => (
-        <SectionGrid
-          key={sub.id}
-          section={sub}
-          tint={tint}
-          strings={strings}
-          onOpenProduct={onOpenProduct}
-          onAddProduct={onAddProduct}
-        />
+    <div className="grid grid-cols-2 gap-x-[30px] gap-y-[42px]">
+      {sections.map((sub) => (
+        <SubsectionTile key={sub.id} section={sub} strings={strings} onOpen={() => onOpen(sub.id)} />
       ))}
-    </>
+    </div>
+  );
+}
+
+/** A photo fills the tile, with the name under it; without one, the name sits inside. */
+function SubsectionTile({ section, strings, onOpen }: { section: Section; strings: Strings; onOpen: () => void }) {
+  const count = optionsLabel(countProducts(section), strings);
+  return (
+    <button
+      onClick={onOpen}
+      aria-label={format(strings["menu.subsection"], { name: section.name, count })}
+      className="flex w-full flex-col gap-[18px] text-left"
+    >
+      <div className="relative flex h-[240px] w-full items-center justify-center overflow-hidden rounded-[30px] bg-image-bg">
+        {section.picture ? (
+          <Photo picture={section.picture} variant="thumb" decorative />
+        ) : (
+          <span className="px-[36px] text-center font-display text-[48px] leading-[1.1] font-semibold">{section.name}</span>
+        )}
+        <span className="absolute right-[18px] bottom-[18px] flex size-[66px] items-center justify-center rounded-full bg-accent text-on-accent">
+          <ChevronRight size={30} strokeWidth={2.6} />
+        </span>
+      </div>
+      <div className="flex flex-col gap-[6px]">
+        {section.picture && <div className="text-[34.5px] leading-[1.2] font-bold">{section.name}</div>}
+        <div className="text-[29.5px] font-semibold text-muted">{count}</div>
+      </div>
+    </button>
   );
 }
 
 function ProductCell({
   product,
-  tint,
   priority,
   strings,
   onOpen,
   onAdd,
 }: {
   product: Product;
-  tint: string;
   priority?: boolean;
   strings: Strings;
   onOpen: () => void;
@@ -259,7 +283,7 @@ function ProductCell({
         aria-label={off ? `${product.name}, ${strings["menu.unavailable"]}` : product.name}
         className="flex w-full flex-col gap-[18px] text-left"
       >
-        <div className={`relative flex h-[240px] items-center justify-center overflow-hidden rounded-[30px] ${off ? "bg-ground" : tint}`}>
+        <div className={`relative flex h-[240px] items-center justify-center overflow-hidden rounded-[30px] ${off ? "bg-ground" : "bg-image-bg"}`}>
           {product.picture ? (
             // The wrapper dims a sold-out photo: Photo's own opacity is its fade-in.
             <div className={`absolute inset-0 ${off ? "opacity-45 grayscale" : ""}`}>
@@ -278,6 +302,8 @@ function ProductCell({
         </div>
         <div className={`flex flex-col gap-[6px] ${off ? "" : "pr-[81px]"}`}>
           <div className={`text-[34.5px] leading-[1.2] font-bold ${off ? "text-muted" : ""}`}>{product.name}</div>
+          {/* One line, cut with an ellipsis; ink at 80% is about #4c4c4c, over 7:1 on white. */}
+          {product.description && <p className="truncate text-[27px] leading-[1.3] text-ink/80">{product.description}</p>}
           <div className={`text-[33px] font-semibold ${off ? "text-muted" : "text-price"}`}>
             {off ? strings["menu.unavailable"] : productPrice(product, strings)}
           </div>
