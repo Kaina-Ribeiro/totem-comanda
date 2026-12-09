@@ -6,8 +6,9 @@ Tire a entrada quando a correção entrar.
 ## Bug: deploy automático no itodev falha em todo rc (DEPLOY_TOKEN vazio)
 
 O job `release / deploy-test / deploy` para com "no deploy adapter is configured": o secret
-`DEPLOY_TOKEN` chega vazio. Visto em 8 dez 2026 (v0.10.9-rc a v0.10.11-rc); os rcs subiram à mão
-pela Cubeship. Precisa do Kai: nova API key da Cubeship no secret do repositório. Não corrigido.
+`DEPLOY_TOKEN` chega vazio. Visto em 8 dez 2026 (v0.10.9-rc a v0.10.11-rc) e de novo em 9 dez
+(v0.10.18-rc e v0.10.19-rc); os rcs subiram à mão pela Cubeship. O repositório só tem o secret
+antigo `CUBESHIP_TOKEN`. Precisa do Kai: nova API key da Cubeship no secret `DEPLOY_TOKEN`. Não corrigido.
 
 ## Tech Debt: atualizar o Next.js (aviso de segurança no build)
 
