@@ -8,7 +8,7 @@ import {
   lastTotal,
   totalsKey,
 } from "./journey-state";
-import { journeyAt, line, pricedAt, totals } from "./test-journey";
+import { deepMenu, journeyAt, line, menu, pricedAt, strings, totals } from "./test-journey";
 
 const burger = line("1001");
 const pint = line("2010");
@@ -95,5 +95,66 @@ describe("journeyReducer (v2, dine-in only)", () => {
   it("removing the last line from the basket goes back to the menu", () => {
     const journey = journeyAt({ type: "addLine", line: pint }, { type: "crossSellDismissed" }, { type: "openBasket" });
     expect(journeyReducer(journey, { type: "removeLine", guid: pint.guid }).phase).toBe("menu");
+  });
+});
+
+describe("journeyReducer: the section trail (subcategories, COM-202)", () => {
+  const deep = (...actions: JourneyAction[]) =>
+    journeyAt({ type: "relocalized", language: "pt-BR", menu: deepMenu, strings }, ...actions);
+
+  it("starts on the first category, with an empty trail", () => {
+    expect(journeyAt().sectionPath).toEqual([]);
+  });
+
+  it("enters a subcategory, then a deeper one, and goes back one level at a time", () => {
+    const inB = deep({ type: "pickSection", sectionId: "A" }, { type: "openSubsection", sectionId: "B" });
+    expect(inB.sectionPath).toEqual(["A", "B"]);
+    const inC = journeyReducer(inB, { type: "openSubsection", sectionId: "C" });
+    expect(inC.sectionPath).toEqual(["A", "B", "C"]);
+    const back = journeyReducer(inC, { type: "sectionBack" });
+    expect(back.sectionPath).toEqual(["A", "B"]);
+    expect(journeyReducer(back, { type: "sectionBack" }).sectionPath).toEqual(["A"]);
+  });
+
+  it("enters a subcategory of the first category before any pick", () => {
+    expect(deep({ type: "openSubsection", sectionId: "B" }).sectionPath).toEqual(["A", "B"]);
+  });
+
+  it("does nothing on back at the top level", () => {
+    const top = deep({ type: "pickSection", sectionId: "E" });
+    expect(journeyReducer(top, { type: "sectionBack" })).toBe(top);
+    const first = deep();
+    expect(journeyReducer(first, { type: "sectionBack" })).toBe(first);
+  });
+
+  it("picking another category on the rail goes back to its top", () => {
+    const inC = deep({ type: "openSubsection", sectionId: "B" }, { type: "openSubsection", sectionId: "C" });
+    expect(journeyReducer(inC, { type: "pickSection", sectionId: "E" }).sectionPath).toEqual(["E"]);
+    expect(journeyReducer(inC, { type: "pickSection", sectionId: "A" }).sectionPath).toEqual(["A"]);
+  });
+
+  it("returns to the same subcategory after an item is opened and closed", () => {
+    const inside = journeyAt({ type: "pickSection", sectionId: "100" }, { type: "openSubsection", sectionId: "110" });
+    const item = journeyReducer(inside, { type: "openItem", productId: "1002" });
+    const closed = journeyReducer(item, { type: "closeItem" });
+    expect([closed.phase, closed.sectionPath]).toEqual(["menu", ["100", "110"]]);
+  });
+
+  it("clears the trail on reset (the journey's end and the idle reset)", () => {
+    const inside = journeyAt({ type: "pickSection", sectionId: "100" }, { type: "openSubsection", sectionId: "110" });
+    expect(journeyReducer(inside, { type: "reset", language: "pt-BR" }).sectionPath).toEqual([]);
+  });
+
+  it("keeps the trail across a language switch (same ids)", () => {
+    const inside = journeyAt({ type: "pickSection", sectionId: "100" }, { type: "openSubsection", sectionId: "110" });
+    const relocalized = journeyReducer(inside, { type: "relocalized", language: "en", menu, strings });
+    expect(relocalized.sectionPath).toEqual(["100", "110"]);
+  });
+
+  it("cuts the trail to the deepest level that still exists after a reload", () => {
+    const inC = deep({ type: "openSubsection", sectionId: "B" }, { type: "openSubsection", sectionId: "C" });
+    const withoutB = { ...deepMenu, sections: [{ ...deepMenu.sections[0], sections: [] }, deepMenu.sections[1]] };
+    const reloaded = journeyReducer(inC, { type: "relocalized", language: "en", menu: withoutB, strings });
+    expect(reloaded.sectionPath).toEqual(["A"]);
   });
 });

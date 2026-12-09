@@ -28,6 +28,12 @@ Pastel de Camarão, Carne Seca, Banana com Canela, Chocolate, Doce de Leite, Rom
 Água Mineral, Refrigerante Lata e Suco de Laranja Natural. Dependem de fotos da pastelaria.
 Relacionado: COM-176, COM-177. Não corrigido.
 
+## Perf: foto das subcategorias não é pré-carregada no totem
+
+Os blocos de subcategoria (COM-202) mostram a foto da categoria, mas `menuPhotos` em
+`src/lib/kiosk/photos.ts` só aquece as fotos dos produtos. A foto do bloco baixa na primeira vez
+que ele aparece, o que pesa na placa ARM. Relacionado: COM-202. Não corrigido.
+
 ## Tech Debt: telas do admin sem teste de componente
 
 Na COM-177 a chave `CORE_UNSERVED` tem teste na função e na tela da cozinha; no Início, na Loja e

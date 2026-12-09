@@ -309,6 +309,8 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
             journey={journey}
             strings={strings}
             onPickSection={(sectionId) => dispatch({ type: "pickSection", sectionId })}
+            onOpenSubsection={(sectionId) => dispatch({ type: "openSubsection", sectionId })}
+            onSectionBack={() => dispatch({ type: "sectionBack" })}
             onOpenProduct={(product) => dispatch({ type: "openItem", productId: product.id })}
             onAddProduct={(product) => {
               // The + puts a product with nothing to choose straight in.
