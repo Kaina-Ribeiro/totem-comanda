@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useReducer, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useReducer, useRef, useState, useTransition } from "react";
 
 import { beginJourney, priceBasket, recordJourneyEvent, removeCoupon, switchLanguage } from "@/app/kiosk/actions";
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -49,6 +49,11 @@ const TOTALS_DEBOUNCE_MS = 400;
 const GATE_RECHECK_MS = 45_000;
 /** A language changed on the attract screen reverts after 30 s. */
 const LANGUAGE_RESET_MS = 30_000;
+/**
+ * The choice's two cards fill the screen right where the guest tapped: a double tap on the
+ * attract screen would pick a type with its second tap, so the choice ignores taps this soon.
+ */
+const ORDER_TYPE_TAP_GUARD_MS = 400;
 
 /**
  * The guest journey on Core v2, from the tap on the attract screen on. Every
@@ -81,6 +86,10 @@ export function KioskJourney({
   const [paying, setPaying] = useState(false);
   // True while the pill reloads the menu for the other order type.
   const [switching, setSwitching] = useState(false);
+  // The screen a type switch failed on: a notice there offers the switch again.
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  // When the choice screen opened (ORDER_TYPE_TAP_GUARD_MS).
+  const orderTypeShownAt = useRef(0);
   const [totalsAttempt, setTotalsAttempt] = useState(0);
   const key = totalsKey(journey);
   const needsTotals = PRICED_PHASES.has(phase) && journey.basket.length > 0;
@@ -129,13 +138,16 @@ export function KioskJourney({
   /** The tap on the attract screen, or "Começar de novo": asks where first when take-out is served. */
   function start() {
     if (phase !== "attract" && phase !== "startFailed") return;
-    if (phase === "attract" && takeOut) return dispatch({ type: "start", askOrderType: true });
+    if (phase === "attract" && takeOut) {
+      orderTypeShownAt.current = Date.now();
+      return dispatch({ type: "start", askOrderType: true });
+    }
     dispatch({ type: "start" });
     begin(journey.orderType);
   }
 
   function pickOrderType(orderType: KioskOrderType) {
-    if (phase !== "orderType") return;
+    if (phase !== "orderType" || Date.now() - orderTypeShownAt.current < ORDER_TYPE_TAP_GUARD_MS) return;
     dispatch({ type: "pickOrderType", orderType });
     begin(orderType);
   }
@@ -161,6 +173,9 @@ export function KioskJourney({
     setConfirmCancel(false);
     setPaying(false);
     setCouponOpen(false);
+    // A notice left from the last guest would come back on the next guest's menu.
+    setLanguageError(null);
+    setSwitchError(null);
     dispatch({ type: "reset", language: settings.defaultLanguage });
   }
 
@@ -199,16 +214,17 @@ export function KioskJourney({
   /**
    * The pill: reloads the menu for the other type, like a language change, and
    * the basket is re-priced after (the totals key holds the type). A reload that
-   * fails keeps the type and the menu; the guest can tap again.
+   * fails keeps the type and the menu, and a notice offers the switch again.
    */
   function switchOrderType() {
     if (switching || (phase !== "menu" && phase !== "basket")) return;
     const next: KioskOrderType = journey.orderType === "DINEIN" ? "TAKE_OUT" : "DINEIN";
     setSwitching(true);
+    setSwitchError(null);
     startTransition(async () => {
       const result = await switchLanguage(language, next).catch(() => null);
       setSwitching(false);
-      if (!result?.ok) return;
+      if (!result?.ok) return setSwitchError(phase);
       const { menu, kitchenNames, strings } = result.data;
       dispatch({ type: "switchOrderType", orderType: next, menu: readMenu(menu, kitchenNames, next), strings });
     });
@@ -242,11 +258,14 @@ export function KioskJourney({
       {screen()}
       {switching && <LoadingOverlay label={strings.starting} />}
       {languageError?.phase === phase && (
-        <LanguageErrorNotice
+        <RetryNotice
           message={strings["language.error"]}
           retryLabel={strings["language.retry"]}
           onRetry={() => changeLanguage(languageError.language)}
         />
+      )}
+      {switchError === phase && (
+        <RetryNotice message={strings["orderType.error"]} retryLabel={strings["language.retry"]} onRetry={switchOrderType} />
       )}
       <IdleGuard
         active={IDLE_PHASES.has(phase) && !(phase === "checkout" && paying)}
@@ -476,8 +495,11 @@ function LanguageButton({ label, onPress }: { label: string; onPress: () => void
   );
 }
 
-/** FR-213: the language could not be loaded; the button repeats the same change. */
-function LanguageErrorNotice({
+/**
+ * FR-213: the language (or, COM-204, the other order type's menu) could not be loaded;
+ * the button repeats the same change.
+ */
+function RetryNotice({
   message,
   retryLabel,
   onRetry,

@@ -193,6 +193,11 @@ describe("KioskJourney (v2)", () => {
 describe("KioskJourney: take-out (COM-204)", () => {
   const pill = (type: "menu.dineIn" | "menu.takeOut") => button(`${strings[type]} ${strings["menu.switchType"]}`);
   const reloaded = () => ({ ok: true, data: { menu: guestMenu(now(), "pt-BR"), kitchenNames: {}, strings } });
+  /** Picks a type on the choice screen, after the double-tap guard. */
+  const choose = async (type: "orderType.dineIn" | "orderType.takeOut") => {
+    await flush(400);
+    await user().click(button(strings[type]));
+  };
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -234,7 +239,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
     await user().click(button(strings["attract.cta"]));
     expect(screen.getByRole("heading", { name: strings["orderType.title"] })).toBeTruthy();
     expect(spies.beginJourney).not.toHaveBeenCalled();
-    await user().click(button(strings["orderType.takeOut"]));
+    await choose("orderType.takeOut");
     expect(spies.beginJourney).toHaveBeenCalledWith("pt-BR", "TAKE_OUT");
     await screen.findByRole("button", { name: "Bebidas" });
     expect(pill("menu.takeOut")).toBeTruthy();
@@ -262,7 +267,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
   it("sends the type on every call, and the pill switches it with the menu reloading", async () => {
     render(<KioskJourney settings={settings} attract={attract} takeOut />);
     await user().click(button(strings["attract.cta"]));
-    await user().click(button(strings["orderType.takeOut"]));
+    await choose("orderType.takeOut");
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
     await user().click(button("Adicionar Chope (pint)"));
     await flush(400);
@@ -286,7 +291,10 @@ describe("KioskJourney: take-out (COM-204)", () => {
     await user().click(button(/Ver meu pedido/));
     await user().click(pill("menu.dineIn"));
     expect(spies.switchLanguage).toHaveBeenLastCalledWith("pt-BR", "TAKE_OUT");
+    // Until the Core prices the basket for the new type, the old total cannot be paid.
+    expect(button(strings["basket.pay"])).toHaveProperty("disabled", true);
     await flush(400);
+    expect(button(strings["basket.pay"])).toHaveProperty("disabled", false);
     expect(pill("menu.takeOut")).toBeTruthy();
     expect(spies.priceBasket).toHaveBeenLastCalledWith(expect.objectContaining({ orderType: "TAKE_OUT" }));
     await user().click(button(strings["coupon.add"]));
@@ -311,12 +319,30 @@ describe("KioskJourney: take-out (COM-204)", () => {
     spies.switchLanguage.mockResolvedValue({ ok: false, code: "CORE_UNAVAILABLE" });
     render(<KioskJourney settings={settings} attract={attract} takeOut />);
     await user().click(button(strings["attract.cta"]));
-    await user().click(button(strings["orderType.dineIn"]));
+    await choose("orderType.dineIn");
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
     await user().click(pill("menu.dineIn"));
     await flush();
     expect(screen.queryByRole("status")).toBeNull();
     expect(pill("menu.dineIn")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Bebidas" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain(strings["orderType.error"]);
+
+    spies.switchLanguage.mockResolvedValue(reloaded());
+    await user().click(button(strings["language.retry"]));
+    await flush();
+    expect(spies.switchLanguage).toHaveBeenLastCalledWith("pt-BR", "TAKE_OUT");
+    expect(pill("menu.takeOut")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a double tap on the attract screen does not pick a type with its second tap", async () => {
+    render(<KioskJourney settings={settings} attract={attract} takeOut />);
+    await user().click(button(strings["attract.cta"]));
+    await user().click(button(strings["orderType.takeOut"]));
+    expect(spies.beginJourney).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: strings["orderType.title"] })).toBeTruthy();
+    await choose("orderType.takeOut");
+    expect(spies.beginJourney).toHaveBeenCalledWith("pt-BR", "TAKE_OUT");
   });
 });
