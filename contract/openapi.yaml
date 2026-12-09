@@ -4294,7 +4294,7 @@ components:
           type: string
     Address:
       type: object
-      description: MODELS 8.7. Not used in the pilot (dine-in only).
+      description: MODELS 8.7. Not used in the pilot (dine-in and take-out, no delivery).
       properties:
         line1:
           type: string

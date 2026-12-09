@@ -112,7 +112,7 @@ export function OptionRows({
                 <div
                   className={`grid gap-3 ${
                     takeOutColumn
-                      ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_8rem]"
+                      ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_11rem]"
                       : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]"
                   }`}
                 >

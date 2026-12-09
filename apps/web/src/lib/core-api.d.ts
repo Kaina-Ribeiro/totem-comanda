@@ -1880,7 +1880,7 @@ export interface components {
             email?: string;
             phoneNumber?: string;
         };
-        /** @description MODELS 8.7. Not used in the pilot (dine-in only). */
+        /** @description MODELS 8.7. Not used in the pilot (dine-in and take-out, no delivery). */
         Address: {
             line1?: string;
             line2?: string;

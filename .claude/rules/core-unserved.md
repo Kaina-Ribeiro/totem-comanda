@@ -31,3 +31,5 @@ hides their controls where `CORE_UNSERVED` names them (below).
   does not switch), the item form hides "Preço para levar" (items, combos, sizes) and the report hides
   "Para levar" and never reads `takeOutCount` / `takeOutRevenue` (a Core API without 2.3.0 does not
   send them). The kitchen's "PARA LEVAR" strip has no gate: it shows whenever an order says `TAKE_OUT`.
+  itodev's `web` lists it since 9 Dec 2026 (`pace,force-menu,close-day,cancel-order,tables,take-out`);
+  take it off once the itodev Core API serves 2.3.0.

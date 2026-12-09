@@ -8,7 +8,7 @@ Guests order on a vertical touch screen, pay, and pick up at the counter. There 
 kitchen screen and a back office for the owner.
 
 **The pilot** (`docs/pilot-v2/SPEC.md`, decided by Kai and the partner 5–6 Nov 2026) is a basic
-dine-in kiosk on the v2 data models of `docs/v2-research/MODELS.md`: see the menu, choose, pay with
+ordering kiosk on the v2 data models of `docs/v2-research/MODELS.md`: see the menu, choose, pay with
 Pix or card (Mercado Pago Pix + Point, called only by the Core API), and the order reaches the kitchen after
 payment. An order is `DINEIN` or, since contract 2.3.0 (`docs/specs/2026-12-09-casa-do-pastel-totem-comanda-design.md`),
 `TAKE_OUT`. No NFC-e: the success screen shows the invoice notice ("Se quiser
