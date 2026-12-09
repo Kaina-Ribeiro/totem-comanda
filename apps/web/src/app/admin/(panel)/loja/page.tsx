@@ -5,12 +5,14 @@ import Image from "next/image";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
 import { Card, Checkbox, Field, inputClass, LoadError, PageHeader, Select } from "@/components/admin/ui";
+import { ATTRACT_TEXTS, readAttract } from "@/lib/admin/attract-form";
 import { attempt, checked, type FormState, load, text } from "@/lib/admin/form";
-import { uploadImage } from "@/lib/admin/media";
+import { uploadImageUrl } from "@/lib/admin/media";
 import { asOwner } from "@/lib/admin/session";
 import { coreApi } from "@/lib/core/client";
 import { isServed } from "@/lib/core/served";
 import type { components } from "@/lib/core-api";
+import { BUNDLED } from "@/lib/kiosk/strings";
 
 type Language = components["schemas"]["LanguageCode"];
 type Store = components["schemas"]["StoreConfigurationResponse"];
@@ -19,7 +21,7 @@ const CUTOFF = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 /**
  * Store settings (SPEC 6): name, logo, languages, closed message, invoice
- * notice, timezone and business-day cutoff. Dine-in only, so no order-type
+ * notice, timezone, business-day cutoff and the kiosk's opening screen. Dine-in only, so no order-type
  * toggles. Fields of the store this form does not show are sent back as read.
  */
 async function saveStore(_: FormState, form: FormData): Promise<FormState> {
@@ -27,10 +29,17 @@ async function saveStore(_: FormState, form: FormData): Promise<FormState> {
   const cutoff = text(form, "cutoff");
   if (!CUTOFF.test(cutoff)) return { error: "Use a hora no formato 04:00." };
   if (!text(form, "invoice.pt")) return { error: "Escreva o aviso de nota fiscal em português." };
+  const phrases = readAttract(form, null);
+  if ("error" in phrases) return phrases;
   return attempt(async () => {
     const current = await asOwner((headers) => coreApi().GET("/v2/admin/store", { headers }));
     const logo =
-      (await uploadImage(form, "logo")) ?? (checked(form, "removeLogo") ? null : (current.logo ?? null));
+      (await uploadImageUrl(form, "logo")) ?? (checked(form, "removeLogo") ? null : (current.logo ?? null));
+    // A new cover photo has a new address, so no cache on the kiosk keeps the old one.
+    const cover =
+      (await uploadImageUrl(form, "cover")) ??
+      (checked(form, "removeCover") ? null : (current.attract?.image ?? null));
+    const opening = readAttract(form, cover);
     const languages: Language[] = checked(form, "english") ? ["pt-BR", "en"] : ["pt-BR"];
     const defaultLanguage =
       text(form, "defaultLanguage") === "en" && languages.includes("en") ? "en" : "pt-BR";
@@ -50,6 +59,7 @@ async function saveStore(_: FormState, form: FormData): Promise<FormState> {
       businessDayCutoff: cutoff,
       closedMessage: { title: localized("closedTitle"), description: localized("closedBody") },
       invoiceNotice: localized("invoice"),
+      attract: "attract" in opening ? opening.attract : null,
     };
     await asOwner((headers) => coreApi().PUT("/v2/admin/store", { headers, body }));
     // React resets the form after the action: re-render it with what was saved.
@@ -81,7 +91,7 @@ export default function StorePage() {
     <>
       <PageHeader
         title="Loja"
-        description="Nome, logo, idiomas, o dia de funcionamento e os avisos do totem."
+        description="Nome, logo, idiomas, o dia de funcionamento, a tela de abertura e os avisos do totem."
       />
       <Streamed fallback={<FormSkeleton cards={1} />}>
         <StoreForm />
@@ -214,6 +224,8 @@ async function StoreForm() {
         </Field>
       </Card>
 
+      <AttractCard attract={r.attract ?? null} />
+
       <Card className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-1 sm:col-span-2">
           <h2 className="text-lg font-bold tracking-[-0.01em]">Aviso de nota fiscal</h2>
@@ -280,5 +292,73 @@ async function StoreForm() {
         <SubmitButton>Salvar configurações</SubmitButton>
       </div>
     </ActionForm>
+  );
+}
+
+/**
+ * "Tela de abertura" (Bruno, 07/12/2026): the kiosk's first screen. The cover
+ * photo and three phrases in PT and EN; an empty field shows the kiosk's own
+ * text, which is the field's placeholder. "Voltar ao padrão" clears them all.
+ */
+const HINTS = {
+  tagline: "Fica embaixo do nome da loja, no alto.",
+  title: "O texto grande. Enter quebra a linha no totem.",
+  body: undefined,
+} as const;
+
+function AttractCard({ attract }: { attract: Store["attract"] | null }) {
+  const own = { pt: BUNDLED["pt-BR"], en: BUNDLED.en };
+  const ownKey = { tagline: "attract.brandTagline", title: "attract.title", body: "attract.body" } as const;
+  return (
+    <Card className="grid gap-5 sm:grid-cols-2">
+      <div className="flex flex-col gap-1 sm:col-span-2">
+        <h2 className="text-lg font-bold tracking-[-0.01em]">Tela de abertura</h2>
+        <p className="text-sm text-muted">
+          A primeira tela do totem, antes do cliente tocar. Campo vazio usa o texto padrão, que
+          aparece apagado dentro dele. O totem atualiza em até 45 s.
+        </p>
+      </div>
+      <Field
+        label="Foto da capa"
+        hint="Em pé, 1080 × 1920. JPEG, PNG ou WebP. Sem foto, o totem usa a foto padrão."
+      >
+        <div className="flex items-center gap-3">
+          {attract?.image && (
+            <span className="relative h-24 w-[54px] shrink-0 overflow-hidden rounded-lg bg-ground">
+              <Image src={attract.image} alt="" fill sizes="54px" className="object-cover" />
+            </span>
+          )}
+          <input
+            name="cover"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="min-w-0 text-sm"
+          />
+        </div>
+        {attract?.image && <Checkbox name="removeCover" label="Tirar a foto" />}
+      </Field>
+      <div className="flex flex-col justify-end gap-3">
+        <Checkbox name="attractReset" label="Voltar ao padrão (foto e textos do totem)" />
+      </div>
+      {ATTRACT_TEXTS.map(({ key, field }) => {
+        const label = { tagline: "Subtítulo", title: "Título", body: "Frase abaixo do título" }[key];
+        const rows = key === "tagline" ? 1 : 2;
+        return ["pt", "en"].map((lang) => (
+          <Field
+            key={`${field}.${lang}`}
+            label={`${label} (${lang.toUpperCase()})`}
+            hint={lang === "pt" ? HINTS[key] : undefined}
+          >
+            <textarea
+              name={`${field}.${lang}`}
+              defaultValue={(lang === "pt" ? attract?.[key]?.["pt-BR"] : attract?.[key]?.en) ?? ""}
+              placeholder={own[lang as "pt" | "en"][ownKey[key]]}
+              rows={rows}
+              className={`${inputClass} h-auto py-2`}
+            />
+          </Field>
+        ));
+      })}
+    </Card>
   );
 }
