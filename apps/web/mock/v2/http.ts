@@ -45,3 +45,13 @@ export const isItem = (e: Entity | undefined): e is ItemEntity =>
 export const isGroup = (e: Entity | undefined): e is GroupEntity =>
   !!e && (e.type === "MODIFIERS" || e.type === "COMBO_MAIN" || e.type === "COMBO_SIDE");
 export const PRODUCT_TYPES = ["ITEM", "SIZED_ITEM", "COMBO_MEAL"] as const;
+
+/** The order types a kiosk order may have (contract 2.3.0); anything else is ORDER_TYPE_UNAVAILABLE. */
+export type KioskOrderType = "DINEIN" | "TAKE_OUT";
+export const isKioskOrderType = (t: unknown): t is KioskOrderType => t === "DINEIN" || t === "TAKE_OUT";
+export const orderTypeUnavailable = (t: unknown) =>
+  problem(422, "ORDER_TYPE_UNAVAILABLE", "This order type is not offered", String(t));
+
+/** An item's own price for the order type: that type's override when set, else `price`. */
+export const priceFor = (e: ItemEntity, orderType: KioskOrderType) =>
+  (orderType === "TAKE_OUT" ? e.takeOutPriceOverride : e.dineInPriceOverride) ?? e.price;

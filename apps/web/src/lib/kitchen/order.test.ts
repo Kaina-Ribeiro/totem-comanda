@@ -6,6 +6,7 @@ import {
   orderLabel,
   readyAt,
   tableLabel,
+  takeOutLabel,
   updatedAt,
 } from "./order";
 
@@ -114,5 +115,12 @@ describe("table labels", () => {
     expect(orderLabel({ ...order([]), tableNumber: "7", customerCheckNumber: "43" })).toBe(
       "Mesa 7, pedido 43",
     );
+  });
+});
+
+describe("take-out label (contract 2.3.0)", () => {
+  it("says PARA LEVAR for a take-out order only", () => {
+    expect(takeOutLabel({ ...order([]), orderType: "TAKE_OUT" })).toBe("PARA LEVAR");
+    expect(takeOutLabel({ ...order([]), orderType: "DINEIN" })).toBeNull();
   });
 });

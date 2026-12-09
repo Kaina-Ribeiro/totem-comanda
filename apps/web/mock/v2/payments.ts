@@ -27,7 +27,7 @@ const env = (name: string, fallback: number) => {
 const outcomeSetting = () => (process.env.MOCK_PAYMENT_OUTCOME ?? "APPROVED").toUpperCase();
 
 export function publicSession(s: Session): S["PaymentSession"] {
-  const { deviceId: _d, outcomeAt: _o, approvedAt: _a, ...rest } = s;
+  const { deviceId: _d, outcomeAt: _o, approvedAt: _a, orderType: _t, ...rest } = s;
   return rest;
 }
 
@@ -62,6 +62,7 @@ export function createPayment(body: Partial<S["CreatePaymentRequest"]> | null, d
   const session: Session = {
     id,
     basketId: basket.id,
+    orderType: basket.request.orderType,
     method,
     amount: toBrl(toCents(body.amount)),
     status: "PENDING",
@@ -140,7 +141,7 @@ export function sweep(at: Date = now()): void {
     if (session.status === "APPROVED" && session.approvedAt !== null && t >= session.approvedAt + webhookMs) {
       const basket = v2().baskets.get(session.basketId);
       if (basket && ![...v2().orders.values()].some((o) => o.basketId === basket.id)) {
-        submitOrder({ basketId: basket.id, orderType: "DINEIN", items: basket.request.items }, null, "SYSTEM", at);
+        submitOrder({ basketId: basket.id, orderType: session.orderType, items: basket.request.items }, null, "SYSTEM", at);
       }
     }
   }

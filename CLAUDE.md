@@ -10,7 +10,8 @@ kitchen screen and a back office for the owner.
 **The pilot** (`docs/pilot-v2/SPEC.md`, decided by Kai and the partner 5–6 Nov 2026) is a basic
 dine-in kiosk on the v2 data models of `docs/v2-research/MODELS.md`: see the menu, choose, pay with
 Pix or card (Mercado Pago Pix + Point, called only by the Core API), and the order reaches the kitchen after
-payment. Every order is `DINEIN`. No NFC-e: the success screen shows the invoice notice ("Se quiser
+payment. An order is `DINEIN` or, since contract 2.3.0 (`docs/specs/2026-12-09-casa-do-pastel-totem-comanda-design.md`),
+`TAKE_OUT`. No NFC-e: the success screen shows the invoice notice ("Se quiser
 nota fiscal, dirija-se ao caixa."). No tax. Availability is plain on/off.
 
 **The waiter app and the table QR menu** are a second front end, `comanda_app`, built by Luiz on the
@@ -120,7 +121,9 @@ The Core API's code is not in this repository yet; where it will live is Bruno's
 - The kiosk sends entity ids, never prices; the Core API prices the basket (`POST /v2/totals`).
 - Errors are `application/problem+json`; switch on `code`, never on `title`.
 - `POST /v2/payments` and `POST /v2/orders` need an `Idempotency-Key` (UUID per attempt).
-- Dine-in only: `orderType` is always `DINEIN`; no take-out screen or report split.
+- `orderType` is `DINEIN` or `TAKE_OUT` (2.3.0): the menu loads per type, prices use that type's
+  override, the order keeps the type charged, and the kitchen shows "PARA LEVAR". Behind `take-out`
+  in `CORE_UNSERVED` (`.claude/rules/core-unserved.md`). Table orders are always `DINEIN`.
 - A kiosk order starts `PAID`. A table order (sent by a waiter, paid when its check closes) starts
   `PLACED`, with `tableNumber` and no `basketId`; the kitchen moves it like a paid one, and it cannot
   be cancelled. The totem computes nothing about tables or checks.
@@ -150,6 +153,7 @@ npm run mock:orders -- 3 --days-ago 7   # ...on the same weekday last week (Iní
 npm run mock:orders -- 2 --table 7      # 2 table orders on table 7 (PLACED by WAITER, no payment),
                                         # through POST /__mock/table-orders {"tableNumber", "items"};
                                         # the table then has an open check until the scenario resets
+npm run mock:orders -- 2 --take-out     # 2 paid take-out (TAKE_OUT) kiosk orders
 # A browser is one device and opens only its area (a kiosk browser sent to /kitchen lands on
 # /kiosk). In dev with the mock, "Totem" and "Cozinha" on / pair this browser as the mock's
 # device of that kind first.
@@ -198,7 +202,7 @@ npm run typecheck && npm run lint && npm test
   `src/app/media/[...path]/route.ts`), where the device secret lives on the Core side, and the
   fiscal fields (no NFC-e in the pilot). Do not guess an answer into the code; ask Kai, or isolate
   it behind one clearly named function.
-- Out of scope for the pilot (SPEC D-7, D-10, D-13, D-14): take-out, NFC-e, tax, checks and
+- Out of scope for the pilot (SPEC D-10, D-13, D-14; D-7 lifted for take-out only): pickup, delivery, NFC-e, tax, checks and
   staff (the waiter app's, in the Core API), loyalty, Scan-and-Go and staff age approval,
   split bill, guest walks away, accessibility mode, tips, other payment methods, digital receipts,
   multi-brand.

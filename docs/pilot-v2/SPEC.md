@@ -23,7 +23,7 @@ register). This spec only covers the pilot.
 | D-4 | Ids are strings, as in v2. Never contain `::`. | Partner 6 Nov (7A) |
 | D-5 | Comanda does **not** play the POS-integration role: no `/internal/v2/*`, no per-venue `config`, no init/destroy, pos-health, raw-menu, pos-data. | Kai 5 Nov |
 | D-6 | Pilot flow: the guest sees the menu, chooses, pays; the order reaches the kitchen **after payment**. | Partner 6 Nov |
-| D-7 | **Dine-in only.** Every order is `DINEIN`; no take-out, pickup or delivery screen. | Partner 6 Nov |
+| D-7 | **Dine-in only.** Every order is `DINEIN`; no take-out, pickup or delivery screen. Lifted for take-out by `docs/specs/2026-12-09-casa-do-pastel-totem-comanda-design.md` (contract 2.3.0): `DINEIN` or `TAKE_OUT`. | Partner 6 Nov |
 | D-8 | Payment in the pilot: **Pix and card terminal, Mercado Pago** (Pix + Point), called only by the Go server. | Partner 6 Nov (2) |
 | D-9 | **No tax** in the pilot: no `TAX` entities, `tax` totals are `0`. | Partner 6 Nov |
 | D-10 | **No NFC-e** in the pilot. The success screen says: "Se quiser nota fiscal, dirija-se ao caixa." | Partner 6 Nov (5B) |

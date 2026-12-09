@@ -19,6 +19,10 @@ export type ModifierType = Schemas["ModifierType"];
 export type Badge = Schemas["Badge"];
 
 export type ProductType = "ITEM" | "SIZED_ITEM" | "COMBO_MEAL";
+/** The order types the kiosk sells (contract 2.3.0). */
+export type KioskOrderType = "DINEIN" | "TAKE_OUT";
+export const isKioskOrderType = (value: unknown): value is KioskOrderType =>
+  value === "DINEIN" || value === "TAKE_OUT";
 export type Picture = { url: string; alt: string | null };
 
 export type MenuOption = {
@@ -55,7 +59,7 @@ export type Product = {
   type: ProductType;
   name: string;
   description: string | null;
-  /** `dineInPriceOverride ?? price` (every pilot order is dine-in). */
+  /** The order type's override when set, else `price` (see `readMenu`). */
   price: number;
   /** "A partir de R$ X", computed by Go for sizes and required choices. */
   displayPrice: number | null;
@@ -115,7 +119,18 @@ export function kitchenNames(menu: MenuResponse): Record<string, string> {
   return names;
 }
 
-export function readMenu(menu: MenuResponse, kitchen: Record<string, string> = {}): KioskMenu {
+/**
+ * The menu for an order of `orderType` (the Core API's `displayPrice` is already
+ * for that type, when the menu was loaded with it): each price is that type's
+ * override when set, else `price`. Picking the override is display, not pricing.
+ */
+export function readMenu(
+  menu: MenuResponse,
+  kitchen: Record<string, string> = {},
+  orderType: KioskOrderType = "DINEIN",
+): KioskMenu {
+  const priceOf = (e: ItemEntity) =>
+    (orderType === "TAKE_OUT" ? e.takeOutPriceOverride : e.dineInPriceOverride) ?? e.price;
   const index = new Map<string, Entity>(menu.entities.map((e) => [keyOf(e), e]));
   const badges = new Map(menu.badges.map((b) => [b.id, b]));
   const products: Record<string, Product> = {};
@@ -144,7 +159,7 @@ export function readMenu(menu: MenuResponse, kitchen: Record<string, string> = {
           type: entity.type as MenuOption["type"],
           name: entity.name,
           kitchenName: kitchen[entity.id] ?? entity.name,
-          price: entity.dineInPriceOverride ?? entity.price,
+          price: priceOf(entity),
           available: entity.available,
           defaultQuantity: entity.defaultQuantity ?? 0,
           minChoices: entity.minChoices ?? 0,
@@ -202,7 +217,7 @@ export function readMenu(menu: MenuResponse, kitchen: Record<string, string> = {
       type: entity.type as ProductType,
       name: entity.name,
       description: entity.description ?? null,
-      price: entity.dineInPriceOverride ?? entity.price,
+      price: priceOf(entity),
       displayPrice: entity.displayPrice ?? null,
       available: entity.available,
       picture: pictureOf(entity),

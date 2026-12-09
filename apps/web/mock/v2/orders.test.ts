@@ -2,7 +2,19 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { applyScenario, now } from "../state";
 import { key, type S } from "./http";
-import { cancelOrder, closeDay, createTotals, moveOrder, openOrders, placeTableOrder, submitOrder } from "./orders";
+import {
+  applyDiscount,
+  businessDay,
+  cancelDiscount,
+  cancelOrder,
+  closeDay,
+  createTotals,
+  dailyReport,
+  moveOrder,
+  openOrders,
+  placeTableOrder,
+  submitOrder,
+} from "./orders";
 import { createPayment, forceOutcome, sweep } from "./payments";
 import { v2 } from "./state";
 
@@ -150,6 +162,103 @@ describe("payments and orders (SPEC 4.6)", () => {
     expect(session.status).toBe("PENDING");
     sweep(later(3001));
     expect(session.status).toBe("APPROVED");
+  });
+});
+
+describe("take-out orders (contract 2.3.0)", () => {
+  beforeEach(() => {
+    process.env.MOCK_PAYMENT_OUTCOME = "NONE";
+    applyScenario("afternoon");
+  });
+  afterEach(() => {
+    delete process.env.MOCK_PAYMENT_OUTCOME;
+  });
+
+  const paidBasket = (orderType: "DINEIN" | "TAKE_OUT") => {
+    const totals = createTotals({ orderType, items: [burger] }, DEVICE, "pt-BR").body as S["TotalsResponse"];
+    const session = pay(totals);
+    forceOutcome(session, "APPROVED");
+    return { totals, session };
+  };
+  const place = (totals: S["TotalsResponse"], session: S["PaymentSession"], orderType: S["OrderType"]) =>
+    submitOrder(
+      {
+        basketId: totals.basketId,
+        orderType,
+        items: [burger],
+        payments: [{ tenderId: session.tenderId, tenderRef: session.tenderRef, amount: session.amount }],
+      },
+      DEVICE,
+      "KIOSK",
+    );
+
+  it("places a take-out order with the stored type", () => {
+    const { totals, session } = paidBasket("TAKE_OUT");
+    const reply = place(totals, session, "TAKE_OUT");
+    expect(reply).toMatchObject({ status: 201, body: { orderType: "TAKE_OUT" } });
+    expect(openOrders().map((o) => o.orderType)).toEqual(["TAKE_OUT"]);
+  });
+
+  const changed = { status: 409, body: { code: "BASKET_CHANGED" } };
+
+  it("an order type that differs from the charged one is BASKET_CHANGED", () => {
+    const { totals, session } = paidBasket("TAKE_OUT");
+    expect(place(totals, session, "DINEIN")).toMatchObject(changed);
+    expect(v2().orders.size).toBe(0);
+  });
+
+  it("the charged type stays when the basket is priced again after the payment started", () => {
+    const { totals, session } = paidBasket("TAKE_OUT");
+    // Same prices for both types here, so only the type differs.
+    createTotals({ basketId: totals.basketId, orderType: "DINEIN", items: [burger] }, DEVICE, "pt-BR");
+    expect(v2().baskets.get(totals.basketId)!.request.orderType).toBe("DINEIN");
+    expect(place(totals, session, "DINEIN")).toMatchObject(changed);
+    expect(place(totals, session, "TAKE_OUT")).toMatchObject({ status: 201, body: { orderType: "TAKE_OUT" } });
+  });
+
+  it("a replay of a placed basket with another type is BASKET_CHANGED; with its type, the order", () => {
+    const { totals, session } = paidBasket("TAKE_OUT");
+    const first = place(totals, session, "TAKE_OUT").body as S["SubmitOrderResponse"];
+    expect(place(totals, session, "DINEIN")).toMatchObject(changed);
+    expect(place(totals, session, "TAKE_OUT")).toMatchObject({ status: 200, body: { number: first.number } });
+  });
+
+  it("any other order type is ORDER_TYPE_UNAVAILABLE on totals, coupon apply and orders", () => {
+    const { totals, session } = paidBasket("DINEIN");
+    const unavailable = { status: 422, body: { code: "ORDER_TYPE_UNAVAILABLE" } };
+    expect(place(totals, session, "DELIVERY")).toMatchObject(unavailable);
+    expect(createTotals({ orderType: "PICKUP", items: [burger] }, DEVICE, "pt-BR")).toMatchObject(unavailable);
+    const discount = { basketId: totals.basketId, orderType: "DELIVERY" as const, items: [burger] };
+    expect(applyDiscount({ ...discount, awards: [{ id: "BEMVINDO10", type: "CODE" }] }, DEVICE, "pt-BR")).toMatchObject(
+      unavailable,
+    );
+  });
+
+  it("coupon cancel ignores the request's type and re-prices the stored basket", () => {
+    const totals = createTotals({ orderType: "TAKE_OUT", items: [burger] }, DEVICE, "pt-BR").body as S["TotalsResponse"];
+    const discount = { basketId: totals.basketId, items: [burger] };
+    applyDiscount({ ...discount, orderType: "TAKE_OUT", awards: [{ id: "BEMVINDO10", type: "CODE" }] }, DEVICE, "pt-BR");
+    const reply = cancelDiscount({ ...discount, orderType: "DELIVERY", codesToRemove: ["BEMVINDO10"] }, DEVICE);
+    expect(reply.status).toBe(204);
+    const basket = v2().baskets.get(totals.basketId)!;
+    expect(basket).toMatchObject({ couponCode: null, request: { orderType: "TAKE_OUT" }, totals: { discount: 0 } });
+  });
+
+  it("the webhook places the order with the basket's type", () => {
+    paidBasket("TAKE_OUT");
+    sweep(later(60_000));
+    expect([...v2().orders.values()].map((o) => o.orderType)).toEqual(["TAKE_OUT"]);
+  });
+
+  it("the daily report splits out take-out orders, without cancelled ones", () => {
+    for (const type of ["DINEIN", "TAKE_OUT", "TAKE_OUT"] as const) {
+      const { totals, session } = paidBasket(type);
+      place(totals, session, type);
+    }
+    const cancelled = [...v2().orders.values()].find((o) => o.orderType === "TAKE_OUT")!;
+    cancelOrder(cancelled.number);
+    const report = dailyReport(businessDay(now()));
+    expect(report).toMatchObject({ ordersCount: 2, revenue: 19, takeOutCount: 1, takeOutRevenue: 9.5, cancelledCount: 1 });
   });
 });
 

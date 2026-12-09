@@ -4,8 +4,20 @@
 
 import type { Reply } from "../http.ts";
 import { now } from "../state.ts";
-import { isGroup, isItem, key, problem, toBrl, toCents, type Entity, type S } from "./http.ts";
-import { guestMenu } from "./menu.ts";
+import {
+  isGroup,
+  isItem,
+  isKioskOrderType,
+  key,
+  orderTypeUnavailable,
+  problem,
+  toBrl,
+  toCents,
+  type Entity,
+  type KioskOrderType,
+  type S,
+} from "./http.ts";
+import { guestMenu, ownPriceCents } from "./menu.ts";
 import { v2 } from "./state.ts";
 
 const MAX_PRODUCT_LINES = 50;
@@ -76,9 +88,8 @@ export function priceBasket(
   couponCode: string | null,
   basketId: string,
 ): Result {
-  if (req.orderType !== "DINEIN") {
-    return { error: problem(422, "ORDER_TYPE_UNAVAILABLE", "Only dine-in orders", req.orderType) };
-  }
+  const orderType = req.orderType;
+  if (!isKioskOrderType(orderType)) return { error: orderTypeUnavailable(orderType) };
   if (!Array.isArray(req.items) || req.items.length === 0) return invalidLine("items must not be empty");
   if (req.items.length > MAX_PRODUCT_LINES) {
     return { error: problem(422, "BASKET_ITEM_LIMIT_EXCEEDED", "Too many items in the basket") };
@@ -94,7 +105,7 @@ export function priceBasket(
   for (const line of req.items) {
     const entity = product(line.id);
     if (!entity || !entity.available) return unavailable(line.id);
-    const priced = priceLine(line, entity, byKey);
+    const priced = priceLine(line, entity, byKey, orderType);
     if ("error" in priced) return priced;
     const quantity = Math.max(1, line.quantity);
     lines.push({ ...priced.item, quantity, netTotal: toBrl(priced.cents * quantity), total: toBrl(priced.cents * quantity), specialNotes: line.specialNotes ?? null });
@@ -141,10 +152,11 @@ function priceLine(
   line: Line,
   entity: S["PosEntityItem"] | S["PosEntityComboMeal"],
   byKey: Map<string, Entity>,
+  orderType: KioskOrderType,
 ): { item: S["CheckItem"]; cents: number } | { error: Reply } {
   const modifiers = line.modifiers ?? [];
   const children = (uniqueId: number) => modifiers.filter((m) => m.parentId === uniqueId);
-  const own = (e: Entity) => (isItem(e) ? toCents(e.type === "SIZED_ITEM" ? 0 : (e.dineInPriceOverride ?? e.price)) : 0);
+  const own = (e: Entity) => ownPriceCents(e, orderType);
 
   const build = (node: Line, e: Entity, depth: number): { item: S["CheckItem"]; cents: number } | { error: Reply } => {
     if (depth > 8) return invalidLine(`options nested too deep under ${line.id}`);

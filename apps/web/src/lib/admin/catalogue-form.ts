@@ -266,6 +266,21 @@ const optionalText = (form: FormData, name: string, fallback: string | null | un
   form.has(name) ? text(form, name) || null : fallback;
 
 /**
+ * `takeOutPriceOverride` from field `name` (contract 2.3.0; empty = none). The field is
+ * left out while the Core API does not serve take-out: then nothing is set and the
+ * saved value is kept. `fixed` forces a value (a sized item's prices are on its sizes).
+ */
+function takeOutPrice(
+  form: FormData,
+  name: string,
+  label: string,
+  fixed?: null,
+): { takeOutPriceOverride?: number | null } {
+  if (fixed === null) return { takeOutPriceOverride: null };
+  return form.has(name) ? { takeOutPriceOverride: priceField(form, name, label, { optional: true }) } : {};
+}
+
+/**
  * A product, option, size, sized item or combo meal. `nextComboId` numbers a
  * new combo (`comboMealId` is required and kept by Go afterwards).
  */
@@ -288,6 +303,7 @@ export function readItem(
     price: type === "SIZED_ITEM" ? 0 : (priceField(form, "price", "preço") as number),
     dineInPriceOverride:
       type === "SIZED_ITEM" ? null : priceField(form, "dineInPrice", "preço para comer aqui", { optional: true }),
+    ...takeOutPrice(form, "takeOutPrice", "preço para levar", type === "SIZED_ITEM" ? null : undefined),
     available: checked(form, "available"),
     alcoholic: checked(form, "alcoholic"),
     ageRestriction,
@@ -355,6 +371,8 @@ export function readOptionRows(
       name,
       translations: en.name || en.description ? { ...current?.translations, en } : undefined,
       price: current?.type === "SIZED_ITEM" ? 0 : (priceField(form, `${row}price`, `preço da ${label}`, { optional: true }) ?? 0),
+      // Only size rows post it (an option has no take-out price in the back office).
+      ...takeOutPrice(form, `${row}takeOutPrice`, `preço para levar da ${label}`),
       available: checked(form, `${row}available`),
       defaultQuantity: wholeNumber(form, `${row}defaultQuantity`, `quantidade inicial da ${label}`, current?.defaultQuantity),
       minChoices: wholeNumber(form, `${row}minChoices`, `mínimo da ${label}`, current?.minChoices),

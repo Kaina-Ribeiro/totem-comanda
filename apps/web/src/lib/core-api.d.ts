@@ -113,6 +113,10 @@ export interface paths {
          *     - Go ignores `included` on modifier groups in the pilot (MODELS: a venue feature, off).
          *     - `menuId` and `validUntil` say which scheduled menu this is and when the next switch
          *       happens.
+         *     - `orderType` (2.3.0) is the order the guest is building: `DINEIN` and `TAKE_OUT` are
+         *       accepted; any other `OrderType` value is `422 ORDER_TYPE_UNAVAILABLE`. The answer's
+         *       `displayPrice` values and its `ETag` are for that type, so the kiosk loads the menu
+         *       again when the guest switches. No `orderType` means the `DINEIN` answer, as in 2.2.0.
          */
         get: operations["getActiveMenu"];
         put?: never;
@@ -201,8 +205,12 @@ export interface paths {
          *
          *     The kiosk sends ids, quantities and the line tree only (`uniqueId`, `parentId`,
          *     `position`, one line per unit); any price or total it sends is ignored. Go prices
-         *     every line from the menu: the product's price (`dineInPriceOverride` when set), plus
-         *     each option's extra `price` × quantity; a sized item costs its chosen size. An
+         *     every line from the menu: the product's price for the order type
+         *     (`dineInPriceOverride` for `DINEIN`, `takeOutPriceOverride` for `TAKE_OUT`, `price`
+         *     when the override is absent), plus each option's extra price × quantity (the same
+         *     rule); a sized item costs its chosen size. Each call stores the basket's `orderType`,
+         *     replacing the previous one; the type is fixed when the payment is started
+         *     (`POST /v2/payments`). An
          *     option's group is found among the groups its parent links (an option is linked from
          *     at most one group of the same parent). Lines in `orderItems` are named in `language`.
          */
@@ -229,7 +237,8 @@ export interface paths {
          *     attaches it to `basketId` and answers the award with its `discountAmount`. One coupon
          *     per order: a different code replaces the current one (the kiosk warns first); the
          *     same code again is `409 COUPON_ALREADY_APPLIED`. Call `POST /v2/totals` afterwards
-         *     for the new total; the coupon shows in `discounts` with `id` = the code.
+         *     for the new total; the coupon shows in `discounts` with `id` = the code. `orderType`
+         *     is `DINEIN` or `TAKE_OUT`, as in `POST /v2/totals`.
          */
         post: operations["applyDiscount"];
         delete?: never;
@@ -249,7 +258,8 @@ export interface paths {
         put?: never;
         /**
          * Remove a coupon from the basket
-         * @description Codes in `codesToRemove` are taken off `basketId`. Unknown codes are ignored.
+         * @description Codes in `codesToRemove` are taken off `basketId`. Unknown codes are ignored. Go
+         *     re-prices the stored basket and ignores the request's `orderType`.
          */
         post: operations["cancelDiscount"];
         delete?: never;
@@ -382,7 +392,11 @@ export interface paths {
          *     - **Requirement for Go:** if the kiosk never calls this (crash, network), Go places
          *       the order itself from the Mercado Pago webhook of the approved payment, with a
          *       history entry `by: SYSTEM`.
-         *     - `orderType` must be `DINEIN` (`422 ORDER_TYPE_UNAVAILABLE` otherwise).
+         *     - `orderType` must be `DINEIN` or `TAKE_OUT` (`422 ORDER_TYPE_UNAVAILABLE` otherwise).
+         *       The order takes the type that was charged, fixed when the payment session was
+         *       created (`POST /v2/payments`); pricing the basket again afterwards does not change
+         *       it. An `orderType` different from the charged type is `409 BASKET_CHANGED`, also on
+         *       a replay for a basket that already has an order.
          *     - Go assigns `number` (the order id in this API) and `customerCheckNumber` (the short
          *       number on the success screen, a sequence per business day from
          *       `businessDayCutoff`), sets `status: PAID`, records the lines in pt-BR (the kitchen's
@@ -1324,12 +1338,12 @@ export interface components {
             price: components["schemas"]["Money"];
             /**
              * Format: double
-             * @description Price for dine-in orders; `price` when absent. The only override the pilot uses.
+             * @description Price for dine-in orders; `price` when absent.
              */
             dineInPriceOverride?: number | null;
             /**
              * Format: double
-             * @description Not used in the pilot.
+             * @description Price for take-out orders; `price` when absent.
              */
             takeOutPriceOverride?: number | null;
             /**
@@ -1362,7 +1376,8 @@ export interface components {
             maxChoices?: number | null;
             /**
              * @description "A partir de R$ X" for products with sizes or required options, computed by Go
-             *     (cheapest size, or `price` plus the cheapest required choices). The front end never
+             *     (cheapest size, or `price` plus the cheapest required choices) for the menu's
+             *     `orderType` (each price with that type's override when set). The front end never
              *     computes it. Ignored on back-office saves.
              */
             displayPrice?: components["schemas"]["Money"];
@@ -1523,8 +1538,9 @@ export interface components {
         };
         /**
          * @description MODELS 9.10 plus the store settings the kiosk and kitchen need (`x-comanda`). The
-         *     dine-in / take-out toggles are gone (dine-in only). Opening is driven by menu schedules;
-         *     `hours` is optional and informative.
+         *     dine-in / take-out toggles are gone: opening is driven by menu schedules, and the kiosk
+         *     offers both order types when the Core API serves them (2.3.0). `hours` is optional and
+         *     informative.
          */
         StoreConfigurationResponse: {
             /** @example Padaria do Pai do Brunera */
@@ -1779,7 +1795,7 @@ export interface components {
             BUSY: number;
         };
         /**
-         * @description MODELS 8.1. The pilot accepts only `DINEIN` (SPEC D-7).
+         * @description MODELS 8.1. The kiosk accepts `DINEIN` and `TAKE_OUT`.
          * @enum {string}
          */
         OrderType: "DINEIN" | "TAKE_OUT" | "PICKUP" | "DELIVERY" | "PAY_AT_TABLE" | "DRIVE_THRU" | "DELIVEROO";
@@ -2031,6 +2047,10 @@ export interface components {
             customerCheckNumber: string;
             displayText?: string | null;
             text?: string | null;
+            /**
+             * @description The type the order was placed with. Orders from before 2.3.0 and every table
+             *     order are `DINEIN`.
+             */
             orderType: components["schemas"]["OrderType"];
             externalUserIds?: components["schemas"]["ExternalUserId"][];
             fiscalQrCodeData?: string | null;
@@ -2234,12 +2254,20 @@ export interface components {
             validTo?: string | null;
             active: boolean;
         };
-        /** @description One business day, amounts in BRL. Cancelled orders count only in `cancelledCount`. */
+        /**
+         * @description One business day, amounts in BRL. Cancelled orders count only in `cancelledCount`.
+         *     `takeOutCount` and `takeOutRevenue` (2.3.0) are the `TAKE_OUT` part of `ordersCount`
+         *     and `revenue`, counted by the same rules.
+         */
         DailyReport: {
             /** Format: date */
             date: string;
             ordersCount: number;
             revenue: components["schemas"]["Money"];
+            /** @description Orders of type `TAKE_OUT` (2.3.0). */
+            takeOutCount: number;
+            /** @description Revenue of the `TAKE_OUT` orders (2.3.0). */
+            takeOutRevenue: components["schemas"]["Money"];
             averageTicket: components["schemas"]["Money"];
             discountTotal: components["schemas"]["Money"];
             cancelledCount: number;
@@ -2370,7 +2398,8 @@ export interface components {
         };
         /**
          * @description The basket cannot be priced: `ITEM_UNAVAILABLE` (unavailable, unknown or not on the
-         *     active menu; `detail` names it), `ORDER_TYPE_UNAVAILABLE` (anything but DINEIN),
+         *     active menu; `detail` names it), `ORDER_TYPE_UNAVAILABLE` (anything but `DINEIN` or
+         *     `TAKE_OUT`; totals, coupon apply and orders),
          *     `BASKET_ITEM_LIMIT_EXCEEDED`, `NO_ACTIVE_MENU` or `VALIDATION_FAILED` (an option
          *     outside its parent's groups, or a group's `min`/`max` or an option's
          *     `minChoices`/`maxChoices` broken).
@@ -2567,6 +2596,8 @@ export interface operations {
         parameters: {
             query: {
                 language: components["parameters"]["Language"];
+                /** @description The order type the display prices are for (2.3.0). */
+                orderType?: components["schemas"]["OrderType"];
             };
             header?: {
                 "If-None-Match"?: components["parameters"]["IfNoneMatch"];
@@ -2600,6 +2631,26 @@ export interface operations {
                      *       "title": "No menu is active now",
                      *       "status": 404,
                      *       "code": "NO_ACTIVE_MENU"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `orderType` is another `OrderType` value (`ORDER_TYPE_UNAVAILABLE`), or not an
+             *     `OrderType` value at all (`VALIDATION_FAILED`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "/problems/order-type-unavailable",
+                     *       "title": "This order type is not offered",
+                     *       "status": 422,
+                     *       "code": "ORDER_TYPE_UNAVAILABLE"
                      *     }
                      */
                     "application/problem+json": components["schemas"]["Problem"];

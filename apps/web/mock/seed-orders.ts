@@ -6,10 +6,12 @@
 //
 // `--table N` places table orders instead (waiter app support): the same plain item
 // sent to the mock's control route for table N, PLACED with no payment.
+// `--take-out` places kiosk orders of type TAKE_OUT (contract 2.3.0) instead of DINEIN.
 //
 //   npm run mock:orders -- 3              three orders now
 //   npm run mock:orders -- 3 --days-ago 7 three orders on the same weekday last week
 //   npm run mock:orders -- 2 --table 7    two table orders on table 7
+//   npm run mock:orders -- 2 --take-out   two take-out orders
 
 import { randomUUID } from "node:crypto";
 
@@ -25,6 +27,8 @@ const daysAgo = at >= 0 ? Number(args[at + 1]) : 0;
 const tableAt = args.indexOf("--table");
 const table = tableAt >= 0 ? args[tableAt + 1] : null;
 if (tableAt >= 0 && !/^[1-9][0-9]{0,3}$/.test(table ?? "")) throw new Error("--table needs a table number");
+const orderType = args.includes("--take-out") ? "TAKE_OUT" : "DINEIN";
+if (table && orderType === "TAKE_OUT") throw new Error("table orders are always dine-in: drop --take-out or --table");
 
 async function call<T>(method: string, url: string, token?: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
@@ -61,7 +65,7 @@ function plainItem(entities: Entity[]): Entity | undefined {
 }
 
 async function placeOne(token: string) {
-  const menu = await call<{ entities: Entity[] }>("GET", `${API}/v2/menus/active?language=pt-BR`, token);
+  const menu = await call<{ entities: Entity[] }>("GET", `${API}/v2/menus/active?language=pt-BR&orderType=${orderType}`, token);
   const item = plainItem(menu.entities);
   if (!item) throw new Error("No live menu with a plain item: is the store open?");
   const items = [{ id: item.id, quantity: 1, uniqueId: 1, modifiers: [] }];
@@ -72,7 +76,7 @@ async function placeOne(token: string) {
     });
   }
   const totals = await call<{ basketId: string; total: number }>("POST", `${API}/v2/totals?language=pt-BR`, token, {
-    orderType: "DINEIN",
+    orderType,
     items,
   });
   const payment = await call<{ id: string; tenderId: string; tenderRef: string; amount: number }>(
@@ -84,7 +88,7 @@ async function placeOne(token: string) {
   await call("POST", `${CONTROL}/payments/${payment.id}`, undefined, { outcome: "APPROVED" });
   return call<{ customerCheckNumber: string }>("POST", `${API}/v2/orders`, token, {
     basketId: totals.basketId,
-    orderType: "DINEIN",
+    orderType,
     items,
     payments: [{ tenderId: payment.tenderId, tenderRef: payment.tenderRef, amount: payment.amount }],
   });
@@ -96,7 +100,7 @@ try {
   const { accessToken } = await call<{ accessToken: string }>("POST", `${API}/v2/devices/auth`, undefined, KIOSK);
   for (let i = 0; i < count; i++) {
     const placed = await placeOne(accessToken);
-    const where = table ? ` (mesa ${table})` : "";
+    const where = table ? ` (mesa ${table})` : orderType === "TAKE_OUT" ? " (para levar)" : "";
     console.log(`#${placed.customerCheckNumber}${where}${daysAgo ? ` (${daysAgo} days ago)` : ""}`);
   }
 } finally {

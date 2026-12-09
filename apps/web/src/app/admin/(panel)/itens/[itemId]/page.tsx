@@ -10,6 +10,7 @@ import { placesOf } from "@/lib/admin/item-sections";
 import { asOwner } from "@/lib/admin/session";
 import { itemTrail } from "@/lib/admin/trail";
 import { coreApi } from "@/lib/core/client";
+import { isServed } from "@/lib/core/served";
 
 import { TYPE_LABEL } from "@/components/admin/catalogue-fields";
 
@@ -68,7 +69,7 @@ async function EditItem({ params, searchParams }: PageProps<"/admin/itens/[itemI
           </Link>
         ))}
       </div>
-      <ItemForm item={item} catalogue={catalogue} />
+      <ItemForm item={item} catalogue={catalogue} takeOut={isServed("take-out")} />
     </>
   );
 }

@@ -21,6 +21,12 @@ export const FEATURES = [
   "tables",
   /** The store's `attract` (contract 2.2.0): Loja's "Tela de abertura" card (COM-198). */
   "attract",
+  /**
+   * Take-out orders (contract 2.3.0): `orderType=TAKE_OUT` on the menu, totals and orders,
+   * `takeOutPriceOverride` and the report's take-out fields. While listed every kiosk order is
+   * dine-in, and the back office hides the take-out prices and the report's take-out line.
+   */
+  "take-out",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

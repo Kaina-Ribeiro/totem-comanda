@@ -16,7 +16,7 @@ import {
   type Result,
   success,
 } from "@/lib/kiosk/core";
-import { kitchenNames } from "@/lib/kiosk/menu-graph";
+import { isKioskOrderType, kitchenNames, type KioskOrderType } from "@/lib/kiosk/menu-graph";
 import { type Language, mergeStrings, type Strings } from "@/lib/kiosk/strings";
 
 // Server Actions of the kiosk journey on Core v2 (pilot, SPEC 4.6 and 5). The
@@ -61,15 +61,18 @@ async function loadKitchenNames(language: Language): Promise<Record<string, stri
  * Starts a guest journey: records it, and loads the active menu and language
  * pack once. Recording never blocks the guest; a menu that cannot load does.
  */
-export async function beginJourney(language: Language): Promise<Result<JourneyStart>> {
-  if (!isLanguage(language)) return { ok: false, code: "VALIDATION_FAILED" };
+export async function beginJourney(
+  language: Language,
+  orderType: KioskOrderType = "DINEIN",
+): Promise<Result<JourneyStart>> {
+  if (!isLanguage(language) || !isKioskOrderType(orderType)) return { ok: false, code: "VALIDATION_FAILED" };
   const refused = await notKiosk();
   if (refused) return refused;
   const orderNonce = crypto.randomUUID();
 
   const [journey, menu, pack, names] = await Promise.all([
     deviceCall((headers) => coreApi().POST("/v2/journeys", { headers, body: { orderNonce, language } })),
-    loadActiveMenu(language),
+    loadActiveMenu(language, orderType),
     loadLanguagePack(language),
     loadKitchenNames(language),
   ]);
@@ -95,15 +98,16 @@ export async function beginJourney(language: Language): Promise<Result<JourneySt
   });
 }
 
-/** Reloads menu and strings in another language mid-journey. */
+/** Reloads menu and strings in another language (or for another order type) mid-journey. */
 export async function switchLanguage(
   language: Language,
+  orderType: KioskOrderType = "DINEIN",
 ): Promise<Result<{ menu: MenuResponse; kitchenNames: Record<string, string>; strings: Strings }>> {
-  if (!isLanguage(language)) return { ok: false, code: "VALIDATION_FAILED" };
+  if (!isLanguage(language) || !isKioskOrderType(orderType)) return { ok: false, code: "VALIDATION_FAILED" };
   const refused = await notKiosk();
   if (refused) return refused;
   const [menu, pack, names] = await Promise.all([
-    loadActiveMenu(language),
+    loadActiveMenu(language, orderType),
     loadLanguagePack(language),
     loadKitchenNames(language),
   ]);
@@ -119,13 +123,15 @@ export async function priceBasket(input: {
   basketId: string | null;
   items: OrderItem[];
   language: Language;
+  orderType?: KioskOrderType;
 }): Promise<Result<TotalsResponse>> {
-  if (!isLanguage(input.language)) return { ok: false, code: "VALIDATION_FAILED" };
+  const orderType = input.orderType ?? "DINEIN";
+  if (!isLanguage(input.language) || !isKioskOrderType(orderType)) return { ok: false, code: "VALIDATION_FAILED" };
   return kioskCall((headers) =>
     coreApi().POST("/v2/totals", {
       headers,
       params: { query: { language: input.language } },
-      body: { basketId: input.basketId, orderType: "DINEIN", items: input.items },
+      body: { basketId: input.basketId, orderType, items: input.items },
     }),
   );
 }
@@ -136,17 +142,19 @@ export async function applyCoupon(input: {
   items: OrderItem[];
   code: string;
   language: Language;
+  orderType?: KioskOrderType;
 }): Promise<Result<DiscountResponse>> {
   const code = input.code.trim().toUpperCase();
+  const orderType = input.orderType ?? "DINEIN";
   if (!code) return { ok: false, code: "DISCOUNT_INVALID" };
-  if (!isLanguage(input.language)) return { ok: false, code: "VALIDATION_FAILED" };
+  if (!isLanguage(input.language) || !isKioskOrderType(orderType)) return { ok: false, code: "VALIDATION_FAILED" };
   return kioskCall((headers) =>
     coreApi().POST("/v2/discounts/apply", {
       headers,
       params: { query: { language: input.language } },
       body: {
         basketId: input.basketId,
-        orderType: "DINEIN",
+        orderType,
         items: input.items,
         awards: [{ id: code, type: "CODE" }],
       },
@@ -159,11 +167,14 @@ export async function removeCoupon(input: {
   basketId: string;
   items: OrderItem[];
   code: string;
+  orderType?: KioskOrderType;
 }): Promise<Result<unknown>> {
+  const orderType = input.orderType ?? "DINEIN";
+  if (!isKioskOrderType(orderType)) return { ok: false, code: "VALIDATION_FAILED" };
   return kioskCall((headers) =>
     coreApi().POST("/v2/discounts/cancel", {
       headers,
-      body: { basketId: input.basketId, orderType: "DINEIN", items: input.items, codesToRemove: [input.code] },
+      body: { basketId: input.basketId, orderType, items: input.items, codesToRemove: [input.code] },
     }),
   );
 }
@@ -241,9 +252,11 @@ function paymentOf(session: PaymentSession): Schemas["Payment"] {
  * never saw the approved session; Go then finds the session itself.
  */
 export async function submitOrder(
-  input: { basketId: string; items: OrderItem[]; payment: PaymentSession | null },
+  input: { basketId: string; items: OrderItem[]; payment: PaymentSession | null; orderType?: KioskOrderType },
   idempotencyKey: string,
 ): Promise<Result<SubmitOrderResponse>> {
+  const orderType = input.orderType ?? "DINEIN";
+  if (!isKioskOrderType(orderType)) return { ok: false, code: "VALIDATION_FAILED" };
   const refused = await notKiosk();
   if (refused) return refused;
   const payments = input.payment?.status === "APPROVED" ? [paymentOf(input.payment)] : [];
@@ -253,7 +266,7 @@ export async function submitOrder(
         headers,
         signal,
         params: { header: { "Idempotency-Key": idempotencyKey } },
-        body: { basketId: input.basketId, orderType: "DINEIN", items: input.items, payments },
+        body: { basketId: input.basketId, orderType, items: input.items, payments },
       }),
     ),
   );

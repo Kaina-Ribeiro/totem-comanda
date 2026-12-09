@@ -134,11 +134,14 @@ const sortByName = (choices: Choice[]) => choices.sort((a, b) => a.label.localeC
 /**
  * Edit every part of a product, option, size, sized item or combo (SPEC 6), in
  * tabs (COM-192): Básico, Foto, Selos, Mais. One form and one save bar; the
- * groups list saves at once.
+ * groups list saves at once. `takeOut` (the Core API serves take-out, contract
+ * 2.3.0) shows the take-out price of a product, a combo and each size; an
+ * option has none.
  */
-export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Catalogue }) {
+export function ItemForm({ item, catalogue, takeOut = false }: { item: AdminItem; catalogue: Catalogue; takeOut?: boolean }) {
   const items = byId(catalogue.items);
   const isOption = optionIds(catalogue).has(item.id);
+  const takeOutField = takeOut && !isOption && (item.type === "ITEM" || item.type === "COMBO_MEAL");
   const sizes = item.type === "SIZED_ITEM" ? item.links.filter((l) => l.type === "ITEM").map((l) => items.get(l.id)).filter((i): i is Item => i?.type === "ITEM") : [];
   const groupLinks = item.links.filter((l) => l.type !== "IMAGE" && !(item.type === "SIZED_ITEM" && l.type === "ITEM"));
   const groupChoices =
@@ -173,13 +176,18 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
       <Card className="flex flex-col gap-4">
         <h2 className="text-lg font-bold tracking-[-0.01em]">Preço e venda</h2>
         {item.type !== "SIZED_ITEM" && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={`grid gap-4 ${takeOutField ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
             <Field label="Preço (R$)" name="price" hint={isOption ? "Numa opção, quanto ela soma. 0 = grátis." : undefined}>
               <input name="price" defaultValue={reais(item.price)} required inputMode="decimal" placeholder="9,50" className={inputClass} />
             </Field>
             <Field label="Preço para comer aqui (R$)" name="dineInPrice" hint="Vazio usa o preço.">
               <input name="dineInPrice" defaultValue={reais(item.dineInPriceOverride)} inputMode="decimal" className={inputClass} />
             </Field>
+            {takeOutField && (
+              <Field label="Preço para levar (R$)" name="takeOutPrice" hint="Vazio usa o preço.">
+                <input name="takeOutPrice" defaultValue={reais(item.takeOutPriceOverride)} inputMode="decimal" className={inputClass} />
+              </Field>
+            )}
           </div>
         )}
         <Switch name="available" label="Disponível" defaultChecked={item.available} />
@@ -212,7 +220,7 @@ export function ItemForm({ item, catalogue }: { item: AdminItem; catalogue: Cata
             <h2 className="text-lg font-bold tracking-[-0.01em]">Tamanhos</h2>
             <p className="text-sm text-muted">O totem pede o tamanho primeiro; o preço de cada um é o preço do item.</p>
           </div>
-          <OptionRows options={sizes} mode="sizes" />
+          <OptionRows options={sizes} mode="sizes" takeOut={takeOut} />
         </Card>
       )}
 
