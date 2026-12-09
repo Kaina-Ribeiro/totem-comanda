@@ -1,24 +1,28 @@
-# Kiosk board setup, step by step (COM-11)
+# Kiosk board setup, step by step (COM-11, COM-200)
 
 Turns an ARM board (Orange Pi or Raspberry Pi) with Debian into the Comanda kiosk: it boots
 straight into Chromium in kiosk mode, inside Cage (a compositor that shows one app and nothing
-else), with no desktop. Nothing else of Comanda runs on the board: it is a thin client that opens
-the Next.js app's address (see `docs/plan.md`).
+else) or a bare Xorg, with no desktop. Nothing else of Comanda runs on the board: it is a thin
+client that opens the Next.js app's address (see `docs/plan.md`), so updating the app never means
+re-flashing a card.
 
 This guide is for whoever has the board on the desk. It goes from an empty SD card to an order
 placed on the board against the `itodev` stage.
 
-> **Never run on a real board yet.** The scripts pass `bash -n` and ShellCheck, and their five
-> packages exist in Debian 12 and 13 for arm64 (checked in containers, 9 Dec 2026). The first run
-> on the Orange Pi is part of COM-11: expect something to break, fix it in this folder and update
-> this file. Section 7 says how to see what broke; section 9 says what to send back.
+> **First run on real hardware: 9 Dec 2026.** Orange Pi 4 Pro (Allwinner A733, 4 GB), vendor
+> image `Orangepi4pro_1.1.0_debian_trixie_server_linux6.6.98`, and a 15.6" USB-C portable touch
+> monitor (XXIIXXII SP125, touch panel USB id `27c0:0859`). Everything that broke there is fixed in
+> this folder. The full field note, with how each problem was found, is in the Core API
+> repository: `notes/2026-12-09-kiosk-board-orange-pi-touch-monitor.md`.
 
 ## 1. What you need
 
 - The board, its power supply and a microSD card.
-- The touch screen, connected as it will be in the shop (video and the USB cable of the touch).
+- The touch screen, connected as it will be in the shop: video (mini-HDMI on the SP125) and the
+  touch's USB cable (its USB-C **data** port to a USB-A port of the board; without it there is no
+  touch at all).
 - A USB keyboard, used once to pair the device.
-- Network on the board (cable is simpler for the first run).
+- Network on the board (a cable is simpler for the first run; Wi-Fi works too, section 3).
 - A computer on the same network, with this repository checked out and an SSH client.
 
 ## 2. Put Debian on the card
@@ -26,12 +30,18 @@ placed on the board against the `itodev` stage.
 1. Download a **Debian** image for the exact board model, arm64, **server or minimal** (no
    desktop). Debian 12 (bookworm) or 13 (trixie).
    - Not an Ubuntu-based image: there `chromium` is a snap, and the script is not made for it.
-   - Prefer an image with a recent kernel. Cage needs the kernel's display driver (DRM/KMS); some
-     vendor images with an old kernel do not have it (see section 7).
-2. Write it to the card (balenaEtcher, Raspberry Pi Imager or `dd`).
-3. Boot the board with the screen, the keyboard and the network cable connected. Log in with the
-   user and password of the image's manual, and change the password.
-4. Write down the board model, the image's file name and the output of `uname -a`. Section 9
+   - Orange Pi 4 Pro: the vendor **server** image (Armbian has none that boots reliably yet). Its
+     kernel lacks the GPU driver, `uinput` and `hid-multitouch`; the scripts build what is needed
+     (sections 4 and 5).
+   - Other boards: prefer an image with a recent kernel. Cage needs the kernel's display driver
+     (DRM/KMS); some vendor images with an old kernel do not have it (section 8).
+2. Check the image's checksum (`.sha` next to it), then write it to the card (balenaEtcher,
+   Raspberry Pi Imager or `dd`). On a Mac: `diskutil unmountDisk /dev/diskN`, then
+   `sudo dd if=<image>.img of=/dev/rdiskN bs=4m status=progress && sync && diskutil eject /dev/diskN`.
+3. Boot the board with the screen, the keyboard and the network connected. Log in with the user
+   and password of the image's manual (Orange Pi: `orangepi` / `orangepi`), and change the
+   password with `passwd`.
+4. Write down the board model, the image's file name and the output of `uname -a`. Section 10
    asks for them.
 
 ## 3. Reach the board over SSH
@@ -39,13 +49,15 @@ placed on the board against the `itodev` stage.
 On the board:
 
 ```bash
+sudo nmcli dev wifi connect "SSID" password "PASS"   # only for Wi-Fi
 ip -4 addr            # the board's address on the network
 timedatectl           # "System clock synchronized: yes", or HTTPS fails later
 systemctl enable --now ssh   # "Unit ssh.service not found": apt-get install -y openssh-server
 ```
 
-On your computer, `ssh <user>@<board-ip>` must open a shell. Everything from here on is typed over
-SSH: after the next reboot the board's own screen shows only the kiosk.
+On your computer, `ssh-copy-id <user>@<board-ip>`, then `ssh <user>@<board-ip>` must open a shell
+without a password. Everything from here on is typed over SSH: after the next reboot the board's
+own screen shows only the kiosk.
 
 ## 4. Install the kiosk
 
@@ -59,7 +71,7 @@ SSH: after the next reboot the board's own screen shows only the kiosk.
 
    ```bash
    cd kiosk
-   sudo KIOSK_URL=https://comanda-itodev.13-140-33-41.sslip.io/kiosk DEBUG=1 bash ./setup-kiosk.sh
+   sudo env KIOSK_URL=https://comanda-itodev.13-140-33-41.sslip.io/kiosk ROTATE=90 DEBUG=1 bash ./setup-kiosk.sh
    ```
 
    Already root, or the image has no `sudo`: the same line without `sudo`.
@@ -67,25 +79,95 @@ SSH: after the next reboot the board's own screen shows only the kiosk.
    It installs Cage and Chromium, creates the user `kiosk`, makes it log in by itself on the
    board's screen and start the kiosk there. Running it again is safe: it rewrites the same files.
 
-3. `sudo systemctl reboot`.
+3. **Orange Pi 4 Pro:** turn on the GPU before rebooting (section 5).
+4. `sudo systemctl reboot`.
 
 What each setting does (they are saved in `/etc/default/comanda-kiosk`):
 
 | Setting | Value | When |
 |:--|:--|:--|
 | `KIOSK_URL` | The kiosk's address as the board sees it, ending in `/kiosk` | Always |
-| `ROTATE` | `90`, `180` or `270` | The picture comes up sideways or upside down |
-| `DEBUG` | `1` opens Chromium remote debugging on port 9222, for section 8 | Only while testing. `0` in the shop |
+| `ROTATE` | `90`, `180` or `270` | The picture comes up sideways or upside down. The touch is rotated with it (udev calibration matrix). Orange Pi + SP125: `90`; 180 and 270 are untested |
+| `TOUCH_MATRIX` | Six numbers, `"a b c d e f"` | Only if taps still land in the wrong place after `ROTATE`: overrides the matrix |
+| `DISPLAY_SERVER` | `cage` (default) or `xorg` | `gpu-orangepi-bxm.sh` sets `xorg`. Re-runs of the setup keep the current value |
+| `DEBUG` | `1` opens Chromium remote debugging on port 9222, for section 9 | Only while testing. `0` in the shop |
 | `INSECURE_ORIGIN` | `http://<dev-machine-ip>:3000` | Only when `KIOSK_URL` is plain HTTP on the LAN (below) |
 
-To change one later: edit `/etc/default/comanda-kiosk` and reboot.
+To change one later: edit `/etc/default/comanda-kiosk` and `sudo systemctl restart getty@tty1`.
+`ROTATE` and `TOUCH_MATRIX` are the exception: re-run the setup with the new value (the touch
+rotation is written to a udev rule).
 
 **Against a dev machine instead of `itodev`.** With `npm run dev` and the mock running on a
 computer of the same network (root `README.md`), use
 `KIOSK_URL=http://<dev-machine-ip>:3000/kiosk INSECURE_ORIGIN=http://<dev-machine-ip>:3000`.
 `INSECURE_ORIGIN` lets the service worker (the offline screen) register without HTTPS.
 
-## 5. Pair the device
+### What the setup puts on the board
+
+| Piece | Where | Why |
+|:--|:--|:--|
+| Chromium session on Cage or Xorg (`DISPLAY_SERVER`), restarted 2 s after any exit | `/usr/local/bin/comanda-kiosk` | One app, no desktop, no window manager |
+| Cache cleaner | `/usr/local/bin/comanda-kiosk-clear-cache` | Section 8 |
+| Autologin of `kiosk` on tty1 | `/etc/systemd/system/getty@tty1.service.d/zz-comanda-kiosk.conf` | `zz-` sorts after vendor drop-ins: Orange Pi ships `getty@.service.d/override.conf`, which logs its own user in after a 10 s sleep |
+| Chromium managed policies | `/etc/chromium/policies/managed/comanda-kiosk.json` | No "save password", translate, autofill or spellcheck prompts (the `Translate` feature flag alone did not stop the bubble) |
+| Touch rotation | `/etc/udev/rules.d/99-comanda-touch.rules` | `LIBINPUT_CALIBRATION_MATRIX` for `ROTATE`; libinput applies it to absolute devices only |
+| Touch bridge | `/usr/local/bin/comanda-touch-bridge`, `comanda-touch-bridge.service` | Below |
+| `uinput` module, built if the kernel lacks it | `/lib/modules/<kver>/extra/uinput.ko`, `/etc/modules-load.d/comanda-uinput.conf` | The bridge needs it. Tied to the running kernel: re-run the setup after a kernel update |
+| Invisible cursor theme for `kiosk` | `~kiosk/.icons/default` | Panels that report as a mouse make Cage draw a pointer |
+
+### Touch panels stuck in mouse mode
+
+Cheap USB-C portable touch monitors expose a multitouch interface and an absolute-mouse
+interface. Without `hid-multitouch` in the kernel (the Orange Pi vendor kernel has
+`# CONFIG_HID_MULTITOUCH is not set`) the panel sends every touch as a mouse, and Chromium reads a
+drag as a mouse drag: it selects text instead of scrolling. Building `hid-multitouch` for the
+vendor kernel did not help: the SP125 firmware kept sending on the mouse interface.
+
+`touch-bridge.py` grabs every absolute pointer (ABS_X/ABS_Y + BTN_LEFT, no BTN_TOUCH) and replays
+it through uinput as a single-touch, direct touchscreen, so Chromium scrolls like on a phone and
+there is no pointer. It is an input shim of the operating system, not a Comanda service: it does
+not talk to the network or the app. With no such panel plugged in it only rescans every 5 s.
+Prefer a production monitor whose touch works as a standard multitouch device; then the bridge
+finds nothing to do.
+
+## 5. Turn on the GPU (Orange Pi 4 Pro)
+
+The vendor **server** image ships no GPU driver (no `pvrsrvkm`, no `/dev/dri/renderD*`, no
+PowerVR user libraries), so Chromium draws every pixel on the CPU (`llvmpipe`): 14.5 s to the
+opening screen after boot, and the photo stays blurred meanwhile. After section 4, on the board:
+
+```bash
+cd kiosk
+sudo ./gpu-orangepi-bxm.sh      # about 5 min: it builds a kernel module
+sudo systemctl reboot
+```
+
+What it does:
+
+1. builds `pvrsrvkm` (DDK 24.2.6603887) from Orange Pi's kernel tree, at the commit the 1.1.0
+   image was built from, against the headers the image keeps in `/opt`; loaded at boot by
+   `/etc/modules-load.d/comanda-gpu.conf`;
+2. installs Orange Pi's user stack (firmware `rgx.fw.36.56.104.183`, Mesa-PVR EGL/GLES/GBM in
+   `/usr/local/lib`, Xorg `modesetting` + `glamor` modules) from their packages repository,
+   pinned and checked by SHA-256, and puts it before the system's Mesa
+   (`/etc/ld.so.conf.d/00-pvr-priority.conf`; Chromium's GPU process drops `LD_LIBRARY_PATH`).
+   The two Xorg modules replace Debian's through `dpkg-divert`, so upgrades keep them;
+3. sets `DISPLAY_SERVER=xorg`. On Cage, the PVR GBM refuses the scanout buffers Chromium asks
+   for and the browser dies; on Xorg, Chromium runs with
+   `--use-gl=angle --use-angle=gles-egl --ignore-gpu-blocklist` (plain `gles` still goes through
+   GLX, the system's software Mesa).
+
+Check: `chrome://gpu` (or CDP `SystemInfo.getInfo`) shows
+`ANGLE (Imagination Technologies, PowerVR B-Series BXM-4-64, OpenGL ES 3.2 …)`, with compositing,
+rasterization, WebGL and video decode enabled.
+
+- The module is tied to the kernel: re-run the script after a kernel update.
+- The user stack is Imagination's proprietary driver: never ship it in an image for others.
+- On Xorg, `ROTATE` keeps its Wayland meaning: `90` is xrandr's `left` (with `right` the screen
+  was upside down). The window is sized to the screen, since nothing honours `--kiosk`.
+- Undo: delete the two `.conf` files above, `sudo ldconfig`, set `DISPLAY_SERVER=cage`, reboot.
+
+## 6. Pair the device
 
 After the reboot the board shows **"Conectar aparelho"** (`/setup`), because this Chromium has
 never been paired.
@@ -110,12 +192,13 @@ What the screen says when pairing fails:
 | "Este aparelho está desativado no back office." | The device is disabled | Enable it, or use another device |
 | "Não foi possível falar com o servidor. Tente de novo." | The Next.js app did not reach the Core API | Check the stage from your computer: is the Core API app up? |
 
-## 6. Check that it works
+## 7. Check that it works
 
 - [ ] Power on with no keyboard: the board reaches the kiosk's opening screen by itself, and no
       desktop, terminal or browser bar shows on the way.
 - [ ] The picture is in portrait and fills the screen (1080x1920).
-- [ ] A touch lands where the finger is, in the four corners too.
+- [ ] A touch lands where the finger is, in the four corners too, and no pointer shows.
+- [ ] Dragging a finger over the menu scrolls it (it does not select text).
 - [ ] A whole order: touch to start, choose an item, pay (payment is simulated on `itodev`), see
       the order number.
 - [ ] The order shows up on the kitchen screen: on another computer, open
@@ -123,12 +206,21 @@ What the screen says when pairing fails:
 - [ ] Pull the network cable: the kiosk shows the offline screen. Plug it back: it returns.
 - [ ] Reboot: it comes back to the kiosk, still paired.
 
+On the Orange Pi 4 Pro (9 Dec 2026): boot, portrait, touch, scroll, no pointer and reboot checked;
+the order, the kitchen and the offline screen not yet.
+
 The payment terminal and the printers are not in this kit yet (phase 4, after the board).
 
-## 7. When something breaks
+## 8. Day to day, and when something breaks
 
-The board's screen shows only the kiosk, so look from SSH. What Cage and Chromium print goes to
-the journal:
+- Restart the kiosk: `sudo systemctl restart getty@tty1`.
+- Clear Chromium's caches (after a new opening photo or app shell) without losing the pairing:
+  `sudo comanda-kiosk-clear-cache`. It deletes the service worker, HTTP, code and GPU caches,
+  keeps the cookies and restarts the kiosk.
+- Change Wi-Fi on site: USB keyboard, `Ctrl+Alt+F2`, log in, `sudo nmtui`.
+
+The board's screen shows only the kiosk, so look from SSH. What Cage (or Xorg) and Chromium print
+goes to the journal:
 
 ```bash
 sudo journalctl -t comanda-kiosk -b      # this boot; add -f to follow it live
@@ -139,44 +231,55 @@ cat /etc/default/comanda-kiosk           # the settings in use
 |:--|:--|:--|
 | `apt-get` cannot install `chromium` or `cage` | The image is not Debian, or has no network | `cat /etc/os-release`; use a Debian image |
 | A login prompt or a blinking cursor, no kiosk | Cage could not start | Read the journal. `ls /dev/dri` must list a `card0`: without it the image's kernel has no display driver, so try another image for the board (a mainline kernel, for example Armbian's Debian). `systemctl status seatd` must be active |
+| The vendor's user logs in on the screen instead of the kiosk | A vendor autologin drop-in wins | `ls /etc/systemd/system/getty@tty1.service.d/`: the kiosk's `zz-comanda-kiosk.conf` must sort last |
 | The kiosk starts and restarts every few seconds | Chromium exits right away | Read the journal for Chromium's last lines |
-| Picture sideways or upside down | The screen reports landscape | `ROTATE=90` (or `270`) in `/etc/default/comanda-kiosk`, reboot |
-| Touches land in the wrong place after `ROTATE` | The touch is not rotated with the picture | Not solved in this kit yet: report it (section 9) |
+| Picture sideways or upside down | The screen reports landscape | Re-run the setup with `ROTATE=90` (or `270`) |
+| Touches land in the wrong place | The calibration matrix does not fit this panel | Re-run the setup with `TOUCH_MATRIX` (the field note shows how it was measured with `evtest`) |
+| No touch at all | The touch's USB cable is missing, or on the power-only port | `lsusb` must list the panel |
+| Dragging selects text instead of scrolling, or a pointer shows | The panel is in mouse mode and the bridge is not running | `systemctl status comanda-touch-bridge`; `lsmod \| grep uinput` |
+| Slow, the opening photo blurred for seconds | Software rendering | `chrome://gpu`; on the Orange Pi 4 Pro run section 5 |
 | Chromium's "This site can't be reached" | No network or no DNS on the board | `curl -I "$KIOSK_URL"` over SSH. Some routers refuse `sslip.io` names: set the board's DNS to `1.1.1.1` |
 | A certificate or privacy error page | The board's clock is wrong (no battery) | `timedatectl` must say the clock is synchronized |
 | The kiosk asks to pair again after a reboot | The profile folder is not being kept | Check that `/home/kiosk/.config/comanda-chromium` exists and belongs to `kiosk` |
+| An old opening photo or app version | Chromium's caches | `sudo comanda-kiosk-clear-cache` |
 
 To get the normal login prompt back on the board's screen, remove
-`/etc/systemd/system/getty@tty1.service.d/autologin.conf` and reboot. Running `setup-kiosk.sh`
-again puts the kiosk back.
+`/etc/systemd/system/getty@tty1.service.d/zz-comanda-kiosk.conf` and reboot. Running
+`setup-kiosk.sh` again puts the kiosk back.
 
-## 8. Measure
+## 9. Measure
 
-These numbers decide whether this board is good enough before buying more. Fill them in here.
-
-| What | How | Result |
-|:--|:--|:--|
-| JS shipped to the kiosk | `npm run build` in `apps/web`, then `npm run analyze` (route `/kiosk`, client) | Baseline 2026-10-30: ~181 KB gzip (584 KB raw) |
-| Boot to opening screen | Stopwatch from power on to the photo on screen | |
-| Opening screen → interactive | DevTools (below) → Performance → reload; time to `load` and first interaction | |
-| Scrolling a menu with photos | DevTools → Rendering → FPS meter, scroll the menu screen | |
-| Memory after 1 h on the opening screen | DevTools → Memory, or `free -m` over SSH | |
-| GPU acceleration | Open `chrome://gpu` from DevTools, check "Hardware accelerated" | |
+These numbers decide whether this board is good enough before buying more.
 
 **DevTools on the board** (with `DEBUG=1`): on your computer, open an SSH tunnel
-`ssh -L 9222:localhost:9222 <user>@<board-ip>`, then `chrome://inspect` → Configure →
-`localhost:9222` → inspect the kiosk tab.
+`ssh -L 9333:localhost:9222 <user>@<board-ip>` (any free local port), then `chrome://inspect` →
+Configure → `localhost:9333` → inspect the kiosk tab.
 
-## 9. What to send back
+| What | How | Orange Pi 4 Pro, software (Cage) | Orange Pi 4 Pro, GPU (Xorg) |
+|:--|:--|:--|:--|
+| JS shipped to the kiosk | `npm run build` in `apps/web`, then `npm run analyze` (route `/kiosk`, client) | Baseline 2026-10-30: ~181 KB gzip (584 KB raw) | same |
+| Boot | `systemd-analyze` | 13.4 s to `multi-user.target` | 12.9 s |
+| Opening screen, first load after boot | `performance.getEntriesByType('navigation')`, `load` | 14.5 s | 1.9 s |
+| Opening screen, reload | same | 1.6 s | 0.6 s |
+| Idle frames | `requestAnimationFrame` counter, 3 s | 60 fps, worst 33 ms | 60 fps, worst 17 ms |
+| Scrolling a menu with photos | DevTools → Rendering → FPS meter, scroll the menu screen | felt slow | smooth to the eye; not measured |
+| Memory | `free -m` over SSH | 661 MB used of 3.8 GB | 723 MB; after 1 h not measured |
+| GPU acceleration | `chrome://gpu` | `llvmpipe`, all `disabled_software` | PowerVR BXM-4-64, all enabled |
 
-After the first run, send Kai (or put in the PR that fixes the kit):
+Measured on 9 Dec 2026, against `itodev`, over Wi-Fi.
+
+## 10. What to send back
+
+After the first run of a new board, send Kai (or put in the PR that fixes the kit):
 
 1. Board model, image file name, `uname -a`.
 2. Each thing that broke, the journal lines that showed it, and what fixed it.
-3. Sections 6 and 8 filled in.
+3. Sections 7 and 9 filled in.
 4. A photo of the kiosk running on the screen.
 
-## 10. Done when
+## 11. Done when
 
-The board boots straight into the kiosk with no desktop visible, an order placed on it reaches the
-kitchen screen, and the table of section 8 is filled in.
+The board boots straight into the kiosk with no desktop visible, touch works (tap and scroll),
+Chromium renders on the GPU, an order placed on it reaches the kitchen screen, and the table of
+section 9 is filled in. On the Orange Pi 4 Pro the order, the kitchen, the offline screen and the
+scroll frame rate are still to check.

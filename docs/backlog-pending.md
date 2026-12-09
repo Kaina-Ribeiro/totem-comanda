@@ -39,9 +39,9 @@ chave ligada e desligada. Não corrigido.
 "Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em
 uso o servidor recusa; o que está solto some na hora. Visto em 2 dez 2026, na COM-184. Não corrigido.
 
-## Tech Debt: kit da placa do totem nunca rodou numa placa de verdade
+## Tech Debt: totem na Orange Pi ainda sem teste de pedido, cozinha e offline
 
-`infra/kiosk` (scripts e guia passo a passo) só passou em `bash -n`, ShellCheck e na conferência
-dos pacotes em contêiner Debian arm64. Falta a primeira instalação no Orange Pi: preencher as
-seções 6 e 8 do `infra/kiosk/README.md` e corrigir o que quebrar (dúvidas abertas: driver de vídeo
-da imagem, toque girado junto com `ROTATE`). Relacionado: COM-11, COM-200. Não corrigido.
+O kit de `infra/kiosk` rodou na Orange Pi 4 Pro em 9 dez 2026 (boot, toque, rolagem, GPU e reboot
+conferidos). Faltam os itens da seção 7 do `infra/kiosk/README.md`: um pedido completo, ele na tela
+da cozinha, a tela offline, o FPS da rolagem e a memória depois de 1 h. Relacionado: COM-11, COM-200.
+Não corrigido.
