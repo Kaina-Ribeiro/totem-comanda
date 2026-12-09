@@ -24,9 +24,12 @@ buttons with dark text, red details, text about 15% larger than the prototype's.
 overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office keeps the tokens of
 `@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
 it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
-no italics (Baloo 2 has none). The opening screen's phrases are the pastelaria's
-(`attract.*` in `src/lib/kiosk/strings.ts`), but its photo (`public/kiosk/hero.jpg`) is still the
-bakery's, until the pastelaria sends a large one.
+no italics (Baloo 2 has none). The opening screen (COM-198, contract 2.2.0) shows the store's
+`attract` when the owner set it in Loja → "Tela de abertura" (cover photo, subtítulo, título, frase,
+PT and EN); `attractContent()` (`src/lib/kiosk/attract.ts`) falls back field by field to the
+kiosk's own: `public/kiosk/hero.jpg` (still the bakery's) and `attract.*` in `strings.ts`. The
+cover and the logo are stored as their `MediaAsset.url` (`uploadImageUrl`), so a new photo has a new
+address and no cache keeps the old one.
 
 ## Kiosk performance rules (the ARM board is the weakest part)
 

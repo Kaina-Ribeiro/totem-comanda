@@ -133,8 +133,8 @@ function GateScreen({ config }: { config: KioskConfig }) {
         <KioskJourney
           settings={kioskSettings(config)}
           attract={{
-            "pt-BR": <AttractScreen brand={brand} logo={store.logo ?? null} language="pt-BR" />,
-            en: <AttractScreen brand={brand} logo={store.logo ?? null} language="en" />,
+            "pt-BR": <AttractScreen brand={brand} logo={store.logo ?? null} attract={store.attract} language="pt-BR" />,
+            en: <AttractScreen brand={brand} logo={store.logo ?? null} attract={store.attract} language="en" />,
           }}
         />
       );

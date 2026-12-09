@@ -3,6 +3,12 @@
 O backlog do projeto (sem Linear desde 13 nov 2026; regra em CLAUDE.md § Task tracking).
 Tire a entrada quando a correção entrar.
 
+## Bug: deploy automático no itodev falha em todo rc (DEPLOY_TOKEN vazio)
+
+O job `release / deploy-test / deploy` para com "no deploy adapter is configured": o secret
+`DEPLOY_TOKEN` chega vazio. Visto em 8 dez 2026 (v0.10.9-rc a v0.10.11-rc); os rcs subiram à mão
+pela Cubeship. Precisa do Kai: nova API key da Cubeship no secret do repositório. Não corrigido.
+
 ## Tech Debt: atualizar o Next.js (aviso de segurança no build)
 
 `next build` na 16.4.3 parou uma vez com `SecurityFatalError` ("affected by a known security
