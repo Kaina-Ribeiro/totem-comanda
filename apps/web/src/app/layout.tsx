@@ -36,7 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${fraunces.variable} ${manrope.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <SerwistProvider swUrl="/serwist/sw.js">
+        {/* reloadOnOnline off: a reload when the network comes back lost the basket and a Pix
+            just paid (audit 9 Dec 2026); useOffline and the overlay recover instead.
+            cacheOnNavigation off: it made the worker render every navigation a second time. */}
+        <SerwistProvider swUrl="/serwist/sw.js" reloadOnOnline={false} cacheOnNavigation={false}>
           {children}
           <OfflineOverlay />
         </SerwistProvider>

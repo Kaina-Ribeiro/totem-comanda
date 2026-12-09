@@ -99,6 +99,42 @@ describe("KioskJourney (v2)", () => {
     expect(screen.getByText("Se quiser nota fiscal, dirija-se ao caixa.")).toBeTruthy();
   });
 
+  // Audit 9 Dec 2026: an open "Cancelar o pedido?" switched idle checking off,
+  // so an abandoned basket waited there for the next guest.
+  it("a cancel dialog left open still ends the journey when the guest walks away", async () => {
+    render(<KioskJourney settings={{ ...settings, idleMs: 2_000 }} attract={attract} />);
+    await user().click(button(strings["attract.cta"]));
+    await user().click(await screen.findByRole("button", { name: "Bebidas" }));
+    await user().click(button("Adicionar Chope (pint)"));
+    await flush(400);
+    await user().click(button(strings["menu.cancel"]));
+    expect(screen.getByText(strings["cancel.title"])).toBeTruthy();
+    await flush(3_000);
+    expect(screen.getByText(strings["idle.title"])).toBeTruthy();
+    await flush(3_000);
+    expect(spies.recordJourneyEvent).toHaveBeenCalledWith(expect.any(String), "IDLE_TIMEOUT", 5.2);
+    expect(button(strings["attract.cta"])).toBeTruthy();
+  });
+
+  it("a paid order the Core refused sends the guest to the counter, then the kiosk starts over", async () => {
+    spies.submitOrder.mockResolvedValue({ ok: false, code: "ITEM_UNAVAILABLE" });
+    render(<KioskJourney settings={settings} attract={attract} />);
+    await user().click(button(strings["attract.cta"]));
+    await user().click(await screen.findByRole("button", { name: "Bebidas" }));
+    await user().click(button("Adicionar Chope (pint)"));
+    await flush(400);
+    await user().click(button(/Ver meu pedido/));
+    await flush(400);
+    await user().click(button(strings["basket.pay"]));
+    await user().click(button(/^Pix/));
+    await flush(1_000);
+    await flush();
+    expect(screen.getByText(strings["pay.placeFailedBody"])).toBeTruthy();
+    await flush(90_000);
+    expect(spies.recordJourneyEvent).toHaveBeenCalledWith(expect.any(String), "RESET", 5.2);
+    expect(button(strings["attract.cta"])).toBeTruthy();
+  });
+
   it("shows unavailable products grey, and they cannot be added", async () => {
     applyScenario("afternoon");
     const menu = guestMenu(now(), "pt-BR")!;

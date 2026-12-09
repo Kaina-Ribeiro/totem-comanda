@@ -2,7 +2,7 @@
 /// <reference lib="webworker" />
 import { defaultCache } from "@serwist/turbopack/worker";
 import type { PrecacheEntry, RuntimeCaching, SerwistGlobalConfig } from "serwist";
-import { ExpirationPlugin, Serwist, StaleWhileRevalidate } from "serwist";
+import { ExpirationPlugin, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -28,8 +28,20 @@ const photos: RuntimeCaching = {
   }),
 };
 
-// defaultCache's own photo cache, replaced by `photos`.
-self.addEventListener("activate", (event) => event.waitUntil(caches.delete("next-image")));
+/**
+ * The BFF's own routes (kitchen orders and stream, device heartbeat) are live
+ * data: never from a cache. defaultCache's `apis` (NetworkFirst) answered a
+ * kitchen that lost the server with an old order list as if it were current.
+ */
+const api: RuntimeCaching = {
+  matcher: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith("/api/"),
+  handler: new NetworkOnly(),
+};
+
+// defaultCache's own photo cache, replaced by `photos`; `apis` is no longer filled.
+self.addEventListener("activate", (event) =>
+  event.waitUntil(Promise.all([caches.delete("next-image"), caches.delete("apis")])),
+);
 
 // App shell, fonts and seen images come from the cache (defaultCache); a page
 // load that cannot reach the server gets the precached offline screen. No
@@ -39,7 +51,7 @@ const serwist = new Serwist({
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  runtimeCaching: process.env.NODE_ENV === "production" ? [photos, ...defaultCache] : defaultCache,
+  runtimeCaching: process.env.NODE_ENV === "production" ? [api, photos, ...defaultCache] : defaultCache,
   fallbacks: {
     entries: [
       {
