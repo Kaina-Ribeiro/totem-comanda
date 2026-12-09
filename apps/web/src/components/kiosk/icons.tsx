@@ -31,6 +31,11 @@ export const ChevronLeft = (p: IconProps) => (
     <path d="M15 18l-6-6 6-6" />
   </Icon>
 );
+export const ChevronRight = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 18l6-6-6-6" />
+  </Icon>
+);
 export const ArrowUpRight = (p: IconProps) => (
   <Icon {...p}>
     <path d="M7 17L17 7M8 7h9v9" />

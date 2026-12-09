@@ -31,6 +31,16 @@ kiosk's own: `public/kiosk/hero.jpg` (still the bakery's) and `attract.*` in `st
 cover and the logo are stored as their `MediaAsset.url` (`uploadImageUrl`), so a new photo has a new
 address and no cache keeps the old one.
 
+## Menu screen (COM-202, design `docs/specs/2026-12-09-casa-do-pastel-totem-comanda-design.md` 5.3–5.6)
+
+- The category rail shows its scrollbar, always (`.kiosk-rail` in `globals.css`: 14 px, track
+  `line`, thumb `muted`; `scrollbar-color` only as the fallback). Never hide it again.
+- Every category dot is the same red (`bg-detail`), and a product without a photo sits on
+  `image-bg`: colour carries no meaning on the menu. Sold out stays `bg-ground`.
+- Subcategories open as tiles (`SubsectionTiles`), never as one long scroll. The journey holds
+  `sectionPath` (ids from the top category down); `resolveTrail()` (`section-trail.ts`) reads it
+  and cuts it where a section left the menu. The rail marks `trail[0]`; "Voltar" goes up one level.
+
 ## Kiosk performance rules (the ARM board is the weakest part)
 
 - Load the menu once at journey start and keep it in memory (spec OP-START-04). Menu, item and

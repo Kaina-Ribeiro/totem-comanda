@@ -76,7 +76,7 @@ export function ItemScreen({
               <h1 className="font-display text-[72px] leading-[1.05] font-semibold tracking-[-0.02em]">{product.name}</h1>
               <span className="shrink-0 text-[45px] font-bold text-price">{productPrice(product, strings)}</span>
             </div>
-            {product.description && <p className="text-[34.5px] leading-[1.45] text-muted">{product.description}</p>}
+            {product.description && <p className="text-[42px] leading-[1.4] text-ink">{product.description}</p>}
           </div>
 
           {product.groups.map((group) => (

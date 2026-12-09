@@ -1,7 +1,7 @@
 // Fixtures for the kiosk journey's component tests (not a test file itself).
 import type { PaymentSession, SubmitOrderResponse, TotalsResponse } from "@/app/kiosk/actions";
 import type { BasketLine } from "@/lib/kiosk/basket";
-import { readMenu } from "@/lib/kiosk/menu-graph";
+import { type KioskMenu, readMenu, type Section } from "@/lib/kiosk/menu-graph";
 import { BUNDLED } from "@/lib/kiosk/strings";
 
 import { applyScenario, now } from "../../../../mock/state";
@@ -16,6 +16,30 @@ export function referenceMenu() {
 export const menu = referenceMenu();
 
 export const strings = BUNDLED["pt-BR"];
+
+const section = (id: string, sections: Section[] = []): Section => ({
+  id,
+  name: id,
+  description: null,
+  picture: null,
+  products: [],
+  sections,
+});
+
+/** Categories only, three levels under A: A > B > C, A > D, and E. */
+export const deepMenu: KioskMenu = {
+  menuId: "deep",
+  validUntil: null,
+  sections: [section("A", [section("B", [section("C")]), section("D")]), section("E")],
+  products: {},
+};
+
+/** The reference menu with `change` applied to the section `id`, wherever it sits. */
+export function menuWithSection(id: string, change: (section: Section) => Section): KioskMenu {
+  const walk = (sections: Section[]): Section[] =>
+    sections.map((s) => (s.id === id ? change(s) : { ...s, sections: walk(s.sections) }));
+  return { ...menu, sections: walk(menu.sections) };
+}
 
 /** A basket line of a product with no choices (2010 is the pint, 1002 the veggie burger). */
 export const line = (productId: string, quantity = 1, guid = `line-${productId}`): BasketLine => ({
