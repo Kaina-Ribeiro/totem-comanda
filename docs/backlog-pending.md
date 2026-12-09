@@ -38,3 +38,10 @@ chave ligada e desligada. Não corrigido.
 
 "Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em
 uso o servidor recusa; o que está solto some na hora. Visto em 2 dez 2026, na COM-184. Não corrigido.
+
+## Tech Debt: kit da placa do totem nunca rodou numa placa de verdade
+
+`infra/kiosk` (scripts e guia passo a passo) só passou em `bash -n`, ShellCheck e na conferência
+dos pacotes em contêiner Debian arm64. Falta a primeira instalação no Orange Pi: preencher as
+seções 6 e 8 do `infra/kiosk/README.md` e corrigir o que quebrar (dúvidas abertas: driver de vídeo
+da imagem, toque girado junto com `ROTATE`). Relacionado: COM-11, COM-200. Não corrigido.
