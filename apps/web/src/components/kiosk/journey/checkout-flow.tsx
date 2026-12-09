@@ -32,6 +32,8 @@ const START_RETRIES = 2;
 const START_RETRY_MS = 1_000;
 /** While an order's placement is unknown, how long to wait between checks. */
 const VERIFY_RETRY_MS = 5_000;
+/** The counter screen (paid, order refused) goes back to the start after this, for the next guest. */
+const PLACE_FAILED_RETURN_S = 90;
 /** After this long verifying, the screen also offers the counter. */
 const VERIFY_SLOW_MS = 60_000;
 
@@ -77,6 +79,7 @@ export function CheckoutFlow({
   onBack,
   onCancelOrder,
   onBusy,
+  onDone,
 }: {
   journey: Journey;
   strings: Strings;
@@ -89,6 +92,8 @@ export function CheckoutFlow({
   onCancelOrder: () => void;
   /** Told while waiting on Go or the guest's phone or card, when idle checking stops. */
   onBusy: (busy: boolean) => void;
+  /** Back to the start from the counter screen, once the guest has the payment code. */
+  onDone: () => void;
 }) {
   const [step, setStep] = useState<Step>({ kind: "method" });
   const busy = ["working", "pix", "card", "verifying", "placeFailed"].includes(step.kind);
@@ -101,11 +106,13 @@ export function CheckoutFlow({
   const basketId = journey.basketId!;
   const orderKey = journey.checkout!.orderKey;
   const items = () => toOrderItems(journey.menu!, journey.basket);
+  // The type is fixed since checkout opened: the order goes with the type that was charged.
+  const order = () => ({ basketId, items: items(), payment: approved.current, orderType: journey.orderType });
 
   async function place(session: PaymentSession | null) {
     if (session) approved.current = session;
     setStep({ kind: "working", label: "pay.placing" });
-    const placed = await settle(submitOrder({ basketId, items: items(), payment: approved.current }, orderKey));
+    const placed = await settle(submitOrder(order(), orderKey));
     if (placed.ok) return onPlaced(placed.data);
     // The payment is taken: never offer another payment or a basket change.
     console.warn(`Order not placed after payment: ${placed.code}`);
@@ -125,7 +132,7 @@ export function CheckoutFlow({
     let timer: ReturnType<typeof setTimeout>;
     const slowAt = clock() + VERIFY_SLOW_MS;
     const check = async () => {
-      const placed = await settle(submitOrder({ basketId, items: items(), payment: approved.current }, orderKey));
+      const placed = await settle(submitOrder(order(), orderKey));
       if (!live) return;
       if (placed.ok) return onPlaced(placed.data);
       if (placed.code !== "CORE_UNAVAILABLE") {
@@ -172,7 +179,8 @@ export function CheckoutFlow({
         return place(null);
       case "BASKET_CHANGED": {
         // Never charge the old total: re-price, then ask the guest (Review Focus 2).
-        const repriced = await settle(priceBasket({ basketId, items: items(), language: journey.language }));
+        const { language, orderType } = journey;
+        const repriced = await settle(priceBasket({ basketId, items: items(), language, orderType }));
         onRepriced(repriced);
         if (repriced.ok) return setStep({ kind: "changed", method });
         return setStep({ kind: "basket", name: repriced.detail ? nameOf(journey.menu!, repriced.detail) : null });
@@ -395,16 +403,57 @@ export function CheckoutFlow({
       );
     case "placeFailed":
       return (
-        <ProblemScreen
-          tone="paid"
-          tag={strings["pay.placeFailedTag"]}
-          title={strings["pay.placeFailedTitle"]}
-          body={strings["pay.placeFailedBody"]}
-          note={step.ref ? format(strings["pay.placeFailedRef"], { ref: step.ref }) : undefined}
-          primary={{ label: strings["pay.placeRetry"], onPress: () => void place(null) }}
+        <PlaceFailedScreen
+          paymentRef={step.ref}
+          strings={strings}
+          onRetry={() => void place(null)}
+          onDone={onDone}
         />
       );
   }
+}
+
+/**
+ * Paid, but Go refused the order: the guest takes the payment code to the
+ * counter. No cancel (the payment is taken); "Concluir" or the countdown
+ * brings the kiosk back to the start for the next guest.
+ */
+function PlaceFailedScreen({
+  paymentRef,
+  strings,
+  onRetry,
+  onDone,
+}: {
+  paymentRef: string | null;
+  strings: Strings;
+  onRetry: () => void;
+  onDone: () => void;
+}) {
+  const [left, setLeft] = useState(PLACE_FAILED_RETURN_S);
+
+  useEffect(() => {
+    const timer = setInterval(() => setLeft((n) => n - 1), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (left <= 0) onDone();
+  }, [left, onDone]);
+
+  return (
+    <ProblemScreen
+      tone="paid"
+      tag={strings["pay.placeFailedTag"]}
+      title={strings["pay.placeFailedTitle"]}
+      body={strings["pay.placeFailedBody"]}
+      note={paymentRef ? format(strings["pay.placeFailedRef"], { ref: paymentRef }) : undefined}
+      primary={{ label: strings["pay.placeRetry"], onPress: onRetry }}
+      secondary={{
+        label: `${strings["success.done"]} · ${format(strings["success.countdown"], { n: Math.max(left, 0) })}`,
+        onPress: onDone,
+      }}
+    />
+  );
 }
 
 const METHODS: { method: PaymentMethod; bg: string; icon: ReactNode }[] = [

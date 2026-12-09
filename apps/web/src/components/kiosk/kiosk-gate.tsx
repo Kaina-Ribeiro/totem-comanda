@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PreparingScreen } from "@/components/device-gate";
 import { DeviceReporter } from "@/components/device-reporter";
+import { isServed } from "@/lib/core/served";
 import { gateState } from "@/lib/device/gate";
 import { DeviceAuthError } from "@/lib/device/session";
 import { formatNextOpening } from "@/lib/format/next-opening";
@@ -51,9 +52,11 @@ export async function KioskDeviceGate() {
   }
   if (config.kind !== "KIOSK") redirect("/kitchen");
   if (gateOf(config) === "open") await warmMenuPhotos(config.store.defaultLanguage);
+  // Read per request, after the config call (cookies): the build has no CORE_UNSERVED.
+  const takeOut = isServed("take-out");
   return (
     <>
-      <KioskGate config={config} />
+      <KioskGate config={config} takeOut={takeOut} />
       <DeviceReporter state={gateOf(config)} />
     </>
   );
@@ -63,12 +66,13 @@ export async function KioskDeviceGate() {
  * The kiosk's screens by precedence (Offline > Maintenance > Closed > Paused >
  * Live), all from the v2 config. Gate screens re-check the config; the journey
  * re-checks only while on attract, so a guest mid-order is never cut off.
+ * `takeOut`: the Core API serves take-out (`CORE_UNSERVED` does not list it).
  */
-export function KioskGate({ config }: { config: KioskConfig }) {
+export function KioskGate({ config, takeOut }: { config: KioskConfig; takeOut: boolean }) {
   const state = gateOf(config);
   return (
     <>
-      <GateScreen config={config} />
+      <GateScreen config={config} takeOut={takeOut} />
       {state !== "open" && <AutoRefresh everyMs={GATE_RECHECK_MS} />}
     </>
   );
@@ -90,7 +94,7 @@ export function kioskSettings(config: KioskConfig): KioskSettings {
   };
 }
 
-function GateScreen({ config }: { config: KioskConfig }) {
+function GateScreen({ config, takeOut }: { config: KioskConfig; takeOut: boolean }) {
   const { store } = config;
   const brand = store.locationName;
 
@@ -132,9 +136,10 @@ function GateScreen({ config }: { config: KioskConfig }) {
       return (
         <KioskJourney
           settings={kioskSettings(config)}
+          takeOut={takeOut}
           attract={{
-            "pt-BR": <AttractScreen brand={brand} logo={store.logo ?? null} language="pt-BR" />,
-            en: <AttractScreen brand={brand} logo={store.logo ?? null} language="en" />,
+            "pt-BR": <AttractScreen brand={brand} logo={store.logo ?? null} attract={store.attract} language="pt-BR" />,
+            en: <AttractScreen brand={brand} logo={store.logo ?? null} attract={store.attract} language="en" />,
           }}
         />
       );

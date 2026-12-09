@@ -31,6 +31,19 @@ export type GroupType = (typeof GROUP_TYPES)[number];
 export const MODIFIER_TYPES = ["MODI", "SIZE", "INGR", "SURC", "INGM"] as const;
 export type ModifierType = (typeof MODIFIER_TYPES)[number];
 
+/** What each kind of entity is called in the back office. */
+export const TYPE_LABEL: Partial<Record<EntityType, string>> = {
+  CATEGORY: "Categoria",
+  ITEM: "Item",
+  SIZED_ITEM: "Com tamanhos",
+  COMBO_MEAL: "Combo",
+  MODIFIERS: "Grupo de opções",
+  COMBO_MAIN: "Principal do combo",
+  COMBO_SIDE: "Acompanhamento do combo",
+  SWAP_SELL: "Oferta de troca",
+  IMAGE: "Foto",
+};
+
 export const DAYS: Array<[Day, string]> = [
   ["MONDAY", "Segunda"],
   ["TUESDAY", "Terça"],
@@ -53,7 +66,7 @@ const ENTITY_TYPES = new Set<string>([
   "SWAP_SELL",
 ]);
 
-const invalid = (label: string) => new AdminApiError("VALIDATION_FAILED", label);
+const invalid = (label: string, field?: string) => new AdminApiError("VALIDATION_FAILED", label, undefined, field);
 
 /** A fresh id the owner never types: `cat-3fa9c1`. Matches the contract's EntityId. */
 export function newId(prefix: string): string {
@@ -65,7 +78,7 @@ export function newId(prefix: string): string {
 export function readTexts(form: FormData, prefix = "") {
   const field = (name: string) => text(form, `${prefix}${name}`);
   const name = field("name.pt");
-  if (!name) throw invalid("nome");
+  if (!name) throw invalid("nome", `${prefix}name.pt`);
   const enName = field("name.en");
   const enDescription = field("description.en");
   const en = {
@@ -89,13 +102,13 @@ function wholeNumber(
   if (!form.has(name)) return fallback;
   const value = text(form, name);
   if (!value) return null;
-  if (!/^\d{1,6}$/.test(value)) throw invalid(label);
+  if (!/^\d{1,6}$/.test(value)) throw invalid(label, name);
   return Number(value);
 }
 
 function requiredWholeNumber(form: FormData, name: string, label: string): number {
   const value = wholeNumber(form, name, label, null);
-  if (value == null) throw invalid(label);
+  if (value == null) throw invalid(label, name);
   return value;
 }
 
@@ -134,8 +147,8 @@ export function readLinks(form: FormData, prefix: string): Link[] {
   });
 }
 
-const time = (value: string, label: string) => {
-  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value)) throw invalid(label);
+const time = (value: string, label: string, field: string) => {
+  if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(value)) throw invalid(label, field);
   return `${value}:00`;
 };
 
@@ -143,8 +156,8 @@ const time = (value: string, label: string) => {
 export function readHours(form: FormData): Hours[] {
   return DAYS.filter(([day]) => checked(form, `${day}.open`)).map(([day, label]) => ({
     dayOfWeek: day,
-    open: time(text(form, `${day}.start`), `${label}, abre`),
-    close: time(text(form, `${day}.end`), `${label}, fecha`),
+    open: time(text(form, `${day}.start`), `${label}, abre`, `${day}.start`),
+    close: time(text(form, `${day}.end`), `${label}, fecha`, `${day}.end`),
   }));
 }
 
@@ -168,8 +181,80 @@ export function readSection(form: FormData, current: Section | null): Section {
     translations,
     available: checked(form, "available"),
     availableHours: checked(form, "hours.on") ? readHours(form) : [],
-    links: [...imageLink(form), ...withoutImages(readLinks(form, "links"))],
+    // The category page edits its contents apart (COM-187): a form without
+    // content rows keeps them.
+    links: [
+      ...imageLink(form),
+      ...withoutImages(hasRows(form, "links") ? readLinks(form, "links") : (current?.links ?? [])),
+    ],
   };
+}
+
+const hasRows = (form: FormData, prefix: string) => [...form.keys()].some((k) => k.startsWith(`${prefix}.`));
+
+/**
+ * `links` in their order, kept only when `allowed` takes their kind: pictures,
+ * unknown kinds, `self` (`TYPE:id`) and repeats are dropped.
+ */
+function linkList(
+  links: ReadonlyArray<{ type: string; id: string }>,
+  allowed: (type: string) => boolean,
+  self?: string,
+): Link[] {
+  const seen = new Set<string>();
+  return links
+    .filter((l) => {
+      const key = `${l.type}:${l.id}`;
+      if (!l.id || l.type === "IMAGE" || !ENTITY_TYPES.has(l.type) || !allowed(l.type) || seen.has(key) || key === self) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    })
+    .map((l) => ({ type: l.type as EntityType, id: l.id }));
+}
+
+/**
+ * The category with these contents, in this order (COM-187): its picture is
+ * kept; pictures, unknown kinds, the category itself and repeats are dropped.
+ */
+export function withContents(current: Section, contents: ReadonlyArray<{ type: string; id: string }>): Section {
+  return {
+    ...current,
+    links: [
+      ...current.links.filter((l) => l.type === "IMAGE"),
+      ...linkList(contents, () => true, `CATEGORY:${current.id}`),
+    ],
+  };
+}
+
+/** The menu with these top categories, in this order (COM-192). Only categories are kept. */
+export function withRoot(current: AdminMenu, root: ReadonlyArray<{ type: string; id: string }>): AdminMenu {
+  return {
+    id: current.id,
+    name: current.name,
+    translations: current.translations,
+    root: linkList(root, (type) => type === "CATEGORY"),
+  };
+}
+
+const ITEM_GROUP_TYPES = new Set<string>([...GROUP_TYPES, "SWAP_SELL"]);
+
+/**
+ * The item with these groups (and swap sells, or a combo's parts), in this
+ * order (COM-192): its picture and a sized item's sizes are kept in front.
+ */
+export function withGroups(current: AdminItem, links: ReadonlyArray<{ type: string; id: string }>): AdminItem {
+  const kept = current.links.filter((l) => l.type === "IMAGE" || (current.type === "SIZED_ITEM" && l.type === "ITEM"));
+  const next = { ...current, links: [...kept, ...linkList(links, (type) => ITEM_GROUP_TYPES.has(type))] };
+  // Go's computed "a partir de" price is not sent back (as in readItem).
+  delete (next as { displayPrice?: number }).displayPrice;
+  return next;
+}
+
+/** The swap sell with these products, in this order (COM-192). */
+export function withProducts(current: SwapSell, links: ReadonlyArray<{ type: string; id: string }>): SwapSell {
+  return { ...current, links: linkList(links, (type) => (PRODUCT_TYPES as readonly string[]).includes(type)) };
 }
 
 const values = <T extends string>(form: FormData, name: string, allowed: readonly T[]) => {
@@ -179,6 +264,21 @@ const values = <T extends string>(form: FormData, name: string, allowed: readonl
 
 const optionalText = (form: FormData, name: string, fallback: string | null | undefined) =>
   form.has(name) ? text(form, name) || null : fallback;
+
+/**
+ * `takeOutPriceOverride` from field `name` (contract 2.3.0; empty = none). The field is
+ * left out while the Core API does not serve take-out: then nothing is set and the
+ * saved value is kept. `fixed` forces a value (a sized item's prices are on its sizes).
+ */
+function takeOutPrice(
+  form: FormData,
+  name: string,
+  label: string,
+  fixed?: null,
+): { takeOutPriceOverride?: number | null } {
+  if (fixed === null) return { takeOutPriceOverride: null };
+  return form.has(name) ? { takeOutPriceOverride: priceField(form, name, label, { optional: true }) } : {};
+}
 
 /**
  * A product, option, size, sized item or combo meal. `nextComboId` numbers a
@@ -203,6 +303,7 @@ export function readItem(
     price: type === "SIZED_ITEM" ? 0 : (priceField(form, "price", "preço") as number),
     dineInPriceOverride:
       type === "SIZED_ITEM" ? null : priceField(form, "dineInPrice", "preço para comer aqui", { optional: true }),
+    ...takeOutPrice(form, "takeOutPrice", "preço para levar", type === "SIZED_ITEM" ? null : undefined),
     available: checked(form, "available"),
     alcoholic: checked(form, "alcoholic"),
     ageRestriction,
@@ -217,7 +318,11 @@ export function readItem(
     defaultQuantity: wholeNumber(form, "defaultQuantity", "quantidade inicial", current?.defaultQuantity),
     minChoices: wholeNumber(form, "minChoices", "mínimo da opção", current?.minChoices),
     maxChoices: wholeNumber(form, "maxChoices", "máximo da opção", current?.maxChoices),
-    links: [...imageLink(form), ...withoutImages(readLinks(form, "links"))],
+    // Groups are edited apart (COM-192): a form without link rows keeps them.
+    links: [
+      ...imageLink(form),
+      ...withoutImages(hasRows(form, "links") ? readLinks(form, "links") : (current?.links ?? [])),
+    ],
   };
   delete (base as { displayPrice?: number }).displayPrice;
   if (type === "COMBO_MEAL") {
@@ -266,6 +371,8 @@ export function readOptionRows(
       name,
       translations: en.name || en.description ? { ...current?.translations, en } : undefined,
       price: current?.type === "SIZED_ITEM" ? 0 : (priceField(form, `${row}price`, `preço da ${label}`, { optional: true }) ?? 0),
+      // Only size rows post it (an option has no take-out price in the back office).
+      ...takeOutPrice(form, `${row}takeOutPrice`, `preço para levar da ${label}`),
       available: checked(form, `${row}available`),
       defaultQuantity: wholeNumber(form, `${row}defaultQuantity`, `quantidade inicial da ${label}`, current?.defaultQuantity),
       minChoices: wholeNumber(form, `${row}minChoices`, `mínimo da ${label}`, current?.minChoices),
@@ -331,7 +438,10 @@ export function readSwapSell(form: FormData, current: SwapSell | null): SwapSell
     type: "SWAP_SELL",
     name,
     translations,
-    links: readLinks(form, "links").filter((l) => (PRODUCT_TYPES as readonly string[]).includes(l.type)),
+    // Products are edited apart once it exists (COM-192): no rows keeps them.
+    links: (hasRows(form, "links") ? readLinks(form, "links") : (current?.links ?? [])).filter((l) =>
+      (PRODUCT_TYPES as readonly string[]).includes(l.type),
+    ),
   };
 }
 
@@ -359,7 +469,8 @@ export function readMenu(form: FormData, current: AdminMenu | null): AdminMenu {
     id: current?.id ?? (text(form, "id") || newId("mnu")),
     name,
     translations,
-    root: readLinks(form, "root").filter((l) => l.type === "CATEGORY"),
+    // Its categories are edited apart (COM-192): a form without root rows keeps them.
+    root: (hasRows(form, "root") ? readLinks(form, "root") : (current?.root ?? [])).filter((l) => l.type === "CATEGORY"),
   };
 }
 

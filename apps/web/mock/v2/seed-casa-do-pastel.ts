@@ -57,9 +57,24 @@ const CATEGORIES: Category[] = [
     id: "CP-caldo",
     name: "Caldo de Cana",
     english: "Sugarcane Juice",
-    items: [["caldo-de-cana", "Caldo de Cana", "Sugarcane Juice", 8, "100% natural.", "100% natural."]],
+    // Sold in sizes (SIZES below), so its own price is 0.
+    items: [["caldo-de-cana", "Caldo de Cana", "Sugarcane Juice", 0, "100% natural.", "100% natural."]],
   },
 ];
+
+type Size = [slug: string, name: string, price: number, takeOutPrice: number];
+
+/**
+ * Items sold in sizes: the row's item becomes a SIZED_ITEM linking these. The take-out
+ * price is R$ 1,00 more, the packaging, instead of a paid "Embalagem viagem" extra
+ * (design 2026-12-09, 4.2 and 6).
+ */
+const SIZES: Record<string, Size[]> = {
+  "caldo-de-cana": [
+    ["300ml", "300 ml", 6, 7],
+    ["500ml", "500 ml", 10, 11],
+  ],
+};
 
 /** Category ids in menu order, for the scheduled menus' roots. */
 export const PASTEL_CATEGORY_IDS = CATEGORIES.map((c) => c.id);
@@ -74,24 +89,40 @@ export function pastelEntities(): Entity[] {
       name: c.name,
       type: "CATEGORY",
       available: true,
-      links: [link("IMAGE", c.id), ...c.items.map(([slug]) => link("ITEM", `CP-${slug}`))],
+      links: [link("IMAGE", c.id), ...c.items.map(([slug]) => link(SIZES[slug] ? "SIZED_ITEM" : "ITEM", `CP-${slug}`))],
       translations: { en: { name: c.english } },
     },
     // A category shows its first item's photo.
     { id: c.id, name: c.name, type: "IMAGE", url: `/media/cp-${c.items[0][0]}.jpg`, altText: null, links: [] },
-    ...c.items.flatMap(([slug, name, english, price, description, englishDescription]): Entity[] => [
-      {
-        id: `CP-${slug}`,
-        name,
-        type: "ITEM",
-        price,
-        available: true,
-        plu: `CP-${slug}`,
-        ...(description ? { description } : {}),
-        links: [link("IMAGE", `CP-${slug}`)],
-        translations: { en: englishDescription ? { name: english, description: englishDescription } : { name: english } },
-      },
-      { id: `CP-${slug}`, name, type: "IMAGE", url: `/media/cp-${slug}.jpg`, altText: name, links: [] },
-    ]),
+    ...c.items.flatMap(([slug, name, english, price, description, englishDescription]): Entity[] => {
+      const sizes = SIZES[slug] ?? [];
+      return [
+        {
+          id: `CP-${slug}`,
+          name,
+          type: sizes.length ? "SIZED_ITEM" : "ITEM",
+          price: sizes.length ? 0 : price,
+          available: true,
+          plu: `CP-${slug}`,
+          ...(description ? { description } : {}),
+          links: [...sizes.map(([size]) => link("ITEM", `CP-${slug}-${size}`)), link("IMAGE", `CP-${slug}`)],
+          translations: { en: englishDescription ? { name: english, description: englishDescription } : { name: english } },
+        },
+        ...sizes.map(
+          ([size, sizeName, sizePrice, takeOut]): Entity => ({
+            id: `CP-${slug}-${size}`,
+            name: sizeName,
+            type: "ITEM",
+            price: sizePrice,
+            takeOutPriceOverride: takeOut,
+            available: true,
+            plu: `CP-${slug}-${size}`,
+            links: [],
+            translations: { en: { name: sizeName } },
+          }),
+        ),
+        { id: `CP-${slug}`, name, type: "IMAGE", url: `/media/cp-${slug}.jpg`, altText: name, links: [] },
+      ];
+    }),
   ]);
 }

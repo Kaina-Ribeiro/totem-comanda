@@ -12,9 +12,14 @@ import {
   readItem,
   readLinks,
   readMenu,
+  readOptionRows,
   readSection,
   readSwapSell,
   readTexts,
+  withContents,
+  withGroups,
+  withProducts,
+  withRoot,
 } from "./catalogue-form";
 
 const form = (fields: Record<string, string | string[]>) => {
@@ -137,6 +142,65 @@ describe("readSection", () => {
     const section = readSection(form({ id: "evil", "name.pt": "Bebidas" }), current);
     expect(section).toMatchObject({ id: "200", gfcId: 9, available: false, availableHours: [] });
   });
+
+  it("keeps the current contents when the form has no content rows (COM-187)", () => {
+    const current = {
+      id: "200",
+      name: "Pastéis",
+      type: "CATEGORY" as const,
+      links: [
+        { type: "IMAGE" as const, id: "img-old" },
+        { type: "ITEM" as const, id: "1001" },
+        { type: "CATEGORY" as const, id: "110" },
+      ],
+    };
+    const section = readSection(form({ "name.pt": "Pastéis", image: "img-new" }), current);
+    expect(section.links).toEqual([
+      { type: "IMAGE", id: "img-new" },
+      { type: "ITEM", id: "1001" },
+      { type: "CATEGORY", id: "110" },
+    ]);
+  });
+});
+
+describe("withContents (COM-187)", () => {
+  const current = {
+    id: "200",
+    name: "Pastéis",
+    type: "CATEGORY" as const,
+    links: [
+      { type: "IMAGE" as const, id: "img-1" },
+      { type: "ITEM" as const, id: "1001" },
+    ],
+  };
+
+  it("keeps the picture and puts the contents in the given order", () => {
+    const section = withContents(current, [
+      { type: "CATEGORY", id: "110" },
+      { type: "SIZED_ITEM", id: "2001" },
+    ]);
+    expect(section).toMatchObject({ id: "200", name: "Pastéis" });
+    expect(section.links).toEqual([
+      { type: "IMAGE", id: "img-1" },
+      { type: "CATEGORY", id: "110" },
+      { type: "SIZED_ITEM", id: "2001" },
+    ]);
+  });
+
+  it("drops pictures, unknown kinds, the category itself and repeats", () => {
+    const section = withContents(current, [
+      { type: "IMAGE", id: "img-2" },
+      { type: "NOPE", id: "x" },
+      { type: "CATEGORY", id: "200" },
+      { type: "ITEM", id: "1001" },
+      { type: "ITEM", id: "1001" },
+      { type: "ITEM", id: "" },
+    ]);
+    expect(section.links).toEqual([
+      { type: "IMAGE", id: "img-1" },
+      { type: "ITEM", id: "1001" },
+    ]);
+  });
 });
 
 const burger: Item = {
@@ -223,6 +287,57 @@ describe("readItem", () => {
       maxChoices: null,
     });
     expect(() => readItem(itemForm({ maxChoices: "-1" }), option)).toThrow(failsWith("máximo da opção"));
+  });
+
+  describe("take-out price (contract 2.3.0)", () => {
+    it("reads the take-out price of an item and a combo; empty means none", () => {
+      expect(readItem(itemForm({ type: "ITEM", takeOutPrice: "10,50" }), null)).toMatchObject({ takeOutPriceOverride: 10.5 });
+      const combo = { ...burger, type: "COMBO_MEAL", comboMealId: 7, takeOutPriceOverride: 12 } as AdminItem;
+      expect(readItem(itemForm({ takeOutPrice: "13" }), combo)).toMatchObject({ takeOutPriceOverride: 13 });
+      expect(readItem(itemForm({ takeOutPrice: "" }), combo)).toMatchObject({ takeOutPriceOverride: null });
+    });
+
+    it("keeps the saved take-out price when the form does not show the field (take-out unserved)", () => {
+      const saved = { ...burger, takeOutPriceOverride: 11 };
+      expect(readItem(itemForm(), saved)).toMatchObject({ takeOutPriceOverride: 11 });
+      expect(readItem(itemForm({ type: "ITEM" }), null)).not.toHaveProperty("takeOutPriceOverride");
+    });
+
+    it("refuses a take-out price that is not one", () => {
+      expect(() => readItem(itemForm({ takeOutPrice: "abc" }), burger)).toThrow(failsWith("preço para levar"));
+    });
+
+    it("gives a sized item no take-out price of its own (its sizes carry it)", () => {
+      expect(readItem(itemForm({ type: "SIZED_ITEM", price: "", takeOutPrice: "5" }), null)).toMatchObject({
+        takeOutPriceOverride: null,
+      });
+    });
+
+    it("reads each size's take-out price, keeping it when the rows do not show it", () => {
+      const sizes = new Map<string, AdminItem>([
+        ["S-300", { id: "S-300", name: "300 ml", type: "ITEM", price: 6, takeOutPriceOverride: 7, available: true, links: [] }],
+        ["S-500", { id: "S-500", name: "500 ml", type: "ITEM", price: 10, takeOutPriceOverride: 11, available: true, links: [] }],
+      ]);
+      const rows = (extra: Record<string, string>) =>
+        form({
+          "opt.0.id": "S-300",
+          "opt.0.name.pt": "300 ml",
+          "opt.0.price": "6",
+          "opt.0.available": "on",
+          "opt.1.id": "S-500",
+          "opt.1.name.pt": "500 ml",
+          "opt.1.price": "10",
+          "opt.1.available": "on",
+          ...extra,
+        });
+      const shown = readOptionRows(rows({ "opt.0.takeOutPrice": "7,50", "opt.1.takeOutPrice": "" }), "opt", sizes).options;
+      expect(shown.map((o) => o.takeOutPriceOverride)).toEqual([7.5, null]);
+      const hidden = readOptionRows(rows({}), "opt", sizes).options;
+      expect(hidden.map((o) => o.takeOutPriceOverride)).toEqual([7, 11]);
+      expect(() => readOptionRows(rows({ "opt.0.takeOutPrice": "x" }), "opt", sizes)).toThrow(
+        failsWith("preço para levar da opção “300 ml”"),
+      );
+    });
   });
 });
 
@@ -362,5 +477,75 @@ describe("readDiscountRule (Review Focus 5)", () => {
       maxDiscount: 15,
       maxUses: 50,
     });
+  });
+});
+
+describe("lists edited apart from their forms (COM-192)", () => {
+  const noRows = (extra: Record<string, string> = {}) => form({ "name.pt": "Hambúrguer clássico", price: "9,50", ...extra });
+  const sized = {
+    ...burger,
+    id: "CAFE",
+    type: "SIZED_ITEM",
+    links: [
+      { type: "IMAGE", id: "img-1" },
+      { type: "ITEM", id: "CAFE-P" },
+      { type: "MODIFIERS", id: "M-LEITE" },
+    ],
+  } as AdminItem;
+
+  it("readItem keeps the saved groups when the form posts no link rows", () => {
+    expect(readItem(noRows({ image: "img-2" }), burger).links).toEqual([
+      { type: "IMAGE", id: "img-2" },
+      { type: "MODIFIERS", id: "M-EXTRAS" },
+    ]);
+  });
+
+  it("readMenu and readSwapSell keep their links when the form posts none", () => {
+    const menu = { id: "mnu-1", name: "Manhã", root: [{ type: "CATEGORY" as const, id: "100" }], isActive: false, forcedUntil: null };
+    expect(readMenu(form({ "name.pt": "Manhã cedo" }), menu).root).toEqual([{ type: "CATEGORY", id: "100" }]);
+    const swap = { id: "troca-1", type: "SWAP_SELL" as const, name: "Turbine", links: [{ type: "ITEM" as const, id: "1003" }] };
+    expect(readSwapSell(form({ "name.pt": "Turbine" }), swap).links).toEqual([{ type: "ITEM", id: "1003" }]);
+  });
+
+  it("withRoot keeps categories in order, without repeats", () => {
+    const menu = { id: "mnu-1", name: "Manhã", root: [], isActive: true, forcedUntil: null };
+    expect(
+      withRoot(menu, [
+        { type: "CATEGORY", id: "200" },
+        { type: "ITEM", id: "1001" },
+        { type: "CATEGORY", id: "100" },
+        { type: "CATEGORY", id: "200" },
+      ]),
+    ).toEqual({ id: "mnu-1", name: "Manhã", translations: undefined, root: [{ type: "CATEGORY", id: "200" }, { type: "CATEGORY", id: "100" }] });
+  });
+
+  it("withGroups keeps the photo and sizes in front, takes only groups and swap sells, drops displayPrice", () => {
+    const item = withGroups(sized, [
+      { type: "SWAP_SELL", id: "troca-1" },
+      { type: "MODIFIERS", id: "M-ACUCAR" },
+      { type: "ITEM", id: "1001" },
+      { type: "IMAGE", id: "img-9" },
+    ]);
+    expect(item.links).toEqual([
+      { type: "IMAGE", id: "img-1" },
+      { type: "ITEM", id: "CAFE-P" },
+      { type: "SWAP_SELL", id: "troca-1" },
+      { type: "MODIFIERS", id: "M-ACUCAR" },
+    ]);
+    expect(item).not.toHaveProperty("displayPrice");
+  });
+
+  it("withProducts keeps only products", () => {
+    const swap = { id: "troca-1", type: "SWAP_SELL" as const, name: "Turbine", links: [] };
+    expect(
+      withProducts(swap, [
+        { type: "SIZED_ITEM", id: "CAFE" },
+        { type: "CATEGORY", id: "100" },
+        { type: "ITEM", id: "1003" },
+      ]).links,
+    ).toEqual([
+      { type: "SIZED_ITEM", id: "CAFE" },
+      { type: "ITEM", id: "1003" },
+    ]);
   });
 });

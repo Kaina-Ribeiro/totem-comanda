@@ -1,11 +1,12 @@
 import { refreshAdmin } from "@/app/admin/(panel)/catalogue-actions";
-import { DeleteButton, LinkRows, TextsFields } from "@/components/admin/catalogue-fields";
+import { DeleteButton, TextsFields } from "@/components/admin/catalogue-fields";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
+import { LinkList } from "@/components/admin/link-list";
+import { Picker } from "@/components/admin/picker";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
 import { Card, Field, inputClass, LoadError, PageHeader } from "@/components/admin/ui";
 import {
   attemptCatalogue,
-  byId,
   type Catalogue,
   loadCatalogue,
   optionIds,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/admin/catalogue";
 import { type Badge, readBadge, readSwapSell, type SwapSell } from "@/lib/admin/catalogue-form";
 import { type FormState, load, text } from "@/lib/admin/form";
+import { productRow } from "@/lib/admin/list-rows";
 import { asOwner } from "@/lib/admin/session";
 import { coreApi } from "@/lib/core/client";
 
@@ -116,13 +118,12 @@ function BadgeCard({ badge }: { badge: Badge | null }) {
           <SubmitButton>{badge ? "Salvar selo" : "Criar selo"}</SubmitButton>
         </div>
       </ActionForm>
-      {badge && <DeleteButton kind="badge" id={badge.id} label="Apagar selo" />}
+      {badge && <DeleteButton kind="badge" id={badge.id} name={badge.name} label="Apagar selo" />}
     </Card>
   );
 }
 
 function SwapCard({ swap, catalogue }: { swap: SwapSell | null; catalogue: Catalogue }) {
-  const items = byId(catalogue.items);
   const options = optionIds(catalogue);
   const choices = catalogue.items
     // A swap goes to an item or a sized item: the Core API refuses a combo (MODELS 5.17).
@@ -143,20 +144,39 @@ function SwapCard({ swap, catalogue }: { swap: SwapSell | null; catalogue: Catal
       <ActionForm action={saveSwapSell} resetOnSave={!swap} className="flex flex-col gap-4">
         <input type="hidden" name="swapSellId" value={swap?.id ?? ""} />
         <TextsFields entity={swap} namePlaceholder="Turbine seu hambúrguer" />
-        <LinkRows
-          name="links"
-          legend="Trocar por"
-          links={swap?.links ?? []}
-          nameOf={(l) => items.get(l.id)?.name ?? l.id}
-          choices={choices}
-          addLabel="Adicionar produto…"
-          empty="Escolha pelo menos um produto."
-        />
+        {!swap && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-semibold text-muted">Trocar por</legend>
+            <Picker
+              label="Trocar por"
+              name="links.add"
+              choices={choices}
+              selected={[]}
+              placeholder="Buscar produto…"
+              emptyText="Nenhum produto para oferecer."
+            />
+          </fieldset>
+        )}
         <div>
           <SubmitButton>{swap ? "Salvar oferta" : "Criar oferta"}</SubmitButton>
         </div>
       </ActionForm>
-      {swap && <DeleteButton kind="swapSell" id={swap.id} label="Apagar oferta" />}
+      {swap && (
+        <LinkList
+          target={{ kind: "swapSell", id: swap.id }}
+          photos
+          text={{
+            label: `Produtos de ${swap.name}`,
+            title: "Trocar por, na ordem do totem",
+            empty: "Escolha pelo menos um produto.",
+            from: "da oferta",
+            pick: { label: "Adicionar produto", placeholder: "Adicionar produto…", emptyText: "Todos os produtos já estão aqui." },
+          }}
+          rows={swap.links.map((l) => productRow(catalogue, l))}
+          choices={choices}
+        />
+      )}
+      {swap && <DeleteButton kind="swapSell" id={swap.id} name={swap.name} label="Apagar oferta" />}
     </Card>
   );
 }

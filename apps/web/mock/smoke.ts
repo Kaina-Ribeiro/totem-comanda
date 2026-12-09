@@ -67,6 +67,14 @@ async function main() {
   const menu = await call("GET", "/v2/menus/active?language=pt-BR", 200, { token: device });
   await call("GET", "/v2/menus/active?language=pt-BR", 304, { token: device, headers: { "If-None-Match": menu.headers.get("etag")! } });
   await call("GET", "/v2/menus/active?language=en", 200, { token: device });
+  // Take-out (2.3.0): its own display prices and ETag; other order types are not offered.
+  const takeOutMenu = await call("GET", "/v2/menus/active?language=pt-BR&orderType=TAKE_OUT", 200, { token: device });
+  if (takeOutMenu.headers.get("etag") === menu.headers.get("etag")) failures.push("TAKE_OUT menu shares the DINEIN ETag");
+  await call("GET", "/v2/menus/active?language=pt-BR&orderType=TAKE_OUT", 304, {
+    token: device,
+    headers: { "If-None-Match": takeOutMenu.headers.get("etag")! },
+  });
+  await call("GET", "/v2/menus/active?language=pt-BR&orderType=PICKUP", 422, { token: device });
   await call("GET", "/v2/languages/en", 200, { token: device });
   const nonce = randomUUID();
   await call("POST", "/v2/journeys", 201, { token: device, body: { orderNonce: nonce, language: "pt-BR" } });
@@ -105,6 +113,8 @@ async function main() {
   await call("POST", "/v2/discounts/apply?language=pt-BR", 409, { token: device, body: discount });
   await call("POST", "/v2/discounts/apply?language=pt-BR", 422, { token: device, body: { ...discount, awards: [{ id: "NOPE1", type: "CODE" }] } });
   await call("POST", "/v2/discounts/cancel", 204, { token: device, body: { basketId, orderType: "DINEIN", items, codesToRemove: ["BEMVINDO10"] } });
+  // Cancel ignores the request's order type (2.3.0): never a 422.
+  await call("POST", "/v2/discounts/cancel", 204, { token: device, body: { basketId, orderType: "DELIVERY", items, codesToRemove: ["NOPE"] } });
   await call("POST", "/v2/discounts/apply?language=pt-BR", 200, { token: device, body: discount });
   const priced = (await call("POST", "/v2/totals?language=pt-BR", 200, { token: device, body: { basketId, orderType: "DINEIN", items } })).body;
 
@@ -133,6 +143,41 @@ async function main() {
   await pay("CARD", priced.total, randomUUID(), 409);
   const placed = (await call("POST", "/v2/orders", 201, { token: device, headers: { "Idempotency-Key": randomUUID() }, body: order })).body;
   await call("POST", "/v2/orders", 200, { token: device, headers: { "Idempotency-Key": randomUUID() }, body: order });
+  // The order keeps the charged type (2.3.0): a replay with another type is BASKET_CHANGED.
+  await call("POST", "/v2/orders", 409, {
+    token: device,
+    headers: { "Idempotency-Key": randomUUID() },
+    body: { ...order, orderType: "TAKE_OUT" },
+  });
+  // A take-out order, end to end.
+  const takeOutItems = [{ id: "1001", quantity: 1, uniqueId: 1 }];
+  const takeOutTotals = (
+    await call("POST", "/v2/totals?language=pt-BR", 200, { token: device, body: { orderType: "TAKE_OUT", items: takeOutItems } })
+  ).body;
+  await call("POST", "/v2/totals?language=pt-BR", 422, { token: device, body: { orderType: "DELIVERY", items: takeOutItems } });
+  const takeOutPix = (
+    await call("POST", "/v2/payments", 201, {
+      token: device,
+      headers: { "Idempotency-Key": randomUUID() },
+      body: { basketId: takeOutTotals.basketId, method: "PIX", amount: takeOutTotals.total },
+    })
+  ).body;
+  await control(`/payments/${takeOutPix.id}`, { outcome: "APPROVED" });
+  const takeOutOrder = {
+    basketId: takeOutTotals.basketId,
+    orderType: "TAKE_OUT",
+    items: takeOutItems,
+    payments: [{ tenderId: takeOutPix.tenderId, tenderRef: takeOutPix.tenderRef, amount: takeOutPix.amount }],
+  };
+  await call("POST", "/v2/orders", 409, {
+    token: device,
+    headers: { "Idempotency-Key": randomUUID() },
+    body: { ...takeOutOrder, orderType: "DINEIN" },
+  });
+  const takeOutPlaced = (
+    await call("POST", "/v2/orders", 201, { token: device, headers: { "Idempotency-Key": randomUUID() }, body: takeOutOrder })
+  ).body;
+  if (takeOutPlaced.orderType !== "TAKE_OUT") failures.push(`take-out order came back as ${takeOutPlaced.orderType}`);
   await call("GET", `/v2/orders/${placed.number}`, 200, { token: device });
   await call("GET", "/v2/orders/nope", 404, { token: device });
 
@@ -156,6 +201,9 @@ async function main() {
   const o = { token: owner };
   const store = (await call("GET", "/v2/admin/store", 200, o)).body;
   await call("PUT", "/v2/admin/store", 200, { ...o, body: { ...store, locationName: "Padaria (smoke)" } });
+  const attract = { image: "/media/img-smoke.jpg", title: { "pt-BR": "O melhor\npastel.", en: "The best\npastel." }, body: { "pt-BR": "Sem fila." } };
+  await call("PUT", "/v2/admin/store", 200, { ...o, body: { ...store, attract } });
+  await call("PUT", "/v2/admin/store", 200, { ...o, body: { ...store, attract: null } });
   await call("PUT", "/v2/admin/store", 422, { ...o, body: { ...store, businessDayCutoff: "25:00" } });
   const form = new FormData();
   const png = Buffer.from(
@@ -240,7 +288,10 @@ async function main() {
   await call("PUT", "/v2/admin/pace", 200, { ...o, body: { pace: "PAUSED", pauseMinutes: 15 } });
   await call("PUT", "/v2/admin/pace", 200, { ...o, body: { pace: "NORMAL" } });
   await call("PUT", "/v2/admin/pace/wait-minutes", 200, { ...o, body: { NORMAL: 8, BUSY: 15 } });
-  await call("GET", `/v2/admin/reports/daily?date=${placed.number.slice(0, 4)}-${placed.number.slice(4, 6)}-${placed.number.slice(6, 8)}`, 200, o);
+  const report = (
+    await call("GET", `/v2/admin/reports/daily?date=${placed.number.slice(0, 4)}-${placed.number.slice(4, 6)}-${placed.number.slice(6, 8)}`, 200, o)
+  ).body;
+  if (report.takeOutCount !== 1) failures.push(`report takeOutCount ${report.takeOutCount}, expected 1`);
 
   await control("/scenario", { name: "normal" });
   if (failures.length) {

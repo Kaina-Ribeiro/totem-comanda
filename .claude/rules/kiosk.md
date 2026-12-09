@@ -1,0 +1,87 @@
+---
+paths:
+  - 'apps/web/src/app/kiosk/**'
+  - 'apps/web/src/components/kiosk/**'
+  - 'apps/web/src/lib/kiosk/**'
+  - 'apps/web/src/app/sw.ts'
+  - 'apps/web/src/app/globals.css'
+  - 'apps/web/next.config.ts'
+  - 'apps/web/public/kiosk/**'
+  - 'docs/prototype/**'
+  - 'docs/pastelaria/**'
+---
+
+# Kiosk: performance, photos and look
+
+The prototype (12 screens) is the visual reference: `docs/prototype/README.md` has the colour
+tokens, type scale and per-screen notes. It is drawn at 720x1280; the real screen is 1080x1920,
+so multiply prototype sizes by 1.5. Kiosk UI copy is pt-BR first, with English as the second
+language.
+
+The prototype rules the kiosk's **layout** only. Its colours, fonts and text sizes come from
+`docs/pastelaria/SPEC.md` (COM-176, Kai and Bruno, 28 Nov 2026): white and light grey, yellow
+buttons with dark text, red details, text about 15% larger than the prototype's. The tokens are
+overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office keeps the tokens of
+`@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
+it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
+no italics (Baloo 2 has none). The opening screen (COM-198, contract 2.2.0) shows the store's
+`attract` when the owner set it in Loja → "Tela de abertura" (cover photo, subtítulo, título, frase,
+PT and EN); `attractContent()` (`src/lib/kiosk/attract.ts`) falls back field by field to the
+kiosk's own: `public/kiosk/hero.jpg` (still the bakery's) and `attract.*` in `strings.ts`. The
+cover and the logo are stored as their `MediaAsset.url` (`uploadImageUrl`), so a new photo has a new
+address and no cache keeps the old one.
+
+## Menu screen (COM-202, design `docs/specs/2026-12-09-casa-do-pastel-totem-comanda-design.md` 5.3–5.6)
+
+- The category rail shows its scrollbar, always (`.kiosk-rail` in `globals.css`: 14 px, track
+  `line`, thumb `muted`; `scrollbar-color` only as the fallback). Never hide it again.
+- Every category dot is the same red (`bg-detail`), and a product without a photo sits on
+  `image-bg`: colour carries no meaning on the menu. Sold out stays `bg-ground`.
+- Subcategories open as tiles (`SubsectionTiles`), never as one long scroll. The journey holds
+  `sectionPath` (ids from the top category down); `resolveTrail()` (`section-trail.ts`) reads it
+  and cuts it where a section left the menu. The rail marks `trail[0]`; "Voltar" goes up one level.
+
+## Take-out on the journey (COM-204, same design, 5.2)
+
+- `Journey.orderType` (`DINEIN` by default and after every reset). With `take-out` served (the gate
+  reads `isServed("take-out")` and passes `takeOut` to `KioskJourney`), the tap opens
+  `OrderTypeScreen` ("Onde você vai comer?", phase `orderType`, prototype 02-OrderType's layout);
+  unserved, the tap starts dine-in as before. Every call that loads the menu or sends the basket
+  carries the journey's type, and `totalsKey` includes it. The cards fill the screen under the tap,
+  so the choice ignores taps for its first 400 ms (`ORDER_TYPE_TAP_GUARD_MS`): a double tap on the
+  attract screen does not pick a type.
+- The pill (`OrderTypeSwitch`) on the menu and basket screens switches the type in one tap: the menu
+  reloads (`switchLanguage(language, type)`, loading overlay), basket, coupon and trail stay, and the
+  basket is re-priced. The reducer ignores `switchOrderType` outside menu and basket: the type is
+  fixed once checkout opens. A switch that cannot load keeps type and menu and shows a retry notice
+  (`RetryNotice`, like a failed language change). Unserved, the pill is plain text, as before.
+
+## Kiosk performance rules (the ARM board is the weakest part)
+
+- Load the menu once at journey start and keep it in memory (spec OP-START-04). Menu, item and
+  cart are one client-side flow; the only server call is the Core API pricing the basket (`POST /v2/totals`,
+  debounced 400 ms after a change), which never blocks a tap.
+- The attract, closed and unavailable screens are Server Components. Client code only for the
+  journey (menu, item builder, basket, checkout and the success screen with its countdown), the
+  paused screen and the idle timer.
+- Menu photos (COM-173) go through `<Photo>` (`components/kiosk/journey/photo.tsx`), in two variants
+  only (`PHOTO_PROPS`, `src/lib/kiosk/photos.ts`): `thumb` (one fixed 384 px width, used by the grid,
+  the basket and the swap and cross-sell sheets) and `hero` (the item screen, over the thumbnail).
+  Never give the thumbnail `fill sizes`: Chromium then draws the 1080 px variant it already holds
+  and decodes it for every cell. Right after the menu loads, the journey preloads every photo in
+  the background (`photo-preload.ts`), so a category or an item opens with no image request.
+- The service worker keeps photos for 30 days (`photos` cache in `src/app/sw.ts`, up to 600) and
+  the optimizer for a day (`images.minimumCacheTTL`; not longer while COM-45 is open). On the first
+  kiosk render after a start, then every 10 minutes, the server resizes the active menu's photos
+  in the background (`warmMenuPhotos`, production only), in the widths of `KIOSK_PHOTO_WIDTHS`.
+- The service worker never caches the BFF's `/api/*` routes (`NetworkOnly` in `sw.ts`: a cached
+  kitchen order list was served as current when the server dropped). `SerwistProvider` in
+  `src/app/layout.tsx` runs with `reloadOnOnline={false}` (a reload on reconnect lost the basket
+  and a Pix just paid) and `cacheOnNavigation={false}` (it rendered every navigation twice on the
+  server); `useOffline` and the offline overlay handle reconnecting (COM-201).
+- No kiosk screen may wait forever: every screen ends in the success countdown, the idle guard or
+  its own countdown. "Procure o caixa" (paid, order refused) goes back to the start after 90 s or
+  on "Concluir", and the idle guard stays on under "Cancelar o pedido?" (COM-201).
+- CSS transitions only. No blur or heavy shadows in animation.
+- Keep the bundle in check with `npm run analyze` (baseline: ~181 KB gzip of JS on `/kiosk`); the
+  real board is tested in phase 4, so do not let client code grow without a reason.

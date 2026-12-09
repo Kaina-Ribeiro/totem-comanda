@@ -80,7 +80,7 @@ async function CouponList() {
             </summary>
             <div className="flex flex-col gap-4 border-t border-line px-5 py-5">
               <CouponForm rule={rule} />
-              <DeleteButton kind="coupon" id={rule.id} label="Apagar cupom" />
+              <DeleteButton kind="coupon" id={rule.id} name={`cupom ${rule.code}`} label="Apagar cupom" />
             </div>
           </details>
         );

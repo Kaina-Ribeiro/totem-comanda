@@ -39,3 +39,18 @@ describe("isServed: tables (COM-181)", () => {
     expect(isServed("tables", {})).toBe(true);
   });
 });
+
+describe("isServed: take-out (contract 2.3.0)", () => {
+  it("knows the take-out name", () => {
+    expect(FEATURES).toContain("take-out");
+  });
+
+  it("hides take-out when CORE_UNSERVED names it", () => {
+    expect(unservedFeatures({ CORE_UNSERVED: "tables,take-out" })).toEqual(["tables", "take-out"]);
+    expect(isServed("take-out", { CORE_UNSERVED: "take-out" })).toBe(false);
+  });
+
+  it("serves take-out when CORE_UNSERVED is not set", () => {
+    expect(isServed("take-out", {})).toBe(true);
+  });
+});

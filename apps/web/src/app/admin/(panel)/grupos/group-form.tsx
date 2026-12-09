@@ -96,7 +96,7 @@ export function GroupForm({ group, catalogue }: { group: Group | null; catalogue
           <div>
             <h2 className="text-lg font-bold tracking-[-0.01em]">Opções</h2>
             <p className="text-sm text-muted">
-              Na ordem do totem (Pos.). Preço vazio = grátis. “Inicial” 1 deixa a opção já marcada. Para mais linhas, salve.
+              Na ordem do totem: as setas ↑↓ mudam a ordem. Preço vazio = grátis. “Inicial” 1 deixa a opção já marcada. “+ Adicionar opção” cria mais uma.
               {reusable.length > 0 && " Já existe em outro grupo? Puxe no fim da lista."}
             </p>
           </div>
@@ -104,8 +104,7 @@ export function GroupForm({ group, catalogue }: { group: Group | null; catalogue
             options={options}
             groups={nestable}
             mode="options"
-            blank={group ? 2 : 3}
-            alsoIn={(id) => otherGroupsOf(id, group, catalogue.groups)}
+            sharedIn={Object.fromEntries(options.map((o) => [o.id, otherGroupsOf(o.id, group, catalogue.groups)]))}
           />
           {reusable.length > 0 && (
             <details className="rounded-[10px] border border-line p-3">
@@ -135,7 +134,7 @@ export function GroupForm({ group, catalogue }: { group: Group | null; catalogue
           <SubmitButton>{group ? "Salvar grupo" : "Criar grupo"}</SubmitButton>
         </div>
       </ActionForm>
-      {group && <DeleteButton kind="group" id={group.id} label="Apagar grupo" then="/admin/grupos" />}
+      {group && <DeleteButton kind="group" id={group.id} name={group.name} label="Apagar grupo" then="/admin/grupos" />}
     </>
   );
 }

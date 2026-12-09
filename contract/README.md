@@ -1,11 +1,11 @@
 # Comanda contract
 
 `openapi.yaml` is the contract between the **Comanda BFF** (Next.js server routes, Kai) and the
-**Comanda Core API** (Java, Bruno), for the dine-in pilot (`docs/pilot-v2/SPEC.md`). It is the
+**Comanda Core API** (Java, Bruno), for the pilot (`docs/pilot-v2/SPEC.md`). It is the
 source of truth: the TypeScript types and the Java server interface are both generated from it, so
 neither side can drift without the build noticing.
 
-Version `2.1.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
+Version `2.3.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
 `docs/v2-research/MODELS.md` (the "v2" models of `lib-pos-integration`): same schema names without
 the Java `I` prefix, same JSON field names and types.
 
@@ -30,7 +30,7 @@ one of those schemas changes both contracts.
 | Caching | `GET /v2/devices/me/config` and `GET /v2/menus/active` return an `ETag`; `If-None-Match` gets `304`. |
 | Language | Guest endpoints return text resolved to `language` (`pt-BR` or `en`). The back office edits `translations`; `LocalizedText` has `pt-BR` required, `en` optional. |
 | Prices | The Core API prices everything (`POST /v2/totals`). The kiosk sends entity ids, never prices. |
-| Order type | Dine-in only: every order is `DINEIN` (`ORDER_TYPE_UNAVAILABLE` otherwise). |
+| Order type | `DINEIN` or `TAKE_OUT` (2.3.0; `ORDER_TYPE_UNAVAILABLE` otherwise). The menu is loaded per type (`orderType`, default `DINEIN`, its own `ETag`); the order keeps the type charged at payment. Table orders are always `DINEIN`. |
 | Payment | Mercado Pago Pix and Point, called only by the Core API, anchored on `basketId`; the order is placed after approval. |
 | Order id | `number` (the id) + `customerCheckNumber` (the short daily number on the success screen). |
 | Availability | `available` on/off, kept until changed. No "sold out today". |
@@ -149,6 +149,16 @@ What the contract expects from the implementation:
   kitchen moves it like a paid one (`PLACED` → `PREPARING` or `READY`), `listKitchenOrders` (`open`)
   and `closeKitchenDay` include it, and the stream announces it with `order.paid`. A table order
   cannot be cancelled (`cancelOrder` answers `409 INVALID_STATUS_TRANSITION`).
+- **Opening screen** (`attract`, 2.2.0): `replaceStore` saves it as sent and `getStore` and the
+  device config return it; `null` clears it. The photo is an uploaded `MediaAsset.url`, so a new
+  photo has a new address. The Core API checks nothing else in it.
+- **Take-out** (2.3.0, notes in `docs/specs/2026-12-09-casa-do-pastel-take-out-contract-notes.md`):
+  `GET /v2/menus/active?orderType=` answers `DINEIN` (default) or `TAKE_OUT` with that type's
+  `displayPrice` and `ETag`; another `OrderType` value is `422 ORDER_TYPE_UNAVAILABLE`. Totals,
+  coupon apply and orders price with `takeOutPriceOverride` / `dineInPriceOverride` (else `price`);
+  each totals call replaces the basket's type, the payment session fixes it, and an order of another
+  type is `409 BASKET_CHANGED` (a replay too). Coupon cancel ignores the type. `DailyReport` has
+  `takeOutCount` and `takeOutRevenue` (cancelled orders excluded).
 - **Store pace**: one per store. PAUSED sets `atCapacityMode` on every kiosk until `pausedUntil`,
   then the Core API returns to NORMAL by itself and sends `store.pace_changed`. The wait time on the
   success screen is the owner's minutes for NORMAL or BUSY.

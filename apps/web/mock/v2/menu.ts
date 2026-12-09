@@ -3,7 +3,7 @@
 // catalogue validator behind `422 MENU_INVALID` (contract: MenuInvalid).
 
 import { activeMenu, nextOpening, type ScheduledMenu, type Weekday } from "../schedule.ts";
-import { isGroup, isItem, key, toBrl, toCents, type Entity, type S } from "./http.ts";
+import { isGroup, isItem, key, priceFor, toBrl, toCents, type Entity, type KioskOrderType, type S } from "./http.ts";
 import { v2, type MockMenuV2 } from "./state.ts";
 
 type Hours = S["PosEntitySectionHours"];
@@ -36,21 +36,22 @@ export function withinHours(hours: Hours[], at: Date): boolean {
 
 export const entityOf = (link: S["Link"]) => v2().entities.get(key(link.type, link.id));
 
-/** A product's own price for dine-in, in cents. */
-export const ownPriceCents = (e: Entity) =>
-  isItem(e) ? toCents(e.type === "SIZED_ITEM" ? 0 : (e.dineInPriceOverride ?? e.price)) : 0;
+/** A product's own price for the order type, in cents. */
+export const ownPriceCents = (e: Entity, orderType: KioskOrderType = "DINEIN") =>
+  isItem(e) ? toCents(e.type === "SIZED_ITEM" ? 0 : priceFor(e, orderType)) : 0;
 
 /** "From R$ X": cheapest size, or price plus the cheapest picks of each required group. */
-export function displayPriceCents(product: Entity): number {
+export function displayPriceCents(product: Entity, orderType: KioskOrderType = "DINEIN"): number {
+  const own = (e: Entity) => ownPriceCents(e, orderType);
   if (product.type === "SIZED_ITEM") {
-    const sizes = product.links.map(entityOf).filter(isItem).map(ownPriceCents);
+    const sizes = product.links.map(entityOf).filter(isItem).map(own);
     return sizes.length ? Math.min(...sizes) : 0;
   }
-  let cents = ownPriceCents(product);
+  let cents = own(product);
   for (const groupLink of product.links) {
     const group = entityOf(groupLink);
     if (!isGroup(group) || group.min < 1) continue;
-    const prices = group.links.map(entityOf).filter(isItem).map(ownPriceCents).sort((a, b) => a - b);
+    const prices = group.links.map(entityOf).filter(isItem).map(own).sort((a, b) => a - b);
     cents += prices.slice(0, group.min).reduce((sum, p) => sum + p, 0);
   }
   return cents;
@@ -73,8 +74,12 @@ function resolve<T extends Entity>(entity: T, language: S["LanguageCode"]): T {
   return out;
 }
 
-/** The guest menu at `at`, or null when no menu is active. */
-export function guestMenu(at: Date, language: S["LanguageCode"]): S["MenuResponse"] | null {
+/** The guest menu at `at`, its display prices for `orderType`; null when no menu is active. */
+export function guestMenu(
+  at: Date,
+  language: S["LanguageCode"],
+  orderType: KioskOrderType = "DINEIN",
+): S["MenuResponse"] | null {
   const active = activeMenuV2(at);
   if (!active) return null;
   const s = v2();
@@ -109,7 +114,7 @@ export function guestMenu(at: Date, language: S["LanguageCode"]): S["MenuRespons
         out.available = false;
       }
       if (isItem(out) && products.has(key(out.type, out.id)) && needsFrom(entity)) {
-        out.displayPrice = toBrl(displayPriceCents(entity));
+        out.displayPrice = toBrl(displayPriceCents(entity, orderType));
       }
       return out;
     }),

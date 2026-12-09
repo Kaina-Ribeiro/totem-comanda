@@ -323,4 +323,22 @@ describe("KitchenBoard table orders (COM-180)", () => {
     expect(screen.getByRole("region", { name: "Novos" }).contains(card)).toBe(true);
     expect(card.textContent).toContain("Novo");
   });
+
+  describe("take-out orders (contract 2.3.0)", () => {
+    const takeOut = { ...kiosk, number: "20261110-0044", customerCheckNumber: "44", orderType: "TAKE_OUT" as const };
+    const card = (n: string) => screen.getByRole("button", { name: `Abrir pedido ${n}` });
+
+    it("shows a PARA LEVAR strip on a take-out card, and none on a dine-in card", () => {
+      renderBoard([kiosk, takeOut as never]);
+      expect(card("44").textContent).toContain("PARA LEVAR");
+      expect(card("42").textContent).not.toContain("PARA LEVAR");
+      expect(screen.getByText("PARA LEVAR").className).toContain("bg-ink");
+    });
+
+    it("shows PARA LEVAR in the take-out order's detail header", () => {
+      renderBoard([takeOut as never]);
+      act(() => card("44").click());
+      expect(drawer().textContent).toContain("PARA LEVAR");
+    });
+  });
 });

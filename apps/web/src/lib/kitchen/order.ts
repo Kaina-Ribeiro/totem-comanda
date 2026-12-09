@@ -81,6 +81,10 @@ export const readyAt = (order: KitchenOrder): string | null =>
 export const tableLabel = (order: KitchenOrder): string | null =>
   order.tableNumber ? `Mesa ${order.tableNumber}` : null;
 
+/** "PARA LEVAR" for a take-out order (contract 2.3.0), so it gets packed; null otherwise. */
+export const takeOutLabel = (order: KitchenOrder): string | null =>
+  order.orderType === "TAKE_OUT" ? "PARA LEVAR" : null;
+
 /** How the kitchen names an order: "Pedido 43", or "Mesa 7, pedido 43". */
 export function orderLabel(order: KitchenOrder): string {
   const table = tableLabel(order);

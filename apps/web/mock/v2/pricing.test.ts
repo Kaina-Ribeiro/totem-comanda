@@ -7,8 +7,8 @@ import { allocate, priceBasket } from "./pricing";
 import { v2 } from "./state";
 
 const DEVICE = "KIOSK-TBT-001";
-const totalsOf = (items: S["OrderItem"][]) => {
-  const priced = priceBasket({ orderType: "DINEIN", items }, "pt-BR", null, "B-test");
+const totalsOf = (items: S["OrderItem"][], orderType: S["OrderType"] = "DINEIN") => {
+  const priced = priceBasket({ orderType, items }, "pt-BR", null, "B-test");
   if ("error" in priced) throw new Error(JSON.stringify(priced.error.body));
   return priced.totals;
 };
@@ -64,9 +64,18 @@ describe("priceBasket", () => {
     expect(errorOf([{ id: "3001", quantity: 1, uniqueId: 1 }])?.code).toBe("VALIDATION_FAILED");
   });
 
-  it("only dine-in", () => {
-    const priced = priceBasket({ orderType: "TAKE_OUT", items: [largeCola] }, "pt-BR", null, "B");
+  it("only dine-in and take-out (contract 2.3.0)", () => {
+    const priced = priceBasket({ orderType: "DELIVERY", items: [largeCola] }, "pt-BR", null, "B");
     expect("error" in priced && (priced.error.body as S["Problem"]).code).toBe("ORDER_TYPE_UNAVAILABLE");
+    expect(totalsOf([largeCola], "TAKE_OUT").total).toBe(3.2);
+  });
+
+  it("prices take-out with each take-out override, else price", () => {
+    (v2().entities.get(key("ITEM", "2001-L")) as S["PosEntityItem"]).takeOutPriceOverride = 4;
+    (v2().entities.get(key("ITEM", "1001")) as S["PosEntityItem"]).dineInPriceOverride = 9;
+    const burger: S["OrderItem"] = { id: "1001", quantity: 1, uniqueId: 9 };
+    expect(totalsOf([largeCola, burger], "TAKE_OUT").total).toBe(13.5);
+    expect(totalsOf([largeCola, burger]).total).toBe(12.2);
   });
 
   it("no float noise", () => {

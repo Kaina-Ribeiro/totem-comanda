@@ -1,31 +1,35 @@
 import Image from "next/image";
 
-import { BUNDLED, type Language } from "@/lib/kiosk/strings";
+import { type Attract, attractContent } from "@/lib/kiosk/attract";
+import type { Language } from "@/lib/kiosk/strings";
 
 import hero from "../../../public/kiosk/hero.jpg";
 
 // Prototype 01-Main at 1080x1920 (canvas sizes x1.5). A Server Component: the
-// journey renders it once per language and starts on a tap anywhere.
+// journey renders it once per language and starts on a tap anywhere. The photo
+// and phrases are the owner's when set in Loja (`attract`), else the kiosk's.
 export function AttractScreen({
   brand,
   logo,
+  attract,
   language,
 }: {
   brand: string;
   logo: string | null;
+  attract: Attract | undefined;
   language: Language;
 }) {
-  const t = BUNDLED[language];
+  const t = attractContent(attract, language);
   return (
     <main className="relative flex flex-1 flex-col justify-end overflow-hidden bg-night text-on-dark">
       <Image
-        src={hero}
+        src={t.image ?? hero}
         alt=""
         fill
         priority
         sizes="1080px"
-        placeholder="blur"
-        className="object-cover object-[42%_50%]"
+        placeholder={t.image ? "empty" : "blur"}
+        className={`object-cover ${t.image ? "object-center" : "object-[42%_50%]"}`}
       />
       <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(20,20,20,0.95)_0%,rgba(20,20,20,0.75)_30%,rgba(20,20,20,0.12)_58%,rgba(20,20,20,0)_75%)]" />
       <div className="absolute inset-x-0 top-0 h-[330px] bg-[linear-gradient(to_bottom,rgba(20,20,20,0.55),rgba(20,20,20,0))]" />
@@ -47,21 +51,21 @@ export function AttractScreen({
           </div>
         )}
         <div className="text-[29.5px] font-semibold text-on-dark/80">
-          {t["attract.brandTagline"]}
+          {t.tagline}
         </div>
       </div>
 
       <div className="relative flex flex-col gap-[54px] px-[84px] pb-[84px]">
         <div className="flex flex-col gap-[27px]">
           <h1 className="font-display text-[150px] font-semibold leading-[0.94] tracking-[-0.03em] whitespace-pre-line text-balance">
-            {t["attract.title"]}
+            {t.title}
           </h1>
           <p className="max-w-[810px] text-[43px] leading-[1.4] text-on-dark/80">
-            {t["attract.body"]}
+            {t.body}
           </p>
         </div>
         <div className="flex h-[180px] items-center justify-between rounded-full bg-accent pr-6 pl-[66px] text-on-accent">
-          <span className="text-[48px] font-bold tracking-[-0.01em]">{t["attract.cta"]}</span>
+          <span className="text-[48px] font-bold tracking-[-0.01em]">{t.cta}</span>
           <span className="flex size-[132px] items-center justify-center rounded-full bg-ink text-on-dark">
             <svg
               width="57"

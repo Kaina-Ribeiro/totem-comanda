@@ -1,5 +1,5 @@
 import { columnOf, waitLabel, waitState, waitingMinutes } from "@/lib/kitchen/board";
-import { kitchenLines, type KitchenOrder, orderLabel, readyAt, tableLabel } from "@/lib/kitchen/order";
+import { kitchenLines, type KitchenOrder, orderLabel, readyAt, tableLabel, takeOutLabel } from "@/lib/kitchen/order";
 
 const BUTTON_LABEL = { PAID: "Começar", PREPARING: "Pronto", READY: "Retirado" } as const;
 
@@ -28,7 +28,9 @@ const WAIT_NAME = { ok: "no prazo", warn: "atenção", late: "atrasado" } as con
 /**
  * One order on the board: number, waiting time, lines and the next step. A
  * table order (COM-180) has a "Mesa 7" strip under the band: the band has no
- * room for it at 1280 px next to "Novo" and "Atrasado, 12 min".
+ * room for it at 1280 px next to "Novo" and "Atrasado, 12 min". A take-out order
+ * (contract 2.3.0) has a "PARA LEVAR" strip there too, black on white, the
+ * kitchen's strongest contrast, so it gets packed.
  */
 export function OrderCard({
   order,
@@ -49,6 +51,7 @@ export function OrderCard({
 }) {
   const column = columnOf(order.status) ?? "PAID";
   const table = tableLabel(order);
+  const takeOut = takeOutLabel(order);
   const ready = column === "READY";
   // Ready orders count from readyAt and no longer age: the guest is the one waiting.
   const minutes = waitingMinutes(ready ? (readyAt(order) ?? order.placedAt) : order.placedAt, now);
@@ -97,6 +100,11 @@ export function OrderCard({
         {table && (
           <span className="flex h-[44px] w-full items-center bg-chip px-4 text-[28px] leading-none font-bold text-ink">
             {table}
+          </span>
+        )}
+        {takeOut && (
+          <span className="flex h-[44px] w-full items-center bg-ink px-4 text-[28px] leading-none font-bold tracking-wide text-on-dark">
+            {takeOut}
           </span>
         )}
         <span className="flex flex-col gap-2.5 px-[18px] pt-3">

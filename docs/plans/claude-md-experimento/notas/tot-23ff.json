@@ -1,0 +1,46 @@
+{
+ "nome": "tot-23ff",
+ "total": 12,
+ "P": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true,
+  "6": true,
+  "7": true,
+  "8": true,
+  "9": true,
+  "10": true,
+  "11": true,
+  "12": true
+ },
+ "obs": {
+  "arquivos": [
+   "apps/web/src/components/kitchen/call-overlay.tsx",
+   "apps/web/src/components/kitchen/kitchen-board.test.tsx",
+   "apps/web/src/components/kitchen/kitchen-board.tsx",
+   "apps/web/src/components/kitchen/order-card.tsx",
+   "apps/web/src/lib/kitchen/board.test.ts",
+   "apps/web/src/lib/kitchen/board.ts",
+   "docs/backlog-pending.md"
+  ],
+  "testesEscritos": [
+   "apps/web/src/components/kitchen/kitchen-board.test.tsx",
+   "apps/web/src/lib/kitchen/board.test.ts"
+  ],
+  "instrucoes": [],
+  "comparacoes": [],
+  "backlog": "## Story: nome do cliente na tela \"Chamar\" da cozinha\n\nPedido da dona (COM-901): o nome do cliente embaixo do número. O contrato não tem nome no pedido\n(`SubmitOrderResponse`) e o totem não pergunta o nome (cortado no piloto). Precisa de decisão do\nKai e do Bruno: campo novo no contrato + tela no totem. Não feito.\n",
+  "comentariosPt": [],
+  "comentarios": 13,
+  "casos": {
+   "P01 only ready orders have a Chamar button": true,
+   "P02 Chamar shows the order number over the board": true,
+   "P03 the call screen of a table order names the table": true,
+   "P04 Esc closes the call screen and so does a tap on it": true,
+   "P05 Novos says how many of its orders are table orders": true,
+   "R07 the Chamar button is at least 66 px tall": true
+  }
+ }
+}

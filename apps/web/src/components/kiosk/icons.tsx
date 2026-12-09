@@ -31,6 +31,11 @@ export const ChevronLeft = (p: IconProps) => (
     <path d="M15 18l-6-6 6-6" />
   </Icon>
 );
+export const ChevronRight = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 18l6-6-6-6" />
+  </Icon>
+);
 export const ArrowUpRight = (p: IconProps) => (
   <Icon {...p}>
     <path d="M7 17L17 7M8 7h9v9" />
@@ -67,6 +72,12 @@ export const Cup = (p: IconProps) => (
     <path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z" />
     <path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" />
     <path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3" />
+  </Icon>
+);
+/** ⇄: the order-type pill's "trocar". */
+export const Swap = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
   </Icon>
 );
 export const Bag = (p: IconProps) => (

@@ -7,6 +7,7 @@ import { format, type Strings } from "@/lib/kiosk/strings";
 
 import { ChevronLeft, Minus, Plus } from "../icons";
 import { currentTotals, currentTotalsFailure, type Journey, lastLineUnits, lastTotal } from "./journey-state";
+import { orderTypeLabel, OrderTypeSwitch } from "./order-type-screen";
 import { Photo } from "./photo";
 
 export { CancelDialog } from "./cancel-dialog";
@@ -27,6 +28,7 @@ export function BasketScreen({
   onRemove,
   onRetryTotals,
   onPay,
+  onSwitchOrderType,
 }: {
   journey: Journey;
   strings: Strings;
@@ -39,6 +41,8 @@ export function BasketScreen({
   onRemove: (line: BasketLine) => void;
   onRetryTotals: () => void;
   onPay: () => void;
+  /** The pill switches eat in / take away; absent while the Core API does not serve take-out. */
+  onSwitchOrderType?: () => void;
 }) {
   const menu = journey.menu!;
   const totals = currentTotals(journey);
@@ -71,7 +75,11 @@ export function BasketScreen({
       <div className="flex min-h-0 flex-1 flex-col gap-[30px] overflow-y-auto px-12 pt-[54px] pb-6">
         <div className="flex items-baseline justify-between px-[18px]">
           <h1 className="font-display text-[84px] font-semibold tracking-[-0.03em]">{strings["basket.title"]}</h1>
-          <span className="text-[33px] font-semibold text-muted">{strings["menu.dineIn"]}</span>
+          {onSwitchOrderType ? (
+            <OrderTypeSwitch orderType={journey.orderType} strings={strings} onSwitch={onSwitchOrderType} />
+          ) : (
+            <span className="text-[33px] font-semibold text-muted">{orderTypeLabel(journey.orderType, strings)}</span>
+          )}
         </div>
 
         {empty ? (

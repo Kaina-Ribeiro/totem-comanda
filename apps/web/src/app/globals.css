@@ -113,6 +113,27 @@ body {
   font-family: var(--font-sans);
 }
 
+/* The kiosk's category rail (menu-screen.tsx, COM-202): a scrollbar that is always
+   there, so guests see the rail goes on. Chromium draws the ::-webkit-scrollbar rules;
+   scrollbar-color is only the fallback, because Chromium 121+ ignores those rules on
+   an element that sets it. */
+.kiosk-rail::-webkit-scrollbar {
+  width: 14px;
+}
+.kiosk-rail::-webkit-scrollbar-track {
+  background: var(--color-line);
+  border-radius: 9999px;
+}
+.kiosk-rail::-webkit-scrollbar-thumb {
+  background: var(--color-muted);
+  border-radius: 9999px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .kiosk-rail {
+    scrollbar-color: var(--color-muted) var(--color-line);
+  }
+}
+
 /* The kitchen's large-type look (COM-178, canvas KG1-KG5, option C): a dark ground so
    the white order cards stand out, A Casa do Pastel's yellow for the main buttons, and
    Atkinson Hyperlegible (app/kitchen/layout.tsx). `ground` is the dark page; text on it

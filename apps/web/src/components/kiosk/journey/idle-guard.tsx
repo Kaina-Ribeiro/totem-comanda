@@ -9,8 +9,9 @@ const MIN_TIMEOUT_MS = 1_000;
  * The idle warning (F-KIOSK-03, prototype 12-Idle). After `timeoutMs` with
  * no touch or key (BR-KIOSK-12) it asks "Ainda está aí?" with a countdown of
  * the same length; no answer abandons the journey (BR-KIOSK-13). `active` is
- * false where idle checking is off (attract, payment, success: BR-KIOSK-14)
- * and while another dialog is up.
+ * false where idle checking is off (attract, payment, success: BR-KIOSK-14).
+ * It stays on under the "Cancelar o pedido?" dialog and shows above it, so a
+ * guest who walks away from that dialog does not leave the basket behind.
  */
 export function IdleGuard({
   active,

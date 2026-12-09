@@ -1,0 +1,35 @@
+---
+paths:
+  - 'apps/web/src/lib/core/**'
+  - 'apps/web/src/app/admin/**'
+  - 'apps/web/src/components/admin/**'
+  - 'apps/web/src/app/kitchen/**'
+  - 'apps/web/src/components/kitchen/**'
+  - 'apps/web/src/app/kiosk/**'
+  - 'apps/web/src/components/kiosk/**'
+---
+
+# The Core API today and what it does not serve yet (`CORE_UNSERVED`)
+
+**Core API (28 Nov 2026):** Bruno's first cut is running on `itodev` (app `comanda/itodev/core-api`)
+and the `itodev` `web` app points at it; prod still runs on the mock. It serves 45 of the 66
+operations: the order flow (menu, basket, simulated payment, order, kitchen, daily report) and the
+menu editor passed there end to end. Left for the first version, on Bruno's side: badges, device
+management and coupons (`docs/plans/core-api-first-version.md`). Left out of the first version
+(Kai and Bruno, 28 Nov 2026): store pace, forcing a menu, closing the day and owner cancel; the app
+hides their controls where `CORE_UNSERVED` names them (below).
+
+- What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
+  (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`, `attract`,
+  `take-out`, separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
+  deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
+  brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,
+  `asDevice` or `connection()`), never in a prerendered shell: the build has no such variable.
+  A client component gets the answer as a prop (`KitchenBoard`'s `unserved`). A new control for an
+  operation the Core API lacks goes behind a name in that list, not behind a new variable.
+- `take-out` (contract 2.3.0): while listed, every kiosk order is `DINEIN` (no choice screen, the pill
+  does not switch), the item form hides "Preço para levar" (items, combos, sizes) and the report hides
+  "Para levar" and never reads `takeOutCount` / `takeOutRevenue` (a Core API without 2.3.0 does not
+  send them). The kitchen's "PARA LEVAR" strip has no gate: it shows whenever an order says `TAKE_OUT`.
+  itodev's `web` lists it since 9 Dec 2026 (`pace,force-menu,close-day,cancel-order,tables,take-out`);
+  take it off once the itodev Core API serves 2.3.0.
