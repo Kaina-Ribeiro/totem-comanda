@@ -41,6 +41,18 @@ address and no cache keeps the old one.
   `sectionPath` (ids from the top category down); `resolveTrail()` (`section-trail.ts`) reads it
   and cuts it where a section left the menu. The rail marks `trail[0]`; "Voltar" goes up one level.
 
+## Take-out on the journey (COM-204, same design, 5.2)
+
+- `Journey.orderType` (`DINEIN` by default and after every reset). With `take-out` served (the gate
+  reads `isServed("take-out")` and passes `takeOut` to `KioskJourney`), the tap opens
+  `OrderTypeScreen` ("Onde você vai comer?", phase `orderType`, prototype 02-OrderType's layout);
+  unserved, the tap starts dine-in as before. Every call that loads the menu or sends the basket
+  carries the journey's type, and `totalsKey` includes it.
+- The pill (`OrderTypeSwitch`) on the menu and basket screens switches the type in one tap: the menu
+  reloads (`switchLanguage(language, type)`, loading overlay), basket, coupon and trail stay, and the
+  basket is re-priced. The reducer ignores `switchOrderType` outside menu and basket: the type is
+  fixed once checkout opens. Unserved, the pill is plain text, as before.
+
 ## Kiosk performance rules (the ARM board is the weakest part)
 
 - Load the menu once at journey start and keep it in memory (spec OP-START-04). Menu, item and

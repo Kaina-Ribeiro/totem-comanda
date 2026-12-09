@@ -74,6 +74,12 @@ export const Cup = (p: IconProps) => (
     <path d="M8 3c0 1.5 1 1.5 1 3M12 3c0 1.5 1 1.5 1 3" />
   </Icon>
 );
+/** ⇄: the order-type pill's "trocar". */
+export const Swap = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+  </Icon>
+);
 export const Bag = (p: IconProps) => (
   <Icon {...p}>
     <path d="M5 8h14l-1 13H6L5 8z" />

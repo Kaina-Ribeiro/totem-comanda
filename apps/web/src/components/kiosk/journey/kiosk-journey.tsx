@@ -7,7 +7,7 @@ import { beginJourney, priceBasket, recordJourneyEvent, removeCoupon, switchLang
 import { AutoRefresh } from "@/components/auto-refresh";
 import { basketUnits, toOrderItems } from "@/lib/kiosk/basket";
 import { swapTo } from "@/lib/kiosk/builder";
-import { findProduct, readMenu } from "@/lib/kiosk/menu-graph";
+import { findProduct, type KioskOrderType, readMenu } from "@/lib/kiosk/menu-graph";
 import { BUNDLED, type Language } from "@/lib/kiosk/strings";
 
 import { Globe } from "../icons";
@@ -19,6 +19,7 @@ import { IdleGuard } from "./idle-guard";
 import { ItemScreen } from "./item-screen";
 import { currentTotals, initialJourney, journeyReducer, lastTotal, totalsKey } from "./journey-state";
 import { MenuScreen } from "./menu-screen";
+import { OrderTypeScreen } from "./order-type-screen";
 import { preloadMenuPhotos } from "./photo-preload";
 import { SuccessScreen } from "./success-screen";
 import { SwapSellSheet } from "./swap-sell-sheet";
@@ -38,7 +39,7 @@ export type KioskSettings = {
 };
 
 /** Phases where idle checking runs (not on attract, payment or success). */
-const IDLE_PHASES = new Set(["startFailed", "menu", "item", "basket", "checkout"]);
+const IDLE_PHASES = new Set(["orderType", "startFailed", "menu", "item", "basket", "checkout"]);
 /** Phases where the basket is priced by Go after every change. */
 const PRICED_PHASES = new Set(["menu", "item", "basket"]);
 /** Waits for the guest to stop tapping before pricing the basket. */
@@ -54,9 +55,19 @@ const LANGUAGE_RESET_MS = 30_000;
  * step after the tap is one client-side flow over the menu loaded at start;
  * the server is called only through the kiosk's Server Actions, and every
  * amount on screen comes back from `POST /v2/totals`. `attract` holds the
- * attract screen (a Server Component) rendered once per language.
+ * attract screen (a Server Component) rendered once per language. `takeOut`
+ * says the Core API serves take-out (`isServed("take-out")`): only then the tap
+ * asks "Onde você vai comer?" and the pill switches the type (COM-204).
  */
-export function KioskJourney({ settings, attract }: { settings: KioskSettings; attract: Record<Language, ReactNode> }) {
+export function KioskJourney({
+  settings,
+  attract,
+  takeOut,
+}: {
+  settings: KioskSettings;
+  attract: Record<Language, ReactNode>;
+  takeOut: boolean;
+}) {
   const router = useRouter();
   const [journey, dispatch] = useReducer(journeyReducer, settings.defaultLanguage, initialJourney);
   const [, startTransition] = useTransition();
@@ -68,6 +79,8 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
   const [languageError, setLanguageError] = useState<{ language: Language; phase: string } | null>(null);
   // True while the checkout waits on Go, the guest's phone or the terminal (no idle reset there).
   const [paying, setPaying] = useState(false);
+  // True while the pill reloads the menu for the other order type.
+  const [switching, setSwitching] = useState(false);
   const [totalsAttempt, setTotalsAttempt] = useState(0);
   const key = totalsKey(journey);
   const needsTotals = PRICED_PHASES.has(phase) && journey.basket.length > 0;
@@ -76,9 +89,9 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
   useEffect(() => {
     if (!needsTotals || !journey.menu) return;
     let live = true;
-    const { menu, basket, basketId } = journey;
+    const { menu, basket, basketId, orderType } = journey;
     const timer = setTimeout(() => {
-      priceBasket({ basketId, items: toOrderItems(menu, basket), language })
+      priceBasket({ basketId, items: toOrderItems(menu, basket), language, orderType })
         .catch(() => ({ ok: false as const, code: "CORE_UNAVAILABLE" as const }))
         .then((result) => {
           if (!live) return;
@@ -95,7 +108,7 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
       live = false;
       clearTimeout(timer);
     };
-    // `key` covers lines, coupon and language; `totalsAttempt` is the retry button.
+    // `key` covers lines, coupon, language and order type; `totalsAttempt` is the retry button.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsTotals, key, totalsAttempt]);
 
@@ -113,14 +126,27 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
     return () => clearTimeout(timer);
   }, [phase, language, settings.defaultLanguage]);
 
+  /** The tap on the attract screen, or "Começar de novo": asks where first when take-out is served. */
   function start() {
     if (phase !== "attract" && phase !== "startFailed") return;
+    if (phase === "attract" && takeOut) return dispatch({ type: "start", askOrderType: true });
     dispatch({ type: "start" });
+    begin(journey.orderType);
+  }
+
+  function pickOrderType(orderType: KioskOrderType) {
+    if (phase !== "orderType") return;
+    dispatch({ type: "pickOrderType", orderType });
+    begin(orderType);
+  }
+
+  /** Records the journey and loads the menu for `orderType`, once. */
+  function begin(orderType: KioskOrderType) {
     startTransition(async () => {
-      const result = await beginJourney(language).catch(() => null);
+      const result = await beginJourney(language, orderType).catch(() => null);
       if (result?.ok) {
         const { menu, kitchenNames, ...rest } = result.data;
-        dispatch({ type: "started", ...rest, menu: readMenu(menu, kitchenNames) });
+        dispatch({ type: "started", ...rest, menu: readMenu(menu, kitchenNames, orderType) });
       } else if (result?.code === "NO_ACTIVE_MENU") {
         // Closed since the last config check: the gate shows the closed screen.
         dispatch({ type: "reset", language: settings.defaultLanguage });
@@ -159,13 +185,32 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
     setLanguageError(null);
     startTransition(async () => {
       // A Server Action that never reached the BFF (kiosk offline) rejects: same as a failure.
-      const result = await switchLanguage(next).catch(() => null);
+      const { orderType } = journey;
+      const result = await switchLanguage(next, orderType).catch(() => null);
       if (result?.ok) {
         const { menu, kitchenNames, strings } = result.data;
-        dispatch({ type: "relocalized", language: next, menu: readMenu(menu, kitchenNames), strings });
+        dispatch({ type: "relocalized", language: next, menu: readMenu(menu, kitchenNames, orderType), strings });
       } else {
         setLanguageError({ language: next, phase });
       }
+    });
+  }
+
+  /**
+   * The pill: reloads the menu for the other type, like a language change, and
+   * the basket is re-priced after (the totals key holds the type). A reload that
+   * fails keeps the type and the menu; the guest can tap again.
+   */
+  function switchOrderType() {
+    if (switching || (phase !== "menu" && phase !== "basket")) return;
+    const next: KioskOrderType = journey.orderType === "DINEIN" ? "TAKE_OUT" : "DINEIN";
+    setSwitching(true);
+    startTransition(async () => {
+      const result = await switchLanguage(language, next).catch(() => null);
+      setSwitching(false);
+      if (!result?.ok) return;
+      const { menu, kitchenNames, strings } = result.data;
+      dispatch({ type: "switchOrderType", orderType: next, menu: readMenu(menu, kitchenNames, next), strings });
     });
   }
 
@@ -175,9 +220,10 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
    * cannot answer, the coupon stays (the guest can tap Remover again).
    */
   async function dropCoupon() {
-    const { basketId, coupon, menu, basket } = journey;
+    const { basketId, coupon, menu, basket, orderType } = journey;
     if (basketId && coupon && menu) {
-      const removed = await removeCoupon({ basketId, items: toOrderItems(menu, basket), code: coupon }).catch(() => null);
+      const items = toOrderItems(menu, basket);
+      const removed = await removeCoupon({ basketId, items, code: coupon, orderType }).catch(() => null);
       if (!removed?.ok) return;
     }
     dispatch({ type: "coupon", code: null });
@@ -194,6 +240,7 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
   return (
     <>
       {screen()}
+      {switching && <LoadingOverlay label={strings.starting} />}
       {languageError?.phase === phase && (
         <LanguageErrorNotice
           message={strings["language.error"]}
@@ -249,6 +296,7 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
           basketId={journey.basketId}
           items={toOrderItems(journey.menu, journey.basket)}
           language={language}
+          orderType={journey.orderType}
           strings={strings}
           onClose={() => setCouponOpen(false)}
           onApplied={(code) => {
@@ -261,9 +309,28 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
   );
 
   function screen() {
+    const choice = (
+      <OrderTypeScreen
+        strings={strings}
+        onPick={pickOrderType}
+        // No journey started yet: nothing to record, just the attract screen again.
+        onCancel={() => dispatch({ type: "reset", language })}
+      />
+    );
     switch (phase) {
+      case "orderType":
+        return choice;
       case "attract":
       case "starting":
+        // Take-out served: the start loads under the choice the guest just made.
+        if (phase === "starting" && takeOut) {
+          return (
+            <>
+              {choice}
+              <LoadingOverlay label={strings.starting} />
+            </>
+          );
+        }
         return (
           <>
             <div
@@ -325,6 +392,7 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
             }}
             onOpenBasket={() => dispatch({ type: "openBasket" })}
             onCancel={askCancel}
+            onSwitchOrderType={takeOut ? switchOrderType : undefined}
           />
         );
       case "item": {
@@ -365,6 +433,7 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
             onRemove={(line) => dispatch({ type: "removeLine", guid: line.guid })}
             onRetryTotals={() => setTotalsAttempt((n) => n + 1)}
             onPay={() => dispatch({ type: "openCheckout", orderKey: crypto.randomUUID() })}
+            onSwitchOrderType={takeOut ? switchOrderType : undefined}
           />
         );
       case "checkout":

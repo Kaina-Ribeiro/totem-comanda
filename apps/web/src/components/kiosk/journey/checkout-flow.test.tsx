@@ -23,7 +23,7 @@ function checkoutAt(): Journey {
   return journeyReducer(priced, { type: "openCheckout", orderKey: "order-key" });
 }
 
-function renderCheckout({ cardAvailable = true } = {}) {
+function renderCheckout({ cardAvailable = true, journey = checkoutAt() } = {}) {
   const on = {
     onRepriced: vi.fn(),
     onPlaced: vi.fn(),
@@ -32,7 +32,7 @@ function renderCheckout({ cardAvailable = true } = {}) {
     onBusy: vi.fn(),
     onDone: vi.fn(),
   };
-  const view = render(<CheckoutFlow journey={checkoutAt()} strings={strings} cardAvailable={cardAvailable} {...on} />);
+  const view = render(<CheckoutFlow journey={journey} strings={strings} cardAvailable={cardAvailable} {...on} />);
   return { ...on, view };
 }
 
@@ -114,10 +114,25 @@ describe("CheckoutFlow (Mercado Pago on v2)", () => {
         basketId: "B-1",
         items: [{ id: "2010", quantity: 1, uniqueId: 1, modifiers: [] }],
         payment: expect.objectContaining({ id: "pay-1", status: "APPROVED", tenderRef: "1319876543" }),
+        orderType: "DINEIN",
       },
       "order-key",
     );
     expect(on.onPlaced).toHaveBeenCalledWith(placed);
+  });
+
+  it("a take-out basket is re-priced and placed as take-out", async () => {
+    actions.startPayment.mockResolvedValueOnce({ ok: false, code: "BASKET_CHANGED" });
+    actions.priceBasket.mockResolvedValue({ ok: true, data: totals(5.9) });
+    actions.pollPayment.mockResolvedValue({ ok: true, data: session("APPROVED") });
+    renderCheckout({ journey: { ...checkoutAt(), orderType: "TAKE_OUT" } });
+    await user().click(button(/^Pix/));
+    await flush();
+    expect(actions.priceBasket).toHaveBeenCalledWith(expect.objectContaining({ orderType: "TAKE_OUT" }));
+    await user().click(button(/^Pagar/));
+    await pollOnce();
+    await flush();
+    expect(actions.submitOrder).toHaveBeenCalledWith(expect.objectContaining({ orderType: "TAKE_OUT" }), "order-key");
   });
 
   it("a declined card offers retry and another method; nothing was charged", async () => {

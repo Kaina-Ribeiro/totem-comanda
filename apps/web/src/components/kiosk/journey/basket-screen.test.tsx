@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { BasketScreen } from "./basket-screen";
 import { type Journey, journeyReducer, totalsKey } from "./journey-state";
 import { journeyAt, line, pricedAt, strings } from "./test-journey";
 
-function renderBasket(journey: Journey) {
+function renderBasket(journey: Journey, onSwitchOrderType?: () => void) {
   const on = {
     onBack: vi.fn(),
     onCancel: vi.fn(),
@@ -16,7 +16,7 @@ function renderBasket(journey: Journey) {
     onRetryTotals: vi.fn(),
     onPay: vi.fn(),
   };
-  render(<BasketScreen journey={journey} strings={strings} {...on} />);
+  render(<BasketScreen journey={journey} strings={strings} {...on} onSwitchOrderType={onSwitchOrderType} />);
   return on;
 }
 
@@ -82,5 +82,28 @@ describe("BasketScreen (v2)", () => {
       }),
     );
     expect(screen.getByText("Chope (pint) acabou de esgotar. Remova para continuar.")).toBeTruthy();
+  });
+});
+
+describe("BasketScreen: the order-type pill (take-out, COM-204)", () => {
+  const onBasket = () =>
+    journeyAt({ type: "addLine", line: line("2010") }, { type: "crossSellDismissed" }, { type: "openBasket" });
+
+  it("shows 'Para comer aqui' as before, not tappable, when take-out is not served", () => {
+    renderBasket(onBasket());
+    expect(screen.getByText(strings["menu.dineIn"])).toBeTruthy();
+    expect(screen.queryByRole("button", { name: new RegExp(strings["menu.switchType"]) })).toBeNull();
+  });
+
+  it("switches with one tap, and the total says it is updating until Go re-prices", () => {
+    const journey = onBasket();
+    const priced = journeyReducer(journey, pricedAt(journey, 5.2));
+    const switched = { ...priced, orderType: "TAKE_OUT" as const };
+    const onSwitch = vi.fn();
+    renderBasket(switched, onSwitch);
+    fireEvent.click(screen.getByRole("button", { name: `${strings["menu.takeOut"]} ${strings["menu.switchType"]}` }));
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(strings["basket.updating"])).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: strings["basket.pay"] }).disabled).toBe(true);
   });
 });

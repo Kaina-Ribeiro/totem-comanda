@@ -11,9 +11,19 @@ vi.mock("@/app/kiosk/actions", () => actions);
 
 const items = [{ id: "2010", quantity: 1, uniqueId: 1, modifiers: [] }];
 
-function renderSheet(current: string | null = null) {
+function renderSheet(current: string | null = null, orderType: "DINEIN" | "TAKE_OUT" = "DINEIN") {
   const on = { onClose: vi.fn(), onApplied: vi.fn() };
-  render(<CouponSheet current={current} basketId="B-1" items={items} language="pt-BR" strings={strings} {...on} />);
+  render(
+    <CouponSheet
+      current={current}
+      basketId="B-1"
+      items={items}
+      language="pt-BR"
+      orderType={orderType}
+      strings={strings}
+      {...on}
+    />,
+  );
   return on;
 }
 
@@ -31,8 +41,21 @@ describe("CouponSheet (v2)", () => {
     actions.applyCoupon.mockResolvedValue({ ok: true, data: { awards: [{ id: "CAFE5", type: "CODE" }] } });
     const on = renderSheet();
     await type("CAFE5");
-    expect(actions.applyCoupon).toHaveBeenCalledWith({ basketId: "B-1", items, code: "CAFE5", language: "pt-BR" });
+    expect(actions.applyCoupon).toHaveBeenCalledWith({
+      basketId: "B-1",
+      items,
+      code: "CAFE5",
+      language: "pt-BR",
+      orderType: "DINEIN",
+    });
     expect(on.onApplied).toHaveBeenCalledWith("CAFE5");
+  });
+
+  it("applies the code for the journey's order type", async () => {
+    actions.applyCoupon.mockResolvedValue({ ok: true, data: { awards: [{ id: "CAFE5", type: "CODE" }] } });
+    renderSheet(null, "TAKE_OUT");
+    await type("CAFE5");
+    expect(actions.applyCoupon).toHaveBeenCalledWith(expect.objectContaining({ orderType: "TAKE_OUT" }));
   });
 
   it("shows Go's reason for DISCOUNT_INVALID", async () => {

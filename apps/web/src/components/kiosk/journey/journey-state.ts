@@ -1,15 +1,30 @@
 import type { SubmitOrderResponse, TotalsResponse } from "@/app/kiosk/actions";
 import { type BasketLine, type CheckItem, lineUnits } from "@/lib/kiosk/basket";
 import type { Result } from "@/lib/kiosk/core";
-import { findProduct, type KioskMenu } from "@/lib/kiosk/menu-graph";
+import { findProduct, type KioskMenu, type KioskOrderType } from "@/lib/kiosk/menu-graph";
 import type { Language, Strings } from "@/lib/kiosk/strings";
 
 import { resolveTrail } from "./section-trail";
 
-/** One journey on the kiosk, held in the browser from tap to reset (pilot: dine-in only). */
+/** One journey on the kiosk, held in the browser from tap to reset. */
 export type Journey = {
-  phase: "attract" | "starting" | "startFailed" | "menu" | "item" | "basket" | "checkout" | "success";
+  phase:
+    | "attract"
+    | "orderType"
+    | "starting"
+    | "startFailed"
+    | "menu"
+    | "item"
+    | "basket"
+    | "checkout"
+    | "success";
   language: Language;
+  /**
+   * Eat in or take away (COM-204): picked on the choice screen, switched by the
+   * pill on the menu and basket screens, fixed once checkout opens. The menu,
+   * totals, coupon and order are all for this type.
+   */
+  orderType: KioskOrderType;
   orderNonce: string | null;
   journeyStartedTimestamp: string | null;
   /** The menu loaded at journey start, in `language`, read into a tree. */
@@ -41,7 +56,13 @@ export type Journey = {
 
 export type JourneyAction =
   | { type: "language"; language: Language }
-  | { type: "start" }
+  /**
+   * The tap on the attract screen (or "Começar de novo"). With `askOrderType`
+   * (take-out served) the tap opens the choice screen; else it starts dine-in.
+   */
+  | { type: "start"; askOrderType?: boolean }
+  /** The choice screen: the journey starts for this type. */
+  | { type: "pickOrderType"; orderType: KioskOrderType }
   | {
       type: "started";
       orderNonce: string;
@@ -51,6 +72,8 @@ export type JourneyAction =
     }
   | { type: "startFailed" }
   | { type: "relocalized"; language: Language; menu: KioskMenu; strings: Strings }
+  /** The pill: the menu reloaded for the other type. Only on the menu and basket screens. */
+  | { type: "switchOrderType"; orderType: KioskOrderType; menu: KioskMenu; strings: Strings }
   | { type: "addLine"; line: BasketLine }
   /** A category on the rail: its top level. */
   | { type: "pickSection"; sectionId: string }
@@ -83,6 +106,7 @@ export function initialJourney(language: Language): Journey {
   return {
     phase: "attract",
     language,
+    orderType: "DINEIN",
     orderNonce: null,
     journeyStartedTimestamp: null,
     menu: null,
@@ -104,7 +128,10 @@ export function journeyReducer(state: Journey, action: JourneyAction): Journey {
     case "language":
       return { ...state, language: action.language };
     case "start":
+      if (state.phase === "attract" && action.askOrderType) return { ...state, phase: "orderType" };
       return state.phase === "attract" || state.phase === "startFailed" ? { ...state, phase: "starting" } : state;
+    case "pickOrderType":
+      return state.phase === "orderType" ? { ...state, phase: "starting", orderType: action.orderType } : state;
     case "started":
       if (state.phase !== "starting") return state;
       return {
@@ -118,13 +145,22 @@ export function journeyReducer(state: Journey, action: JourneyAction): Journey {
     case "startFailed":
       return state.phase === "starting" ? { ...state, phase: "startFailed" } : state;
     case "relocalized":
-      // The reloaded menu has the same ids: the trail stays, cut where a section left it.
       return {
         ...state,
         language: action.language,
         menu: action.menu,
         strings: action.strings,
-        sectionPath: state.sectionPath.length > 0 ? trailIds(action.menu, state.sectionPath) : [],
+        sectionPath: keptTrail(action.menu, state.sectionPath),
+      };
+    case "switchOrderType":
+      // Basket, coupon and trail stay; the totals key changes, so the basket is re-priced.
+      if (state.phase !== "menu" && state.phase !== "basket") return state;
+      return {
+        ...state,
+        orderType: action.orderType,
+        menu: action.menu,
+        strings: action.strings,
+        sectionPath: keptTrail(action.menu, state.sectionPath),
       };
     case "addLine":
       return withOffer({ ...state, basket: addOrMerge(state.basket, action.line) }, action.line);
@@ -212,9 +248,9 @@ export function journeyReducer(state: Journey, action: JourneyAction): Journey {
   }
 }
 
-/** Identifies what a totals call was for: the lines, the coupon and the language of the names. */
-export function totalsKey(state: Pick<Journey, "basket" | "coupon" | "language">): string {
-  return JSON.stringify([state.basket, state.coupon, state.language]);
+/** Identifies what a totals call was for: the lines, the coupon, the language of the names and the order type. */
+export function totalsKey(state: Pick<Journey, "basket" | "coupon" | "language" | "orderType">): string {
+  return JSON.stringify([state.basket, state.coupon, state.language, state.orderType]);
 }
 
 /** Go's totals when they match the basket on screen, else null. */
@@ -244,6 +280,9 @@ export function lastLineUnits(state: Journey): Map<string, CheckItem | null> {
 }
 
 const trailIds = (menu: KioskMenu, path: string[]) => resolveTrail(menu, path).map((s) => s.id);
+
+/** A reloaded menu has the same ids: the trail stays, cut where a section left it. */
+const keptTrail = (menu: KioskMenu, path: string[]) => (path.length > 0 ? trailIds(menu, path) : []);
 
 /** After a product is added: its swap sell first, else its cross-sells. */
 function withOffer(state: Journey, line: BasketLine): Journey {
