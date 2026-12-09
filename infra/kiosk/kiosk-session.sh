@@ -8,6 +8,9 @@ set -u
 
 PROFILE_DIR="$HOME/.config/comanda-chromium"
 
+# The invisible cursor theme written by setup-kiosk.sh (~/.icons/default).
+export XCURSOR_THEME=default XCURSOR_SIZE=24
+
 # shellcheck disable=SC2054 # the comma belongs to --disable-features' value
 chromium_args=(
   --kiosk

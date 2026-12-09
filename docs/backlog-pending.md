@@ -38,3 +38,11 @@ chave ligada e desligada. Não corrigido.
 
 "Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em
 uso o servidor recusa; o que está solto some na hora. Visto em 2 dez 2026, na COM-184. Não corrigido.
+
+## Tech Debt: totem sem aceleração de GPU na Orange Pi 4 Pro
+
+A imagem server do fabricante não traz o driver da GPU PowerVR BXM (`pvrsrvkm` nem as bibliotecas
+de usuário): o Chromium desenha tudo na CPU (`llvmpipe`) e o totem fica lento, a foto de abertura
+demora e rolar pesa. O módulo sai dos headers da imagem (`bsp/modules/gpu/img-bxm`); as
+bibliotecas são as da Orange Pi (Armbian PR #10835, testado só com Xorg). Falta fazer funcionar
+no Cage (Wayland). Visto em 9 dez 2026, na COM-200. Não corrigido.
