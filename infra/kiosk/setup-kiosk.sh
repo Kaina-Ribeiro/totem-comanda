@@ -16,6 +16,9 @@
 #                         LAN tests without HTTPS: lets Chromium treat that origin
 #                         as secure, so the service worker can register
 #   DEBUG=1               Chromium remote debugging on port 9222 (measurements)
+#   DISPLAY_SERVER=cage|xorg
+#                         default: keep the current one, else cage; gpu-orangepi-bxm.sh
+#                         sets xorg on the Orange Pi 4 Pro
 #
 # Re-running is safe: it rewrites the same files.
 set -euo pipefail
@@ -26,6 +29,11 @@ ROTATE="${ROTATE:-0}"
 TOUCH_MATRIX="${TOUCH_MATRIX:-}"
 INSECURE_ORIGIN="${INSECURE_ORIGIN:-}"
 DEBUG="${DEBUG:-0}"
+# Keep the display server gpu-orangepi-bxm.sh may have chosen, unless given.
+if [ -z "${DISPLAY_SERVER:-}" ] && [ -f /etc/default/comanda-kiosk ]; then
+  DISPLAY_SERVER="$(sed -n 's/^DISPLAY_SERVER="\{0,1\}\([a-z]*\)"\{0,1\}$/\1/p' /etc/default/comanda-kiosk)"
+fi
+DISPLAY_SERVER="${DISPLAY_SERVER:-cage}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -53,6 +61,7 @@ KIOSK_URL="${KIOSK_URL}"
 ROTATE="${ROTATE}"
 INSECURE_ORIGIN="${INSECURE_ORIGIN}"
 DEBUG="${DEBUG}"
+DISPLAY_SERVER="${DISPLAY_SERVER}"
 EOF
 
 echo "==> Chromium policies"
@@ -74,6 +83,7 @@ EOF
 
 echo "==> Session launcher"
 install -m 755 "$HERE/kiosk-session.sh" /usr/local/bin/comanda-kiosk
+install -m 755 "$HERE/clear-cache.sh" /usr/local/bin/comanda-kiosk-clear-cache
 
 echo "==> Autologin on tty1"
 mkdir -p /etc/systemd/system/getty@tty1.service.d

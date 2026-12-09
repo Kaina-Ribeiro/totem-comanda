@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # Runs on tty1 after autologin (installed as /usr/local/bin/comanda-kiosk).
-# Starts Cage with Chromium in kiosk mode and restarts it if it ever exits.
+# Starts Chromium in kiosk mode on a bare display server and restarts it if it
+# ever exits. DISPLAY_SERVER picks the server:
+#   cage  Cage (Wayland), the default. Software rendering on boards whose GPU
+#         stack has no Wayland support.
+#   xorg  Xorg, no window manager. Used with the Orange Pi PowerVR BXM stack
+#         (gpu-orangepi-bxm.sh): its GBM refuses the scanout buffers Chromium
+#         asks for on Wayland, while X11 + EGL runs on the GPU.
 set -u
 
 # shellcheck source=/dev/null
 . /etc/default/comanda-kiosk
 
 PROFILE_DIR="$HOME/.config/comanda-chromium"
+DISPLAY_SERVER="${DISPLAY_SERVER:-cage}"
 
 # The invisible cursor theme written by setup-kiosk.sh (~/.icons/default).
 export XCURSOR_THEME=default XCURSOR_SIZE=24
@@ -14,7 +21,6 @@ export XCURSOR_THEME=default XCURSOR_SIZE=24
 # shellcheck disable=SC2054 # the comma belongs to --disable-features' value
 chromium_args=(
   --kiosk
-  --ozone-platform=wayland
   --user-data-dir="$PROFILE_DIR"
   --no-first-run
   --noerrdialogs
@@ -33,6 +39,34 @@ if [ "${DEBUG:-0}" = "1" ]; then
   chromium_args+=(--remote-debugging-port=9222 --remote-allow-origins=*)
 fi
 
+if [ "$DISPLAY_SERVER" = "xorg" ]; then
+  # ANGLE on EGL + OpenGL ES: "gles" alone still goes through GLX, which is the
+  # system's software Mesa. The blocklist does not know this GPU.
+  chromium_args+=(--ozone-platform=x11 --use-gl=angle --use-angle=gles-egl --ignore-gpu-blocklist)
+
+  # Inside X: no blanking, rotate, then size the window to the screen, since
+  # there is no window manager to honour --kiosk. ROTATE keeps its Wayland
+  # meaning (wlr-randr transform, counter-clockwise), so 90 is xrandr's "left"
+  # (checked on the Orange Pi: "right" showed the screen upside down).
+  # shellcheck disable=SC2016 # expanded by the inner shell, inside X
+  inner='
+    xset s off s noblank -dpms
+    case "${ROTATE:-0}" in
+      90) xrandr -o left ;;
+      180) xrandr -o inverted ;;
+      270) xrandr -o right ;;
+    esac
+    size="$(xrandr | sed -n "s/^Screen 0:.*current \([0-9]*\) x \([0-9]*\),.*/\1,\2/p")"
+    exec chromium --window-position=0,0 --window-size="${size:-1080,1920}" "$@"
+  '
+  while true; do
+    ROTATE="${ROTATE:-0}" xinit /bin/sh -c "$inner" chromium "${chromium_args[@]}" "$KIOSK_URL" \
+      -- :0 vt1 -keeptty -nocursor -nolisten tcp
+    sleep 2
+  done
+fi
+
+chromium_args+=(--ozone-platform=wayland)
 # Inside Cage: rotate the output if asked, then hand over to Chromium.
 # shellcheck disable=SC2016 # expanded by the inner shell, inside Cage
 inner='
