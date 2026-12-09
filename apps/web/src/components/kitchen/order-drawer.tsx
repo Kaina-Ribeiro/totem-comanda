@@ -11,6 +11,7 @@ import {
   orderLabel,
   readyAt,
   tableLabel,
+  takeOutLabel,
 } from "@/lib/kitchen/order";
 
 const STATUS_CHIP = {
@@ -67,6 +68,7 @@ export function OrderDrawer({
   const close = useRef<HTMLButtonElement>(null);
   const column = columnOf(order.status) ?? "PAID";
   const table = tableLabel(order);
+  const takeOut = takeOutLabel(order);
   const ready = column === "READY";
   const minutes = waitingMinutes(ready ? (readyAt(order) ?? order.placedAt) : order.placedAt, now);
   const state = ready ? "ok" : waitState(minutes);
@@ -109,6 +111,7 @@ export function OrderDrawer({
               <span className="text-[100px] leading-[0.9] font-bold">{order.customerCheckNumber}</span>
               <span className="flex flex-col gap-2">
                 {table && <span className={`${chip} bg-ink text-on-dark`}>{table}</span>}
+                {takeOut && <span className={`${chip} bg-ink text-on-dark`}>{takeOut}</span>}
                 {STATUS_CHIP[column] && (
                   <span className={`${chip} ${STATUS_CHIP[column].className}`}>
                     {STATUS_CHIP[column].label}

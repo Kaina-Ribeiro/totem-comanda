@@ -8,7 +8,7 @@ import type { components } from "@/lib/core-api";
 import { getDeviceConfig } from "@/lib/device/config";
 import { asDevice, DeviceAuthError, type DeviceAuthHeaders } from "@/lib/device/session";
 
-import { readMenu } from "./menu-graph";
+import { type KioskOrderType, readMenu } from "./menu-graph";
 import { menuPhotos } from "./photos";
 import type { Language } from "./strings";
 import { photoWarmer } from "./warm-photos";
@@ -79,15 +79,21 @@ export async function kioskCall<T>(call: Parameters<typeof deviceCall<T>>[0]): P
 
 const menus = new EtagCache<MenuResponse>();
 
-/** The active menu in `language`, loaded once per journey; an unchanged menu costs a 304. */
-export async function loadActiveMenu(language: Language): Promise<Result<MenuResponse>> {
+/**
+ * The active menu in `language`, its display prices for `orderType`; loaded once per
+ * journey (and again on a language or order-type switch). An unchanged menu costs a 304.
+ */
+export async function loadActiveMenu(
+  language: Language,
+  orderType: KioskOrderType = "DINEIN",
+): Promise<Result<MenuResponse>> {
   try {
     const answer = await asDevice(async (headers, deviceId) => {
-      const key = `${deviceId}:${language}`;
+      const key = `${deviceId}:${language}:${orderType}`;
       const etag = menus.ifNoneMatch(key);
       const result = await coreApi().GET("/v2/menus/active", {
         headers,
-        params: { query: { language }, header: etag ? { "If-None-Match": etag } : {} },
+        params: { query: { language, orderType }, header: etag ? { "If-None-Match": etag } : {} },
       });
       const menu = menus.resolve(key, result.response.status, result.response.headers.get("ETag"), result.data);
       return { response: result.response, menu, error: result.error };

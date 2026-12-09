@@ -165,6 +165,76 @@ describe("kiosk Server Actions (v2)", () => {
     });
   });
 
+  describe("order type (take-out, contract 2.3.0)", () => {
+    const menuQueries = () =>
+      core.GET.mock.calls.filter(([path]) => path === "/v2/menus/active").map(([, o]) => o.params.query);
+
+    it("loads the menu for dine-in unless told otherwise", async () => {
+      await actions.beginJourney("pt-BR");
+      await actions.switchLanguage("pt-BR");
+      expect(menuQueries()).toEqual([
+        { language: "pt-BR", orderType: "DINEIN" },
+        { language: "pt-BR", orderType: "DINEIN" },
+      ]);
+    });
+
+    it("loads the menu for take-out when the journey says so", async () => {
+      await actions.beginJourney("pt-BR", "TAKE_OUT");
+      await actions.switchLanguage("pt-BR", "TAKE_OUT");
+      expect(menuQueries()).toEqual([
+        { language: "pt-BR", orderType: "TAKE_OUT" },
+        { language: "pt-BR", orderType: "TAKE_OUT" },
+      ]);
+    });
+
+    it("keeps one cached menu per order type", async () => {
+      const etags = () =>
+        core.GET.mock.calls
+          .filter(([path]) => path === "/v2/menus/active")
+          .map(([, o]) => [o.params.query.orderType, o.params.header["If-None-Match"] !== undefined]);
+      // pt-BR TAKE_OUT is cached by an earlier test; DINEIN then TAKE_OUT each send their own ETag.
+      await actions.switchLanguage("pt-BR", "DINEIN");
+      await actions.switchLanguage("pt-BR", "TAKE_OUT");
+      expect(etags()).toEqual([
+        ["DINEIN", true],
+        ["TAKE_OUT", true],
+      ]);
+      expect(core.GET.mock.calls.filter(([p]) => p === "/v2/menus/active").map(([, o]) => o.params.header["If-None-Match"]))
+        .toSatisfy((tags: string[]) => tags[0] !== tags[1]);
+    });
+
+    it("sends TAKE_OUT on every call that sends the basket", async () => {
+      const orderType = "TAKE_OUT" as const;
+      await actions.priceBasket({ basketId: "B-1", items, language: "pt-BR", orderType });
+      await actions.applyCoupon({ basketId: "B-1", items, code: "x", language: "pt-BR", orderType });
+      await actions.removeCoupon({ basketId: "B-1", items, code: "X", orderType });
+      await actions.submitOrder({ basketId: "B-1", items, payment: session, orderType }, "key-3");
+      for (const path of ["/v2/totals", "/v2/discounts/apply", "/v2/discounts/cancel", "/v2/orders"]) {
+        expect(posts(path)[0][1].body.orderType, path).toBe("TAKE_OUT");
+      }
+    });
+
+    it("sends DINEIN on every call that sends the basket when no type is given", async () => {
+      await calls.priceBasket();
+      await calls.applyCoupon();
+      await calls.removeCoupon();
+      await calls.submitOrder();
+      for (const path of ["/v2/totals", "/v2/discounts/apply", "/v2/discounts/cancel", "/v2/orders"]) {
+        expect(posts(path)[0][1].body.orderType, path).toBe("DINEIN");
+      }
+    });
+
+    it("refuses an order type the kiosk does not sell", async () => {
+      const bad = "DELIVERY" as never;
+      expect(await actions.beginJourney("pt-BR", bad)).toEqual({ ok: false, code: "VALIDATION_FAILED" });
+      expect(await actions.priceBasket({ basketId: null, items, language: "pt-BR", orderType: bad })).toEqual({
+        ok: false,
+        code: "VALIDATION_FAILED",
+      });
+      expect(core.POST).not.toHaveBeenCalled();
+    });
+  });
+
   // Review Focus 1: paid, then the connection drops.
   it("retries an unknown submit with the same Idempotency-Key", async () => {
     core.POST.mockRejectedValueOnce(new DOMException("timeout", "TimeoutError")).mockResolvedValueOnce(

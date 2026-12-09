@@ -2,8 +2,10 @@ import { ReportSkeleton, Streamed } from "@/components/admin/skeleton";
 import { Card, inputClass, LoadError, PageHeader } from "@/components/admin/ui";
 import { load } from "@/lib/admin/form";
 import { businessDate } from "@/lib/admin/home";
+import { pedidos, takeOutLine } from "@/lib/admin/report";
 import { asOwner } from "@/lib/admin/session";
 import { coreApi } from "@/lib/core/client";
+import { isServed } from "@/lib/core/served";
 import { formatMoney } from "@/lib/format/money";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -21,8 +23,6 @@ export default function ReportPage({ searchParams }: PageProps<"/admin/relatorio
     </>
   );
 }
-
-const pedidos = (n: number) => (n === 1 ? "1 pedido" : `${n} pedidos`);
 
 async function Report({
   searchParams,
@@ -43,6 +43,8 @@ async function Report({
   });
   if ("error" in loaded) return <LoadError message={loaded.error} />;
   const { report, today, cutoff } = loaded.data;
+  // A Core API without take-out (contract 2.3.0) sends no take-out fields: never read them then.
+  const takeOut = isServed("take-out");
 
   return (
     <>
@@ -70,6 +72,12 @@ async function Report({
         <Stat label="Faturamento" value={formatMoney(report.revenue)} />
         <Stat label="Ticket médio" value={formatMoney(report.averageTicket)} />
       </div>
+
+      {takeOut && (
+        <Card>
+          <p className="text-lg font-bold">{takeOutLine(report)}</p>
+        </Card>
+      )}
 
       {/* Cancelled orders never count in revenue (contract DailyReport). */}
       <Card className="grid gap-x-6 gap-y-3 sm:grid-cols-3">

@@ -28,6 +28,8 @@ export type Basket = {
 
 export type Session = S["PaymentSession"] & {
   deviceId: string;
+  /** The basket's order type when the session was created: the type that is charged (2.3.0). */
+  orderType: S["OrderType"];
   /** Mock only: when the simulated Mercado Pago answers (ms since epoch). */
   outcomeAt: number;
   approvedAt: number | null;

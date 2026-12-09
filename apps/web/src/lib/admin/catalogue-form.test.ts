@@ -12,6 +12,7 @@ import {
   readItem,
   readLinks,
   readMenu,
+  readOptionRows,
   readSection,
   readSwapSell,
   readTexts,
@@ -286,6 +287,57 @@ describe("readItem", () => {
       maxChoices: null,
     });
     expect(() => readItem(itemForm({ maxChoices: "-1" }), option)).toThrow(failsWith("máximo da opção"));
+  });
+
+  describe("take-out price (contract 2.3.0)", () => {
+    it("reads the take-out price of an item and a combo; empty means none", () => {
+      expect(readItem(itemForm({ type: "ITEM", takeOutPrice: "10,50" }), null)).toMatchObject({ takeOutPriceOverride: 10.5 });
+      const combo = { ...burger, type: "COMBO_MEAL", comboMealId: 7, takeOutPriceOverride: 12 } as AdminItem;
+      expect(readItem(itemForm({ takeOutPrice: "13" }), combo)).toMatchObject({ takeOutPriceOverride: 13 });
+      expect(readItem(itemForm({ takeOutPrice: "" }), combo)).toMatchObject({ takeOutPriceOverride: null });
+    });
+
+    it("keeps the saved take-out price when the form does not show the field (take-out unserved)", () => {
+      const saved = { ...burger, takeOutPriceOverride: 11 };
+      expect(readItem(itemForm(), saved)).toMatchObject({ takeOutPriceOverride: 11 });
+      expect(readItem(itemForm({ type: "ITEM" }), null)).not.toHaveProperty("takeOutPriceOverride");
+    });
+
+    it("refuses a take-out price that is not one", () => {
+      expect(() => readItem(itemForm({ takeOutPrice: "abc" }), burger)).toThrow(failsWith("preço para levar"));
+    });
+
+    it("gives a sized item no take-out price of its own (its sizes carry it)", () => {
+      expect(readItem(itemForm({ type: "SIZED_ITEM", price: "", takeOutPrice: "5" }), null)).toMatchObject({
+        takeOutPriceOverride: null,
+      });
+    });
+
+    it("reads each size's take-out price, keeping it when the rows do not show it", () => {
+      const sizes = new Map<string, AdminItem>([
+        ["S-300", { id: "S-300", name: "300 ml", type: "ITEM", price: 6, takeOutPriceOverride: 7, available: true, links: [] }],
+        ["S-500", { id: "S-500", name: "500 ml", type: "ITEM", price: 10, takeOutPriceOverride: 11, available: true, links: [] }],
+      ]);
+      const rows = (extra: Record<string, string>) =>
+        form({
+          "opt.0.id": "S-300",
+          "opt.0.name.pt": "300 ml",
+          "opt.0.price": "6",
+          "opt.0.available": "on",
+          "opt.1.id": "S-500",
+          "opt.1.name.pt": "500 ml",
+          "opt.1.price": "10",
+          "opt.1.available": "on",
+          ...extra,
+        });
+      const shown = readOptionRows(rows({ "opt.0.takeOutPrice": "7,50", "opt.1.takeOutPrice": "" }), "opt", sizes).options;
+      expect(shown.map((o) => o.takeOutPriceOverride)).toEqual([7.5, null]);
+      const hidden = readOptionRows(rows({}), "opt", sizes).options;
+      expect(hidden.map((o) => o.takeOutPriceOverride)).toEqual([7, 11]);
+      expect(() => readOptionRows(rows({ "opt.0.takeOutPrice": "x" }), "opt", sizes)).toThrow(
+        failsWith("preço para levar da opção “300 ml”"),
+      );
+    });
   });
 });
 

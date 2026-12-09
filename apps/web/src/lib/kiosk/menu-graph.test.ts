@@ -191,3 +191,46 @@ describe("readMenu", () => {
     expect(menu.sections.map((s) => [s.id, s.sections.length])).toEqual([["S", 0]]);
   });
 });
+
+describe("readMenu: order type (take-out, contract 2.3.0)", () => {
+  const sized = (): MenuResponse => {
+    const menu = tiny([
+      { ...item("P", [{ type: "ITEM", id: "P-300" }, { type: "ITEM", id: "P-500" }]), type: "SIZED_ITEM" as const },
+      { ...item("P-300", [], 6), takeOutPriceOverride: 7 },
+      { ...item("P-500", [], 10), dineInPriceOverride: 9.5 },
+    ]);
+    const links = [{ type: "SIZED_ITEM" as const, id: "P" }];
+    return { ...menu, entities: menu.entities.map((e) => (e.id === "S" ? { ...e, links } : e)) };
+  };
+  const withExtra = () =>
+    tiny([
+      { ...item("P", [{ type: "MODIFIERS", id: "G" }], 12), dineInPriceOverride: 11, takeOutPriceOverride: 13 },
+      { id: "G", type: "MODIFIERS", name: "G", min: 0, max: 1, links: [{ type: "ITEM", id: "X" }] },
+      { ...item("X", [], 2), takeOutPriceOverride: 2.5 },
+    ]);
+  const prices = (menu: KioskMenu) => {
+    const p = findProduct(menu, "P")!;
+    return { product: p.price, options: p.groups.flatMap((g) => g.options.map((o) => [o.id, o.price])) };
+  };
+
+  it("reads dine-in prices by default", () => {
+    expect(prices(readMenu(withExtra()))).toEqual({ product: 11, options: [["X", 2]] });
+    expect(prices(readMenu(sized())).options).toEqual([
+      ["P-300", 6],
+      ["P-500", 9.5],
+    ]);
+  });
+
+  it("reads each take-out override when set", () => {
+    expect(prices(readMenu(withExtra(), {}, "TAKE_OUT"))).toEqual({ product: 13, options: [["X", 2.5]] });
+  });
+
+  it("falls back to price, never to the dine-in override, when a take-out override is absent", () => {
+    expect(prices(readMenu(sized(), {}, "TAKE_OUT")).options).toEqual([
+      ["P-300", 7],
+      ["P-500", 10],
+    ]);
+    const plain = readMenu(tiny([{ ...item("P", [], 9.5), dineInPriceOverride: 8 }]), {}, "TAKE_OUT");
+    expect(findProduct(plain, "P")!.price).toBe(9.5);
+  });
+});

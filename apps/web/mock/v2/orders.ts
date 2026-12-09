@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { ok, type Reply } from "../http.ts";
 import { businessDate } from "../schedule.ts";
 import { now } from "../state.ts";
-import { isItem, key, notFound, problem, toBrl, toCents, type S } from "./http.ts";
+import { isItem, isKioskOrderType, key, notFound, orderTypeUnavailable, problem, toBrl, toCents, type S } from "./http.ts";
 import { checkCoupon, priceBasket } from "./pricing.ts";
 import { v2, type Basket, type StoredOrder } from "./state.ts";
 
@@ -108,6 +108,7 @@ export function applyDiscount(req: S["DiscountRequest"], deviceId: string, langu
   } satisfies S["DiscountResponse"]);
 }
 
+/** Takes the coupon off and re-prices the stored basket; the request's `orderType` is ignored (2.3.0). */
 export function cancelDiscount(req: S["DiscountRequest"], deviceId: string): Reply {
   const basket = ownBasket(req.basketId, deviceId);
   if (!basket) return basketMissing();
@@ -151,13 +152,13 @@ export function submitOrder(
   by: "KIOSK" | "SYSTEM",
   at: Date = now(),
 ): Reply {
-  if (body.orderType && body.orderType !== "DINEIN") {
-    return problem(422, "ORDER_TYPE_UNAVAILABLE", "Only dine-in orders", body.orderType);
-  }
+  if (!isKioskOrderType(body.orderType)) return orderTypeUnavailable(body.orderType);
   const basket = ownBasket(body.basketId, deviceId);
   if (!basket) return basketMissing();
+  // The order takes the charged type (the session's, 2.3.0): another one is BASKET_CHANGED, on a replay too.
+  const typeChanged = () => problem(409, "BASKET_CHANGED", "The order type is not the one charged");
   const existing = orderForBasket(basket.id);
-  if (existing) return ok(publicOrder(existing));
+  if (existing) return existing.orderType === body.orderType ? ok(publicOrder(existing)) : typeChanged();
 
   const sessions = [...v2().payments.values()].filter((p) => p.basketId === basket.id);
   const payment = body.payments?.[0];
@@ -169,6 +170,8 @@ export function submitOrder(
   }
   if (session.status === "DECLINED") return problem(409, "PAYMENT_DECLINED", "The payment was declined");
   if (session.status === "EXPIRED") return problem(409, "PAYMENT_EXPIRED", "The payment expired");
+  const orderType = session.orderType;
+  if (body.orderType !== orderType) return typeChanged();
   const paid = toCents(session.amount);
   if ((payment && toCents(payment.amount) !== paid) || paid !== toCents(basket.totals.total)) {
     return problem(409, "BASKET_CHANGED", "The basket changed since totals");
@@ -182,7 +185,7 @@ export function submitOrder(
     number: `${date.replaceAll("-", "")}-${String(seq).padStart(4, "0")}`,
     customerCheckNumber: String(seq),
     displayText: `Pedido ${seq}`,
-    orderType: "DINEIN",
+    orderType,
     status: "PAID",
     version: 1,
     placedAt,
@@ -331,6 +334,7 @@ export function dailyReport(date: string): S["DailyReport"] {
   const orders = [...v2().orders.values()].filter((o) => o.businessDate === date);
   const sold = orders.filter((o) => o.status !== "CANCELLED");
   const revenue = sold.reduce((sum, o) => sum + toCents(o.total), 0);
+  const takeOut = sold.filter((o) => o.orderType === "TAKE_OUT");
   const best = new Map<string, { id: string; name: string; quantity: number; revenue: number }>();
   for (const o of sold) {
     for (const line of o.orderItems ?? []) {
@@ -344,6 +348,8 @@ export function dailyReport(date: string): S["DailyReport"] {
     date,
     ordersCount: sold.length,
     revenue: toBrl(revenue),
+    takeOutCount: takeOut.length,
+    takeOutRevenue: toBrl(takeOut.reduce((sum, o) => sum + toCents(o.total), 0)),
     averageTicket: sold.length ? toBrl(Math.floor(revenue / sold.length + 0.5)) : 0,
     discountTotal: toBrl(sold.reduce((sum, o) => sum + toCents(o.discount), 0)),
     cancelledCount: orders.length - sold.length,

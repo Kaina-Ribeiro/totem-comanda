@@ -67,4 +67,24 @@ describe("OptionRows (COM-188)", () => {
     expect(idsOf(container)).toEqual(["a", "b"]);
     expect(screen.getByText("Nenhuma alteração")).toBeTruthy();
   });
+
+  describe("take-out price of sizes (contract 2.3.0)", () => {
+    const size = { ...option("s", "300 ml"), takeOutPriceOverride: 7 } as Item;
+    const takeOutInputs = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll<HTMLInputElement>('input[name$=".takeOutPrice"]'));
+
+    it("shows a take-out price column on size rows when take-out is served", () => {
+      const { container } = render(<OptionRows options={[size]} mode="sizes" takeOut />);
+      expect(screen.getByLabelText("Preço para levar (R$)")).toBeTruthy();
+      expect(takeOutInputs(container).map((i) => [i.name, i.value])).toEqual([["opt.0.takeOutPrice", "7,00"]]);
+    });
+
+    it("has no take-out column while take-out is unserved, nor on a group's options", () => {
+      const sizes = render(<OptionRows options={[size]} mode="sizes" takeOut={false} />);
+      expect(takeOutInputs(sizes.container)).toHaveLength(0);
+      sizes.unmount();
+      const options = render(<OptionRows options={[size]} mode="options" takeOut />);
+      expect(takeOutInputs(options.container)).toHaveLength(0);
+    });
+  });
 });

@@ -6,13 +6,23 @@ import { createHash, randomBytes } from "node:crypto";
 import { authDevice, idempotent, ok, type Request, type Route } from "../http.ts";
 import { currentPace } from "../pace.ts";
 import { now, signInDevice, state } from "../state.ts";
-import { notFound, problem, type S } from "./http.ts";
+import { isKioskOrderType, notFound, orderTypeUnavailable, problem, type S } from "./http.ts";
 import { activeMenuV2, guestMenu, nextOpeningV2 } from "./menu.ts";
 import { applyDiscount, cancelDiscount, createTotals, publicOrder, submitOrder } from "./orders.ts";
 import { cancelPayment, createPayment, forceOutcome, getPayment, ownSession, sweep } from "./payments.ts";
 import { paymentTerminalId, v2 } from "./state.ts";
 
 const TOKEN_TTL_S = Number(process.env.MOCK_TOKEN_TTL ?? 900);
+
+const ORDER_TYPES: readonly string[] = [
+  "DINEIN",
+  "TAKE_OUT",
+  "PICKUP",
+  "DELIVERY",
+  "PAY_AT_TABLE",
+  "DRIVE_THRU",
+  "DELIVEROO",
+] satisfies S["OrderType"][];
 
 const language = (req: Request): S["LanguageCode"] => (req.query.get("language") === "en" ? "en" : "pt-BR");
 const etagOf = (prefix: string, value: unknown) =>
@@ -108,9 +118,13 @@ export const guestRoutes: Route[] = [
     /^\/v2\/menus\/active$/,
     device((req) => {
       const lang = language(req);
-      const menu = guestMenu(now(), lang);
+      // 2.3.0: another OrderType value is ORDER_TYPE_UNAVAILABLE; a string that is none is VALIDATION_FAILED.
+      const orderType = req.query.get("orderType") ?? "DINEIN";
+      if (!ORDER_TYPES.includes(orderType)) return problem(422, "VALIDATION_FAILED", "Validation failed", "orderType");
+      if (!isKioskOrderType(orderType)) return orderTypeUnavailable(orderType);
+      const menu = guestMenu(now(), lang, orderType);
       if (!menu) return problem(404, "NO_ACTIVE_MENU", "No menu is active now");
-      const etag = etagOf(`menu-${menu.menuId}-${lang}`, menu);
+      const etag = etagOf(`menu-${menu.menuId}-${lang}-${orderType}`, menu);
       if (req.headers["if-none-match"] === etag) return { status: 304, headers: { ETag: etag } };
       return { status: 200, body: menu, headers: { ETag: etag } };
     }),

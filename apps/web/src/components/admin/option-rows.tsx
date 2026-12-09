@@ -26,6 +26,7 @@ export function OptionRows({
   groups = [],
   mode,
   sharedIn = {},
+  takeOut = false,
 }: {
   options: Item[];
   /** The groups an option can open (`nested`). */
@@ -33,8 +34,11 @@ export function OptionRows({
   /** Names of the other groups that show each option, by option id. */
   sharedIn?: Record<string, string[]>;
   mode: "options" | "sizes";
+  /** Sizes get a take-out price column when the Core API serves take-out (contract 2.3.0). */
+  takeOut?: boolean;
 }) {
   const noun = mode === "sizes" ? "tamanho" : "opção";
+  const takeOutColumn = mode === "sizes" && takeOut;
   const signature = options.map((o) => o.id).join("|");
   // A save brings new options (and ids): the rows start again from them.
   const [state, setState] = useState<{ signature: string; rows: Row[]; nextKey: number }>(() => ({
@@ -105,7 +109,13 @@ export function OptionRows({
                 />
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
+                <div
+                  className={`grid gap-3 ${
+                    takeOutColumn
+                      ? "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem_11rem]"
+                      : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]"
+                  }`}
+                >
                   <Field label={option ? "Nome (PT)" : `Nova ${noun} (PT)`} name={`${p}name.pt`}>
                     <input name={`${p}name.pt`} defaultValue={option?.name} className={inputClass} />
                   </Field>
@@ -121,6 +131,16 @@ export function OptionRows({
                       className={inputClass}
                     />
                   </Field>
+                  {takeOutColumn && (
+                    <Field label="Preço para levar (R$)" name={`${p}takeOutPrice`}>
+                      <input
+                        name={`${p}takeOutPrice`}
+                        defaultValue={reais(option?.takeOutPriceOverride)}
+                        inputMode="decimal"
+                        className={inputClass}
+                      />
+                    </Field>
+                  )}
                 </div>
                 {mode === "options" && (
                   <div className="grid grid-cols-3 gap-3 sm:grid-cols-[repeat(3,minmax(0,7rem))_minmax(0,1fr)]">
