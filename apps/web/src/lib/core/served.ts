@@ -19,6 +19,8 @@ export const FEATURES = [
   "cancel-order",
   /** `GET` and `PUT /v2/admin/tables`: the back office's "Mesas" page (COM-181). */
   "tables",
+  /** The store's `attract` (contract 2.2.0): Loja's "Tela de abertura" card (COM-198). */
+  "attract",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];
