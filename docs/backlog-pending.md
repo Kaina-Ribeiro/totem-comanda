@@ -34,6 +34,67 @@ Na COM-177 a chave `CORE_UNSERVED` tem teste na função e na tela da cozinha; n
 em Cardápios o sumiço dos controles foi conferido só no navegador, num build de produção, com a
 chave ligada e desligada. Não corrigido.
 
+## Achados da auditoria de 9 dez 2026 (lote 1 corrigido na COM-201)
+
+Detalhe de cada um (onde, cenário, correção) no PR da COM-201. Nenhum corrigido ainda.
+
+### Perf: cozinha sem stream consulta demais (lote 2)
+
+A consulta de 2 s não espera a anterior nem recua em erro; cada uma faz 4 chamadas à Core (2× a
+checagem do aparelho, lista aberta e "Retirados" inteira) e reordena tudo, mesmo sem mudança.
+`kitchen-board.tsx:272`, `board.ts:56`. O ritmo é lido a cada 10 s mesmo onde a Core não serve.
+
+### Bug: cozinha congelada parece normal (lote 2)
+
+Consulta falhando (Core fora, aparelho desativado) mantém o último quadro sem aviso; só o F5 leva
+ao `/setup`. Aba aberta durante um deploy não move pedidos até um F5 (ids das Server Actions mudam).
+
+### Perf: checagem do aparelho antes de cada chamada (lote 2)
+
+`GET /v2/devices/me/config` antes de quase toda chamada do totem e da cozinha (`requireDeviceKind`,
+`notKiosk`). Reusar a config revalidada há menos de ~30 s.
+
+### Bug: salvar item ou grupo põe o esgotado de volta à venda (lote 3)
+
+O formulário reenvia o `available` de quando a página abriu (`catalogue-form.ts:291`, `:358`) e a
+Core troca a entidade inteira, apagando o "esgotado" que a cozinha marcou depois.
+
+### Bug: tamanho sem preço é salvo a R$ 0,00 (lote 3)
+
+Tamanhos usam o leitor das opções, onde preço vazio é grátis (`catalogue-form.ts:357`).
+
+### Perf: admin monta tudo de novo a cada salvar (lote 3)
+
+Cada "Salvar" e cada ↑↓ chamam `revalidatePath("/admin", "layout")`: ~20 chamadas à Core por toque,
+nada em cache. Início faz 4 passos em fila e chama `/store` 3 vezes. Relatório recarrega a página
+no filtro. Next 16.5.1 (6 avisos moderados no `npm audit` da 16.4.3) entra junto.
+
+### Bug: totem, casos menores
+
+Troca por combo com escolha e "Voltar" deixa linha que não paga (`kiosk-journey.tsx:229`); cada toque
+redesenha a grade do cardápio (`:263`); Pix sem teto com a Core fora; erro de rede aparece como
+"item indisponível"; toques rápidos criam carrinhos órfãos.
+
+### Bug: cozinha, casos menores
+
+Dois cartões tocados seguidos mostram "já mudou em outro aparelho"; som repete para pedido que já
+saiu de Novos e pode ficar mudo com o ícone ligado; "Ritmo" sem dado abre sozinho depois; com a Core
+fora no boot, a cozinha mostra o texto do totem.
+
+### Bug: admin, casos menores
+
+Criar com a conexão caindo duplica; foto sobe antes da validação (fica órfã); Cupons, Selos e
+Aparelhos mostram controles que a Core responde com 501; lista da categoria mostra o preço base, não
+o "comer aqui"; Início compara com o dia errado entre 00:00 e 04:00; sessão vencida num "Salvar" perde
+o digitado; grupo e Loja saem sem avisar de edição não salva.
+
+### Tech Debt: plataforma
+
+Páginas do admin ficam 24 h no cache do celular após "Sair" (`others`, `pages-rsc` do
+`defaultCache`); aquecimento de fotos não roda de novo após 24 h; fontes do admin pré-carregadas no
+totem; sem cabeçalhos de segurança e `/media` repassa o tipo do arquivo; sem `error.tsx`; o CI não
+roda `npm test` (variável `CHECKS_SCRIPTS`).
+
 ## Story: confirmar antes de apagar no back office
 
 "Apagar item", "Apagar categoria" e os outros apagam no primeiro toque, sem perguntar. O que está em

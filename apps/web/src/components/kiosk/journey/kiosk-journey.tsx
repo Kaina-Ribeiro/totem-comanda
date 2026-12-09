@@ -202,7 +202,7 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
         />
       )}
       <IdleGuard
-        active={IDLE_PHASES.has(phase) && !(phase === "checkout" && paying) && !confirmCancel}
+        active={IDLE_PHASES.has(phase) && !(phase === "checkout" && paying)}
         timeoutMs={settings.idleMs}
         strings={strings}
         onTimeout={() => endJourney("IDLE_TIMEOUT")}
@@ -376,6 +376,7 @@ export function KioskJourney({ settings, attract }: { settings: KioskSettings; a
             onBack={() => dispatch({ type: "openBasket" })}
             onCancelOrder={askCancel}
             onBusy={setPaying}
+            onDone={() => endJourney("RESET")}
           />
         );
       case "success":

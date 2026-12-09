@@ -24,7 +24,14 @@ function checkoutAt(): Journey {
 }
 
 function renderCheckout({ cardAvailable = true } = {}) {
-  const on = { onRepriced: vi.fn(), onPlaced: vi.fn(), onBack: vi.fn(), onCancelOrder: vi.fn(), onBusy: vi.fn() };
+  const on = {
+    onRepriced: vi.fn(),
+    onPlaced: vi.fn(),
+    onBack: vi.fn(),
+    onCancelOrder: vi.fn(),
+    onBusy: vi.fn(),
+    onDone: vi.fn(),
+  };
   const view = render(<CheckoutFlow journey={checkoutAt()} strings={strings} cardAvailable={cardAvailable} {...on} />);
   return { ...on, view };
 }
@@ -244,6 +251,32 @@ describe("CheckoutFlow (Mercado Pago on v2)", () => {
     // The payment is taken: no other method and no cancel.
     expect(screen.queryByRole("button", { name: strings["pay.other"] })).toBeNull();
     expect(screen.queryByRole("button", { name: strings["menu.cancel"] })).toBeNull();
+  });
+
+  // Audit 9 Dec 2026: the counter screen had no way out and locked the kiosk.
+  it("the counter screen goes back to the start by itself after 90 s", async () => {
+    actions.pollPayment.mockResolvedValue({ ok: true, data: session("APPROVED") });
+    actions.submitOrder.mockResolvedValue({ ok: false, code: "PAYMENT_NOT_APPROVED" });
+    const on = renderCheckout();
+    await user().click(button(/^Pix/));
+    await pollOnce();
+    await flush();
+    expect(screen.getByText(/Volta ao início em 90 s/)).toBeTruthy();
+    await flush(89_000);
+    expect(on.onDone).not.toHaveBeenCalled();
+    await flush(1_000);
+    expect(on.onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("'Concluir' on the counter screen goes back to the start at once", async () => {
+    actions.pollPayment.mockResolvedValue({ ok: true, data: session("APPROVED") });
+    actions.submitOrder.mockResolvedValue({ ok: false, code: "PAYMENT_NOT_APPROVED" });
+    const on = renderCheckout();
+    await user().click(button(/^Pix/));
+    await pollOnce();
+    await flush();
+    await user().click(button(/^Concluir/));
+    expect(on.onDone).toHaveBeenCalledTimes(1);
   });
 
   it("'Trocar forma de pagamento' cancels the Pix and goes back to the methods", async () => {

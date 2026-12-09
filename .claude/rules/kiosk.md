@@ -49,6 +49,14 @@ address and no cache keeps the old one.
   the optimizer for a day (`images.minimumCacheTTL`; not longer while COM-45 is open). On the first
   kiosk render after a start, then every 10 minutes, the server resizes the active menu's photos
   in the background (`warmMenuPhotos`, production only), in the widths of `KIOSK_PHOTO_WIDTHS`.
+- The service worker never caches the BFF's `/api/*` routes (`NetworkOnly` in `sw.ts`: a cached
+  kitchen order list was served as current when the server dropped). `SerwistProvider` in
+  `src/app/layout.tsx` runs with `reloadOnOnline={false}` (a reload on reconnect lost the basket
+  and a Pix just paid) and `cacheOnNavigation={false}` (it rendered every navigation twice on the
+  server); `useOffline` and the offline overlay handle reconnecting (COM-201).
+- No kiosk screen may wait forever: every screen ends in the success countdown, the idle guard or
+  its own countdown. "Procure o caixa" (paid, order refused) goes back to the start after 90 s or
+  on "Concluir", and the idle guard stays on under "Cancelar o pedido?" (COM-201).
 - CSS transitions only. No blur or heavy shadows in animation.
 - Keep the bundle in check with `npm run analyze` (baseline: ~181 KB gzip of JS on `/kiosk`); the
   real board is tested in phase 4, so do not let client code grow without a reason.
