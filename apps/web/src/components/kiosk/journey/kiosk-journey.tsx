@@ -18,7 +18,7 @@ import { CrossSellSheet } from "./cross-sell-sheet";
 import { IdleGuard } from "./idle-guard";
 import { ItemScreen } from "./item-screen";
 import { currentTotals, initialJourney, journeyReducer, lastTotal, totalsKey } from "./journey-state";
-import { MenuScreen } from "./menu-screen";
+import { MenuScreen, type MenuScroll } from "./menu-screen";
 import { OrderTypeScreen } from "./order-type-screen";
 import { preloadMenuPhotos } from "./photo-preload";
 import { SuccessScreen } from "./success-screen";
@@ -64,6 +64,12 @@ const ORDER_TYPE_TAP_GUARD_MS = 400;
  * says the Core API serves take-out (`isServed("take-out")`): only then the tap
  * asks "Onde você vai comer?" and the pill switches the type (COM-204).
  */
+/**
+ * The coupon row on "Seu pedido" is hidden (the shop's feedback, 9 Dec 2026). The
+ * sheet, its actions and the journey's coupon stay: `true` brings the row back.
+ */
+const COUPON_ON_BASKET = false;
+
 export function KioskJourney({
   settings,
   attract,
@@ -90,11 +96,20 @@ export function KioskJourney({
   const [switchError, setSwitchError] = useState<string | null>(null);
   // When the choice screen opened (ORDER_TYPE_TAP_GUARD_MS).
   const orderTypeShownAt = useRef(0);
+  // Where the menu was scrolled, so back from an item or the basket lands there.
+  // A ref, not reducer state: the menu writes it on every scroll and nothing re-renders.
+  const menuScrollRef = useRef<MenuScroll | null>(null);
   const [totalsAttempt, setTotalsAttempt] = useState(0);
   const key = totalsKey(journey);
   const needsTotals = PRICED_PHASES.has(phase) && journey.basket.length > 0;
 
-  // Go prices the basket after every change (SPEC 5.5); the kiosk never adds prices.
+  // A journey that ended (success, cancel, idle) takes its scroll position with it.
+  useEffect(() => {
+    if (phase === "attract") menuScrollRef.current = null;
+  }, [phase]);
+
+  // The Core prices the basket after every change (SPEC 5.5). The item screen's price
+  // is display only (SPEC 4.2): every amount charged comes from here.
   useEffect(() => {
     if (!needsTotals || !journey.menu) return;
     let live = true;
@@ -412,6 +427,7 @@ export function KioskJourney({
             onOpenBasket={() => dispatch({ type: "openBasket" })}
             onCancel={askCancel}
             onSwitchOrderType={takeOut ? switchOrderType : undefined}
+            scrollRef={menuScrollRef}
           />
         );
       case "item": {
@@ -436,14 +452,16 @@ export function KioskJourney({
             journey={journey}
             strings={strings}
             extras={
-              <CouponRow
-                code={journey.coupon}
-                title={couponLine?.name ?? null}
-                gone={!!totals && !couponLine}
-                strings={strings}
-                onOpen={() => setCouponOpen(true)}
-                onRemove={dropCoupon}
-              />
+              COUPON_ON_BASKET ? (
+                <CouponRow
+                  code={journey.coupon}
+                  title={couponLine?.name ?? null}
+                  gone={!!totals && !couponLine}
+                  strings={strings}
+                  onOpen={() => setCouponOpen(true)}
+                  onRemove={dropCoupon}
+                />
+              ) : undefined
             }
             onBack={() => dispatch({ type: "openMenu" })}
             onCancel={askCancel}

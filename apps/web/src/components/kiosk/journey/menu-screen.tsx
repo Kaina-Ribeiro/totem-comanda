@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { formatMoney } from "@/lib/format/money";
 import { basketUnits } from "@/lib/kiosk/basket";
+import { priceIsFixed } from "@/lib/kiosk/display-price";
 import type { Badge, Product, Section } from "@/lib/kiosk/menu-graph";
 import { format, type Strings } from "@/lib/kiosk/strings";
 
@@ -11,12 +12,23 @@ import { orderTypeLabel, OrderTypeSwitch } from "./order-type-screen";
 import { Photo } from "./photo";
 import { resolveTrail } from "./section-trail";
 
-/** "A partir de R$ X" when Go sent a display price, else the product's own price. */
+/**
+ * The Core's display price, with "A partir de" only when a required choice can
+ * change it (a soda whose flavours all cost R$ 7,00 shows "R$ 7,00"); without a
+ * display price, the product's own price.
+ */
 export function productPrice(product: Product, strings: Strings): string {
-  return product.displayPrice !== null
-    ? format(strings["menu.from"], { price: formatMoney(product.displayPrice) })
-    : formatMoney(product.price);
+  if (product.displayPrice === null) return formatMoney(product.price);
+  const price = formatMoney(product.displayPrice);
+  return priceIsFixed(product) ? price : format(strings["menu.from"], { price });
 }
+
+/**
+ * Where the menu was scrolled, kept by the journey while the menu is closed
+ * (item, basket), so coming back lands where the guest was. `path` is the
+ * section path it belongs to.
+ */
+export type MenuScroll = { path: string; contentTop: number; railTop: number };
 
 /**
  * Prototype 03-Menu at 1080x1920 on the v2 menu: top sections on the rail; the
@@ -37,6 +49,7 @@ export function MenuScreen({
   onOpenBasket,
   onCancel,
   onSwitchOrderType,
+  scrollRef,
 }: {
   brand: string;
   journey: Journey;
@@ -54,6 +67,8 @@ export function MenuScreen({
   onCancel: () => void;
   /** The pill switches eat in / take away; absent while the Core API does not serve take-out. */
   onSwitchOrderType?: () => void;
+  /** The journey's scroll memory: written on scroll, read when the menu opens again. */
+  scrollRef?: RefObject<MenuScroll | null>;
 }) {
   const sections = journey.menu!.sections;
   const trail = resolveTrail(journey.menu!, journey.sectionPath);
@@ -82,8 +97,29 @@ export function MenuScreen({
     checkMoreBelow();
   }, [topId]);
 
-  // Another section (a category, a tile, "Voltar") opens at its top, not where the last one was scrolled.
+  const path = journey.sectionPath.join("/");
+
+  // Back from an item or the basket: the same place, set before paint so there is no flash at the top.
+  useLayoutEffect(() => {
+    const saved = scrollRef?.current;
+    if (!saved || saved.path !== path) return;
+    if (content.current) content.current.scrollTop = saved.contentTop;
+    if (rail.current) rail.current.scrollTop = saved.railTop;
+    // Only when the menu opens; a section change while it is open goes to the top (below).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function rememberScroll() {
+    if (!scrollRef) return;
+    scrollRef.current = { path, contentTop: content.current?.scrollTop ?? 0, railTop: rail.current?.scrollTop ?? 0 };
+  }
+
+  // Another section (a category, a tile, "Voltar") opens at its top, not where the
+  // last one was scrolled. Not on mount: the menu opening again keeps its place (above).
+  const shownSection = useRef(sectionId);
   useEffect(() => {
+    if (shownSection.current === sectionId) return;
+    shownSection.current = sectionId;
     if (content.current) content.current.scrollTop = 0;
   }, [sectionId]);
 
@@ -113,7 +149,10 @@ export function MenuScreen({
         <div className="relative flex w-[312px] shrink-0 flex-col">
           <nav
             ref={rail}
-            onScroll={checkMoreBelow}
+            onScroll={() => {
+              checkMoreBelow();
+              rememberScroll();
+            }}
             aria-label="Categorias"
             // kiosk-rail (globals.css): an always-visible scrollbar, so guests see the rail goes on.
             className="kiosk-rail flex min-h-0 flex-1 flex-col gap-[9px] overflow-y-auto overscroll-contain pt-3 pr-[10px] pb-[30px] pl-[30px]"
@@ -130,7 +169,8 @@ export function MenuScreen({
                     on ? "bg-accent font-extrabold text-on-accent" : "font-semibold text-muted"
                   }`}
                 >
-                  <span aria-hidden className="size-[15px] shrink-0 rounded-full bg-detail" />
+                  {/* Yellow; dark on the picked category, whose button is already yellow. */}
+                  <span aria-hidden className={`size-[15px] shrink-0 rounded-full ${on ? "bg-on-accent" : "bg-accent"}`} />
                   <span>{s.name}</span>
                 </button>
               );
@@ -147,6 +187,7 @@ export function MenuScreen({
 
         <main
           ref={content}
+          onScroll={rememberScroll}
           className="flex min-w-0 flex-1 flex-col gap-9 overflow-y-auto rounded-tl-[48px] bg-surface pt-12 pr-[42px] pb-12 pl-12"
         >
           {trail.length > 1 && (
@@ -310,8 +351,6 @@ function ProductCell({
         </div>
         <div className={`flex flex-col gap-[6px] ${off ? "" : "pr-[81px]"}`}>
           <div className={`text-[34.5px] leading-[1.2] font-bold ${off ? "text-muted" : ""}`}>{product.name}</div>
-          {/* One line, cut with an ellipsis; ink at 80% is about #4c4c4c, over 7:1 on white. */}
-          {product.description && <p className="truncate text-[27px] leading-[1.3] text-ink/80">{product.description}</p>}
           <div className={`text-[33px] font-semibold ${off ? "text-muted" : "text-price"}`}>
             {off ? strings["menu.unavailable"] : productPrice(product, strings)}
           </div>
