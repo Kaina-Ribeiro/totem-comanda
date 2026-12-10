@@ -32,7 +32,7 @@ function renderCheckout({ cardAvailable = true, journey = checkoutAt() } = {}) {
     onBusy: vi.fn(),
     onDone: vi.fn(),
   };
-  const view = render(<CheckoutFlow journey={journey} strings={strings} cardAvailable={cardAvailable} {...on} />);
+  const view = render(<CheckoutFlow journey={journey} strings={strings} cardAvailable={cardAvailable} removedNote {...on} />);
   return { ...on, view };
 }
 

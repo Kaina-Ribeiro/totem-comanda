@@ -1,6 +1,8 @@
 import { columnOf, waitLabel, waitState, waitingMinutes } from "@/lib/kitchen/board";
 import { kitchenLines, type KitchenOrder, orderLabel, readyAt, tableLabel, takeOutLabel } from "@/lib/kitchen/order";
 
+import { LineDetail } from "./line-detail";
+
 const BUTTON_LABEL = { PAID: "Começar", PREPARING: "Pronto", READY: "Retirado" } as const;
 
 /**
@@ -115,14 +117,7 @@ export function OrderCard({
               </span>{" "}
               <span className="flex flex-col gap-1.5">
                 <span className="text-[30px] leading-[1.15] font-bold">{line.name}</span>
-                {line.options.length > 0 && (
-                  <span className="text-[23px] text-muted">{line.options.join(" · ")}</span>
-                )}
-                {line.note && (
-                  <span className="self-start rounded-[10px] border-2 border-danger bg-danger-bg px-3 py-0.5 text-[23px] font-bold text-detail-text">
-                    Obs.: {line.note}
-                  </span>
-                )}
+                <LineDetail line={line} />
               </span>
             </span>
           ))}

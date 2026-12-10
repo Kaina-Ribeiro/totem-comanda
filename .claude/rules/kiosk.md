@@ -54,8 +54,13 @@ address and no cache keeps the old one.
   SPEC 4.2): "A partir de" until the required choices are made, then the price times the quantity.
   Disabled, it is `wheat`, not half opacity, so the price stays readable.
 - "Seu pedido": no coupon row (`COUPON_ON_BASKET` in `kiosk-journey.tsx` brings it back; sheet and
-  state stay), "Selecionar mais itens" next to paying, picks on one line and ingredients taken out
-  under "Sem:". The cross-sell sheet takes any quantity of a product with no choice.
+  state stay), "Selecionar mais itens" next to paying. The cross-sell sheet takes any quantity of a
+  product with no choice.
+- Under each line (COM-208, design `docs/specs/2026-12-10-com-sem-modifiers-totem-design.md` 5.1):
+  the choices on one line, "Com:" with one row per extra (`INGM`) and its price, and "Sem:" with the
+  ingredients taken out; kept ingredients never show. `pickNames` reads the menu and the picks, so it
+  does not need contract 2.4.0; each extra's price is its option line's `total` in the priced unit
+  (`extraPrice`, by its path of option ids), hidden while re-pricing like the line price.
 
 ## Take-out on the journey (COM-204, same design, 5.2)
 

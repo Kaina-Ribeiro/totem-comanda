@@ -18,23 +18,43 @@ export type KitchenLine = {
   id: string;
   name: string;
   quantity: number;
-  /** Option names, depth-first, "2× Queijo" when more than one. */
+  /**
+   * The choices line (size, flavour, sauce), depth-first, "2× Queijo" when more than one.
+   * On a line priced before contract 2.4.0 (`hasOptionKinds` false), every option, as before.
+   */
   options: string[];
-  /** Each chosen option once, at any depth, for "Acabou". */
+  /** The extras (`INGM`) for "Com:", "2× Bacon" when more than one; empty before 2.4.0. */
+  extras: string[];
+  /** The default ingredients taken out (`removed`, at any depth) for "Sem:"; empty before 2.4.0. */
+  removed: string[];
+  /** Each chosen option once, at any depth, for "Acabou" (ingredients kept included). */
   choices: { id: string; name: string }[];
-  /** The guest's note for this line. */
+  /** The note for this line ("Obs.:"). */
   note: string | null;
 };
 
 const shape = (item: CheckItem): string =>
   `${item.id}×${item.quantity}(${(item.modifiers ?? []).map(shape).join(",")})`;
 
-function walk(modifiers: CheckItem[] | undefined, line: KitchenLine) {
+/**
+ * Whether a line was priced with contract 2.4.0, so it reads by the display rule
+ * (design 2026-12-10-com-sem-modifiers, 3.3): some line at any depth has
+ * `modifierType` or a non-empty `removed`. Older orders keep their stored body.
+ */
+export const hasOptionKinds = (item: CheckItem): boolean =>
+  !!item.modifierType || (item.removed?.length ?? 0) > 0 || (item.modifiers ?? []).some(hasOptionKinds);
+
+/** Choices to `options`, `INGM` to `extras`, kept `INGR` hidden; every `removed` to `removed`. */
+function walk(modifiers: CheckItem[] | undefined, line: KitchenLine, kinds: boolean) {
   for (const m of modifiers ?? []) {
     const name = m.name ?? m.id;
-    line.options.push(m.quantity > 1 ? `${m.quantity}× ${name}` : name);
+    const label = m.quantity > 1 ? `${m.quantity}× ${name}` : name;
+    if (!kinds) line.options.push(label);
+    else if (m.modifierType === "INGM") line.extras.push(label);
+    else if (m.modifierType !== "INGR") line.options.push(label);
+    if (kinds) line.removed.push(...(m.removed ?? []).map((r) => r.name));
     if (!line.choices.some((c) => c.id === m.id)) line.choices.push({ id: m.id, name });
-    walk(m.modifiers, line);
+    walk(m.modifiers, line, kinds);
   }
 }
 
@@ -61,13 +81,28 @@ export function kitchenLines(order: KitchenOrder): KitchenLine[] {
       name: item.name ?? item.id,
       quantity: item.quantity,
       options: [],
+      extras: [],
+      removed: [],
       choices: [],
       note,
     };
-    walk(item.modifiers, line);
+    const kinds = hasOptionKinds(item);
+    if (kinds) line.removed.push(...(item.removed ?? []).map((r) => r.name));
+    walk(item.modifiers, line, kinds);
     lines.push(line);
   }
   return lines;
+}
+
+/** A line's options in one row, for the Produção tab: "Tradicional · Com: Milho · Sem: Tomate". */
+export function lineSummary(line: Pick<KitchenLine, "options" | "extras" | "removed">): string {
+  return [
+    line.options.join(" · "),
+    line.extras.length > 0 ? `Com: ${line.extras.join(", ")}` : "",
+    line.removed.length > 0 ? `Sem: ${line.removed.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** When the order last changed status. */

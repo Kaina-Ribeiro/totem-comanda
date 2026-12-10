@@ -14,6 +14,8 @@ import {
   takeOutLabel,
 } from "@/lib/kitchen/order";
 
+import { LineDetail } from "./line-detail";
+
 const STATUS_CHIP = {
   PAID: { label: "Novo", className: "bg-accent text-on-accent" },
   PREPARING: { label: "Preparando", className: "bg-chip text-ink" },
@@ -159,18 +161,11 @@ export function OrderDrawer({
                     i < lines.length - 1 ? "border-b-2 border-line" : ""
                   }`}
                 >
-                  <span className="flex flex-col gap-0.5">
+                  <span className="flex flex-col gap-1">
                     <span className="text-[31px] leading-[1.15] font-bold">
                       {line.quantity}× {line.name}
                     </span>
-                    {line.options.length > 0 && (
-                      <span className="text-[23px] text-muted">{line.options.join(" · ")}</span>
-                    )}
-                    {line.note && (
-                      <span className="mt-1 self-start rounded-[10px] border-2 border-danger bg-danger-bg px-3 py-0.5 text-[23px] font-bold text-detail-text">
-                        Obs.: {line.note}
-                      </span>
-                    )}
+                    <LineDetail line={line} />
                   </span>
                   {lineAction?.(line, i)}
                 </div>

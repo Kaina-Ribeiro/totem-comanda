@@ -81,7 +81,8 @@ const SIZES: Record<string, Size[]> = {
 };
 
 type Option = [id: string, name: string, english: string, price: number];
-type Group = { id: string; name: string; english: string; min: number; max: number; ingredients?: boolean; options: Option[] };
+/** `ingredients`: an INGR group (defaults the guest can take out); `extras`: INGM, shown under "Com:". */
+type Group = { id: string; name: string; english: string; min: number; max: number; ingredients?: boolean; extras?: boolean; options: Option[] };
 
 const INGREDIENTS: Record<string, Option> = {
   cebola: ["CP-cebola", "Cebola", "Onion", 0],
@@ -103,6 +104,7 @@ const GROUPS: Record<string, Group[]> = {
       english: "Extras",
       min: 0,
       max: 2,
+      extras: true,
       options: [
         ["CP-azeitona", "Azeitona", "Olives", 3],
         ["CP-catupiry", "Catupiry", "Catupiry cheese", 3],
@@ -125,7 +127,7 @@ const GROUPS: Record<string, Group[]> = {
     },
   ],
   "x-salada": [
-    { id: "CP-ovo", name: "Ovo", english: "Egg", min: 0, max: 1, options: [["CP-ovo-frito", "Adicionar ovo", "Add an egg", 2]] },
+    { id: "CP-ovo", name: "Ovo", english: "Egg", min: 0, max: 1, extras: true, options: [["CP-ovo-frito", "Adicionar ovo", "Add an egg", 2]] },
     {
       id: "CP-ingr-lanche",
       name: "Ingredientes",
@@ -165,7 +167,7 @@ function groupEntities(): Entity[] {
         type: "MODIFIERS",
         min: g.min,
         max: g.max,
-        modifierType: g.ingredients ? "INGR" : "MODI",
+        modifierType: g.ingredients ? "INGR" : g.extras ? "INGM" : "MODI",
         links: g.options.map(([id]) => link("ITEM", id)),
         translations: { en: { name: g.english } },
       };
