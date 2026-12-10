@@ -7,15 +7,21 @@ paths:
 
 # Where it stands and the release flow: how this repo applies it, deploy, setup
 
-**Where it stands (9 Dec 2026, `v0.10` going to prod):** the kiosk, the kitchen screen, the back office and the
-BFF are built and run end to end against the stateful mock, on contract `2.3.0` (2.2.0 added the
-store's opening screen, 2.3.0 take-out orders). Prod has the pastelaria's look (COM-176), the
-large-type kitchen (COM-178), table orders with "Mesas" (COM-179–181), and with `v0.10` the menu
+**Where it stands (10 Dec 2026, `v0.11.9` in prod):** the kiosk, the kitchen screen, the back office
+and the BFF are built and run end to end against the stateful mock, on contract `2.4.0` (2.2.0 added
+the store's opening screen, 2.3.0 take-out orders, 2.4.0 the option kinds). Prod has the pastelaria's
+look (COM-176), the large-type kitchen (COM-178), table orders with "Mesas" (COM-179–181), the menu
 editor by hierarchy (COM-187–196), the opening screen (COM-197–199), the reconnect fixes (COM-201),
-subcategory tiles (COM-202) and take-out (COM-203–204); it sets no `CORE_UNSERVED`, so every control
-shows there, against the mock. **itodev is not in use** (Kai, 9 Dec 2026: "não estamos usando o
-itodev", deploy straight to prod; he may stop it): a prod deploy does not wait for an itodev pass.
-Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.md`) waits on Bruno.
+subcategory tiles (COM-202), take-out (COM-203–204), the shop's kiosk feedback (COM-205) and, with
+`v0.11.9`, "Com:"/"Sem:" (COM-208) and the basket fitted to a menu changed mid-order (COM-209); it sets
+no `CORE_UNSERVED`, so every control shows there, against the mock. The mock keeps everything in
+memory: every prod deploy or restart puts its seed menu back and drops orders and the owner's edits.
+**itodev is the test stage again** (Kai, 10 Dec 2026, reversing his 9 Dec "deploy straight to prod"):
+every rc deploys there by itself, and before asking for prod the whole flow is run there (kiosk,
+kitchen, back office, one login per role, against Bruno's Core API). Prod moves to the Core API only
+once it has a real payment provider and a way to create the store, owner and devices without the test
+seed (the Core API's own rules). Waiter support on the Core API side (phase 4 of
+`docs/plans/waiter-app-support.md`) waits on Bruno.
 
 **How this repo applies it** (details and setup in `RELEASING.md`):
 - The default/prod branch was renamed `main` → `master` on 31 Oct 2026 (Kai's decision).

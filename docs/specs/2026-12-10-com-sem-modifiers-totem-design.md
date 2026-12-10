@@ -1,6 +1,6 @@
 # "Com:" and "Sem:": totem part (kiosk basket, kitchen board, contract, mock, menu)
 
-Date: 2026-12-10. Status: building (Bruno asked for it; Kai, 10 Dec 2026). The shared contract 2.4.0 (3.1) is merged.
+Date: 2026-12-10. Status: shipped in `v0.11.9` (COM-208, prod 10 Dec 2026; Bruno asked for it). The shared contract 2.4.0 (3.1) is merged.
 Repository: `totem-comanda` (`apps/web`, `contract/`). Companion documents: the Core API (priced
 lines, order paper) at `api/specs/2026-12-10-com-sem-modifiers-api-design.md`, and the waiter app at
 `comanda_app/docs/specs/2026-12-10-com-sem-modifiers-waiter-design.md`. Section 3 is the same text
