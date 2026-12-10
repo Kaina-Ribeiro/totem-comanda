@@ -35,11 +35,27 @@ address and no cache keeps the old one.
 
 - The category rail shows its scrollbar, always (`.kiosk-rail` in `globals.css`: 14 px, track
   `line`, thumb `muted`; `scrollbar-color` only as the fallback). Never hide it again.
-- Every category dot is the same red (`bg-detail`), and a product without a photo sits on
+- Every category dot is yellow (`bg-accent`), dark (`bg-on-accent`) on the picked category, whose
+  button is already yellow (the shop's feedback, COM-205). A product without a photo sits on
   `image-bg`: colour carries no meaning on the menu. Sold out stays `bg-ground`.
+- The menu card shows name, price and +, no description (the item screen has it). "A partir de"
+  only when a required choice changes the price (`productPrice`, `priceIsFixed`).
+- Back from an item or the basket, the menu lands where the guest was: `KioskJourney` keeps
+  `menuScrollRef` (a ref, no re-render), `MenuScreen` writes it on scroll and restores it on mount
+  for the same `sectionPath`; it clears when the journey ends.
 - Subcategories open as tiles (`SubsectionTiles`), never as one long scroll. The journey holds
   `sectionPath` (ids from the top category down); `resolveTrail()` (`section-trail.ts`) reads it
   and cuts it where a section left the menu. The rail marks `trail[0]`; "Voltar" goes up one level.
+
+## Item screen and "Seu pedido" (COM-205, design `docs/specs/2026-12-09-kiosk-guest-feedback-design.md`)
+
+- Squares only for a required single choice (`min 1, max 1`, not INGR); every other group is a list.
+- The add button's second line is `draftPrice` (`src/lib/kiosk/display-price.ts`, display only,
+  SPEC 4.2): "A partir de" until the required choices are made, then the price times the quantity.
+  Disabled, it is `wheat`, not half opacity, so the price stays readable.
+- "Seu pedido": no coupon row (`COUPON_ON_BASKET` in `kiosk-journey.tsx` brings it back; sheet and
+  state stay), "Selecionar mais itens" next to paying, picks on one line and ingredients taken out
+  under "Sem:". The cross-sell sheet takes any quantity of a product with no choice.
 
 ## Take-out on the journey (COM-204, same design, 5.2)
 

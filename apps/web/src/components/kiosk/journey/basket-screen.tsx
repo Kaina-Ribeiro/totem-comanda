@@ -138,13 +138,19 @@ export function BasketScreen({
             {shown !== null ? formatMoney(shown) : "—"}
           </span>
         </div>
-        <button
-          onClick={onPay}
-          disabled={!totals || empty}
-          className="h-button w-full rounded-full bg-accent text-[45px] font-bold text-on-accent transition-opacity disabled:opacity-50"
-        >
-          {strings["basket.pay"]}
-        </button>
+        <div className="flex gap-[30px]">
+          {/* Back to the menu, like "Cardápio" above: the guest keeps choosing. */}
+          <button onClick={onBack} className="h-button flex-1 rounded-full bg-surface text-[38px] font-bold text-ink">
+            {strings["basket.more"]}
+          </button>
+          <button
+            onClick={onPay}
+            disabled={!totals || empty}
+            className="h-button flex-1 rounded-full bg-accent text-[38px] font-bold text-on-accent transition-opacity disabled:opacity-50"
+          >
+            {strings["basket.pay"]}
+          </button>
+        </div>
       </footer>
     </div>
   );
@@ -185,7 +191,7 @@ function LineRow({
   // Off the menu since it was added (a language change reloads it): the line
   // still blocks the totals, so the guest must see it to remove it.
   if (!product) return <GoneLineRow strings={strings} onRemove={onRemove} />;
-  const summary = pickNames(product, line, (name) => format(strings["item.without"], { name })).join(", ");
+  const { picks, removed } = pickNames(product, line);
   const editable = product.groups.length > 0;
   const price =
     unit?.total == null
@@ -211,7 +217,23 @@ function LineRow({
             {price ?? "—"}
           </span>
         </div>
-        {summary && <span className="text-[29.5px] text-muted">{summary}</span>}
+        {(picks.length > 0 || removed.length > 0) && (
+          <div className="flex flex-col text-[29.5px] leading-[1.35] text-muted">
+            {picks.length > 0 && <span>{picks.join(", ")}</span>}
+            {removed.length > 0 && (
+              <>
+                <span className="font-bold">{strings["basket.without"]}</span>
+                <ul>
+                  {removed.map((name) => (
+                    <li key={name} className="pl-[18px]">
+                      - {name}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
         <div className="mt-[9px] flex items-center justify-between">
           <div className="flex gap-[30px] text-[29.5px] font-bold">
             {editable && (

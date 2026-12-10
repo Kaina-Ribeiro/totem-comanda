@@ -109,26 +109,29 @@ export function lineUnits(lines: BasketLine[], totals: TotalsResponse): Map<stri
 }
 
 /**
- * The summary under a basket line ("2× Queijo extra, Molho barbecue, sem
- * Alface"): picked options in order, and the default ingredients taken out.
+ * The summary under a basket line: `picks` are the options chosen, in menu order
+ * with nested picks after their option ("2× Queijo extra", "Molho barbecue"), for
+ * one line; `removed` are the default ingredients taken out, at any depth, for the
+ * "Sem:" list under it.
  */
-export function pickNames(product: Product, line: BasketLine, without: (name: string) => string): string[] {
-  const names: string[] = [];
+export function pickNames(product: Product, line: BasketLine): { picks: string[]; removed: string[] } {
+  const picks: string[] = [];
+  const removed: string[] = [];
   const walk = (groups: MenuGroup[]) => {
     for (const group of groups) {
       for (const option of group.options) {
         const pick = line.picks.find((p) => p.groupKey === group.key && p.optionId === option.id);
         const quantity = pick?.quantity ?? 0;
         if (group.modifierType === "INGR") {
-          if (option.defaultQuantity > 0 && quantity === 0) names.push(without(option.name));
+          if (option.defaultQuantity > 0 && quantity === 0) removed.push(option.name);
           continue;
         }
         if (!quantity) continue;
-        names.push(quantity > 1 ? `${quantity}× ${option.name}` : option.name);
+        picks.push(quantity > 1 ? `${quantity}× ${option.name}` : option.name);
         walk(option.groups);
       }
     }
   };
   walk(product.groups);
-  return names;
+  return { picks, removed };
 }

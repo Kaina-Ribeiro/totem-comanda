@@ -107,3 +107,45 @@ describe("BasketScreen: the order-type pill (take-out, COM-204)", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: strings["basket.pay"] }).disabled).toBe(true);
   });
 });
+
+describe("BasketScreen: the shop's feedback (9 Dec 2026)", () => {
+  const atBasket = (...lines: ReturnType<typeof line>[]) =>
+    journeyAt(...lines.map((l) => ({ type: "addLine" as const, line: l })), { type: "openBasket" });
+  const withPicks = (picks: { groupKey: string; optionId: string; quantity: number }[]) => ({ ...line("1001"), picks });
+  const summary = () => screen.getByText("Hambúrguer clássico").closest("li")!;
+
+  it("puts 'Selecionar mais itens' next to paying, back to the menu", () => {
+    const on = renderBasket(atBasket(line("2010")));
+    fireEvent.click(screen.getByRole("button", { name: strings["basket.more"] }));
+    expect(on.onBack).toHaveBeenCalled();
+  });
+
+  it("lists the picks on one line and the ingredients taken out under 'Sem:'", () => {
+    renderBasket(atBasket(withPicks([{ groupKey: "1001/M-EXTRAS", optionId: "X-CHEESE", quantity: 2 }])));
+    const row = summary();
+    expect(row.textContent).toContain("2× Queijo extra");
+    expect(row.textContent).toContain("Sem:");
+    expect([...row.querySelectorAll("ul li")].map((li) => li.textContent)).toEqual(["- Alface", "- Tomate"]);
+  });
+
+  it("shows only the picks when nothing was taken out", () => {
+    renderBasket(
+      atBasket(
+        withPicks([
+          { groupKey: "1001/M-ING-1001", optionId: "I-LETTUCE", quantity: 1 },
+          { groupKey: "1001/M-ING-1001", optionId: "I-TOMATO", quantity: 1 },
+          { groupKey: "1001/M-EXTRAS", optionId: "X-CHEESE", quantity: 1 },
+        ]),
+      ),
+    );
+    expect(summary().textContent).toContain("Queijo extra");
+    expect(summary().textContent).not.toContain("Sem:");
+  });
+
+  it("shows only 'Sem:' when there are no picks", () => {
+    renderBasket(atBasket(withPicks([{ groupKey: "1001/M-ING-1001", optionId: "I-TOMATO", quantity: 1 }])));
+    const lines = [...summary().querySelectorAll("span")].map((el) => el.textContent);
+    expect(lines).toContain("Sem:");
+    expect([...summary().querySelectorAll("ul li")].map((li) => li.textContent)).toEqual(["- Alface"]);
+  });
+});

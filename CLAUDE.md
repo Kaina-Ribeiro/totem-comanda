@@ -169,7 +169,7 @@ npm run mock:orders -- 2 --take-out     # 2 paid take-out (TAKE_OUT) kiosk order
 # session from /dev/mock (or POST /__mock/payments/{id}).
 npm run mock:smoke                      # with the mock running: every operation through Prism
 # The kitchen reads order lines through src/lib/kitchen/order.ts (one line per unit merged). The
-# kiosk never adds prices: the Core API prices the basket (POST /v2/totals) after every change.
+# Core API prices the basket (POST /v2/totals) after every change; draftPrice is display only.
 # An ingredient taken out is not on the order: the kiosk tells the kitchen in specialNotes
 # ("sem Tomate", always pt-BR, built in toOrderItems), so every call that sends the basket carries it.
 # Ports taken by another worktree? MOCK_PORT and PRISM_PORT move the mock (then set CORE_API_URL
