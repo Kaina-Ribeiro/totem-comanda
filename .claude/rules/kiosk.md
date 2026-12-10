@@ -91,7 +91,11 @@ address and no cache keeps the old one.
   kiosk render after a start, then every 10 minutes, the server resizes the active menu's photos
   in the background (`warmMenuPhotos`, production only), in the widths of `KIOSK_PHOTO_WIDTHS`.
 - The service worker never caches the BFF's `/api/*` routes (`NetworkOnly` in `sw.ts`: a cached
-  kitchen order list was served as current when the server dropped). `SerwistProvider` in
+  kitchen order list was served as current when the server dropped), nor pages and their RSC
+  payloads (`isLiveRequest`, COM-10: defaultCache's `others` served yesterday's kiosk or kitchen
+  page instead of the offline screen). A page load the server cannot answer gets the precached
+  `/~offline`, which reloads by itself once the server answers (≤ 5 s). To check: production build,
+  open `/kiosk`, stop the server, reload → "Temporariamente offline"; start it → back by itself. `SerwistProvider` in
   `src/app/layout.tsx` runs with `reloadOnOnline={false}` (a reload on reconnect lost the basket
   and a Pix just paid) and `cacheOnNavigation={false}` (it rendered every navigation twice on the
   server); `useOffline` and the offline overlay handle reconnecting (COM-201).
