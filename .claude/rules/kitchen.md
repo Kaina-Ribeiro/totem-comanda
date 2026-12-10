@@ -36,3 +36,7 @@ this way only when some line at any depth has `modifierType` or a non-empty `rem
 (`hasOptionKinds`); an order priced before 2.4.0 keeps every option in one list, as before. Kept
 ingredients are hidden but stay in `choices` ("Acabou") and in the merge key. No gate: the kitchen
 follows the fields whatever `CORE_UNSERVED` says. No prices on the kitchen.
+Order cards are `relative` (COM-211): a card's `sr-only` text is `position: absolute`, and without a
+positioned ancestor it escaped the column's scroll box and let the whole page scroll to an empty
+screen. The card's band (`min-h-[68px]`) wraps "Atrasado, 12 min" in a narrow column instead of
+cutting it at the edge, never inside "12 min". The header fits 1280 px, not 1024 (backlog).

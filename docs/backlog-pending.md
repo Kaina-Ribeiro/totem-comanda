@@ -16,12 +16,6 @@ antigo `CUBESHIP_TOKEN`. Precisa do Kai: nova API key da Cubeship no secret `DEP
 vulnerability") e passou na segunda tentativa; o comando sugerido é `next upgrade`. Visto em
 28 nov 2026, na COM-177. Conferir se o build do Cubeship é afetado. Não corrigido.
 
-## Bug: cozinha mostra "Reconectando…" o tempo todo sem o stream
-
-Com a Core API do primeiro corte (sem `GET /v2/kitchen/stream`) a tela da cozinha funciona por
-polling de 2 s, mas o topo fica em "Reconectando… atualiza a cada 2 s". Visto no itodev em
-28 nov 2026, na COM-177. Caminho provável: um nome novo em `CORE_UNSERVED`. Não corrigido.
-
 ## Bug: em dev, o navegador pareado como "Cozinha" volta a ser totem
 
 Em `npm run dev` com o mock, depois de "Cozinha" em `/` o quadro abre, mas em segundos a polling
@@ -120,3 +114,34 @@ O kit de `infra/kiosk` rodou na Orange Pi 4 Pro em 9 dez 2026 (boot, toque, rola
 conferidos). Faltam os itens da seção 7 do `infra/kiosk/README.md`: um pedido completo, ele na tela
 da cozinha, a tela offline, o FPS da rolagem e a memória depois de 1 h. Relacionado: COM-11, COM-200.
 Não corrigido.
+
+## Achados da auditoria de espaçamento e bugs de 10 dez 2026 (COM-211)
+
+Detalhe e capturas em `docs/audits/2026-12-10-espacamento-e-bugs.md`. Não corrigidos.
+
+### Bug: topo da cozinha não cabe em 1024 px
+
+Em 1024 px o botão de atualizar e o relógio saem da tela (o topo mede ~1205 px). O alvo da cozinha
+é 1280 × 800 (`kitchen.md`); só pesa se a cozinha usar um tablet de 1024. Relacionado: COM-178.
+
+### Bug: pedidos de dias anteriores com o mesmo número em Novos
+
+O número do pedido recomeça a cada dia e a Core do itodev não serve "Encerrar o dia" (`close-day`),
+então pedidos de teste abertos de outros dias ficam em Novos ao lado dos de hoje com o mesmo número.
+Dado de teste + Core; no app, uma ideia é mostrar a data no cartão de um pedido de outro dia.
+
+### Bug: "Sem:" e "Obs.: sem X" repetidos na cozinha
+
+Com `option-kinds` em `CORE_UNSERVED` o totem escreve "sem X" na observação, e a Core do itodev já
+devolve `removed`, então a cozinha mostra os dois. Some ao tirar `option-kinds` do itodev, que
+espera o app do garçom mandar os ingredientes mantidos (core-unserved.md). Relacionado: COM-208.
+
+### Bug: QR do Pix em branco no itodev
+
+O totem desenha o `qrCode` que a Core manda. O mock manda um PNG de 1 × 1 branco e a Core do itodev
+está em pagamento simulado (`reason: OUTCOME` no log); falta conferir o corpo de `POST /v2/payments`
+no itodev. Do lado da Core (Bruno).
+
+### Tech Debt: variável `CORE_API_V2_URL` sobrando no itodev
+
+O app `web` do itodev tem `CORE_API_V2_URL` apontando para o mock; o app não lê essa variável.

@@ -325,6 +325,14 @@ describe("KitchenBoard sold out after a reload (COM-100)", () => {
     expect(acabou()).toBeNull();
   });
 
+  it("keeps each card a positioned box, so its screen-reader text cannot stretch the page (COM-211)", () => {
+    // A position:absolute "sr-only" span with no positioned ancestor escaped the column's
+    // scroll box and made the whole kitchen page scroll to an empty screen.
+    renderBoard([]);
+    const card = screen.getByRole("button", { name: "Abrir pedido 42" }).closest("article");
+    expect(card?.className).toMatch(/\brelative\b/);
+  });
+
   it("offers Acabou when the item is available", () => {
     renderBoard([]);
     expect(acabou()).not.toBeNull();

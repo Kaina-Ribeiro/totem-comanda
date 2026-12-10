@@ -243,7 +243,7 @@ function RowBody({ row }: { row: ListRow }) {
         <span>{row.kind}</span>
         {row.price && <span className="font-semibold text-ink">{row.price}</span>}
         {row.groups.map((g) => (
-          <span key={g} className="rounded-full bg-ground px-2 py-0.5 text-[11px] font-semibold">
+          <span key={g} className="rounded-full bg-ground px-2.5 py-1 text-[11px] font-semibold">
             {g}
           </span>
         ))}

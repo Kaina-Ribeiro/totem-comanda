@@ -33,7 +33,7 @@ export function PaceSwitch({
       <div
         role="radiogroup"
         aria-labelledby="pace-label"
-        className="grid grid-cols-3 gap-1 rounded-xl bg-white/10 p-1"
+        className="grid grid-cols-[1fr_auto_1fr] gap-1 rounded-xl bg-white/10 p-1 sm:grid-cols-3"
       >
         {options.map((option) => {
           const on = option.value === pace;

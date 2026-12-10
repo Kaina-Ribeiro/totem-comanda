@@ -141,7 +141,7 @@ Set in `apps/web/.env.local`. `.env.example` has every one with a comment.
 | `CORE_STREAM_URL` | `http://localhost:4020` | Where the kitchen event stream is opened. Defaults to `CORE_API_URL` |
 | `MOCK_CONTROL_URL` | `http://localhost:4020/__mock` | Control endpoint of the mock, for `/dev/mock` and the pairing buttons. Development only |
 | `DEV_DEVICE_ID`, `DEV_DEVICE_SECRET` | `KIOSK-TBT-001`, empty | Device used by `/api/dev/core`, a development smoke test. Optional |
-| `CORE_UNSERVED` | not set | What the Core API does not serve yet, separated by commas: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`, `attract`, `take-out`, `option-kinds`. The app hides those controls. Optional |
+| `CORE_UNSERVED` | not set | What the Core API does not serve yet, separated by commas: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`, `attract`, `take-out`, `option-kinds`, `stream`. The app hides those controls. Optional |
 
 `CORE_MEDIA_URL` and `CORE_STREAM_URL` exist only because Prism cannot pass pictures or a stream
 through. With the mock they point past Prism, at the mock's own port.
@@ -159,11 +159,13 @@ When a Core API is running (say on port 8080), no code changes. In `.env.local`:
 1. Set `CORE_API_URL=http://localhost:8080`.
 2. Remove `CORE_MEDIA_URL`, `CORE_STREAM_URL` and `MOCK_CONTROL_URL`.
 3. Set `CORE_UNSERVED` to what that Core API does not serve yet. For Bruno's first cut:
-   `CORE_UNSERVED=pace,force-menu,close-day,cancel-order,tables,option-kinds` (what itodev runs with
-   on 10 Dec 2026). The app then leaves out the pace controls (home, store and kitchen), "Forçar" on
+   `CORE_UNSERVED=pace,force-menu,close-day,cancel-order,tables,option-kinds,stream` (what itodev runs
+   with since 10 Dec 2026). The app then leaves out the pace controls (home, store and kitchen), "Forçar" on
    the menus page, "Encerrar o dia" and "Cancelar pedido" on the kitchen screen and the "Mesas" page
    of the back office, instead of showing buttons that fail; with `option-kinds` the kiosk keeps
-   writing "sem X" for the kitchen (contract 2.4.0). Add `take-out` for a Core API without 2.3.0.
+   writing "sem X" for the kitchen (contract 2.4.0); with `stream` the kitchen polls every 2 s and says
+   "Atualiza a cada 2 s" instead of trying the event stream and showing "Reconectando…". Add
+   `take-out` for a Core API without 2.3.0.
 4. Restart `npm run dev`.
 
 Without the mock there are no pairing buttons: pair each browser at `/setup` with a device that
