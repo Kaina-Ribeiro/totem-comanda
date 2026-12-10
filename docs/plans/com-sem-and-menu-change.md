@@ -18,13 +18,13 @@ A goes first: the Core API and waiter app rollout (A's section 3.4) waits for th
 | A | 1. Kiosk basket: choices, "Com:" with prices, "Sem:"; the "sem X" note behind `option-kinds` | ✅ built |
 | A | 2. Mock: `modifierType` and `removed` on every `CheckItem`; Casa do Pastel extras `INGM` | ✅ built |
 | A | 3. Kitchen: choices, "Com:", "Sem:" on card, drawer, collected and production views; older orders as before | ✅ built |
-| A | 4. Rules (`kiosk.md`, `kitchen.md`, `core-unserved.md`, `CLAUDE.md`), tests, screens, PR | ⏳ PR open |
+| A | 4. Rules (`kiosk.md`, `kitchen.md`, `core-unserved.md`, `CLAUDE.md`), tests, screens, PR | ✅ merged 10 Dec 2026 (PR 156) |
 | A | 5. After merge: reload every kitchen screen (3.4 step 1); itodev menu `MODI` → `INGM` (section 6) | ⏳ |
-| B · menu change (COM-209) | 1. `loadActiveMenu` returns the ETag; `beginJourney`/`switchLanguage` return `menuEtag`; `refreshMenu` | ⏳ starts after A merges |
-| B | 2. Fitting a line (pure, section 5.4) with the 10 Dec cases as tests | ⏳ |
-| B | 3. Journey: `menuRefreshed`, the same fitting on `relocalized`, check on opening "Seu pedido", one refresh on `VALIDATION_FAILED` | ⏳ |
-| B | 4. "Seu pedido": message, "Mudou" and "Escolha: {grupo}" tags, pay waits for the check | ⏳ |
-| B | 5. `kiosk.md` rule changed (second server call), tests, screens, PR | ⏳ |
+| B · menu change (COM-209) | 1. `loadActiveMenu` returns the ETag; `beginJourney`/`switchLanguage` return `menuEtag`; `refreshMenu` | ✅ built |
+| B | 2. Fitting a line (pure, section 5.4) with the 10 Dec cases as tests | ✅ built (`lib/kiosk/menu-change.ts`) |
+| B | 3. Journey: `menuRefreshed`, the same fitting on `relocalized`, check on opening "Seu pedido", one refresh on `VALIDATION_FAILED` | ✅ built (action `menuChecked`; the pill fits too, without prices) |
+| B | 4. "Seu pedido": message, "Mudou" and "Escolha: {grupo}" tags, pay waits for the check | ✅ built (a tap waits, 3 s cap) |
+| B | 5. `kiosk.md` rule changed (second server call), tests, screens, PR | ⏳ PR open |
 
 ## Notes for B
 

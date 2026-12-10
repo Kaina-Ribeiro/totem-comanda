@@ -62,6 +62,25 @@ address and no cache keeps the old one.
   does not need contract 2.4.0; each extra's price is its option line's `total` in the priced unit
   (`extraPrice`, by its path of option ids), hidden while re-pricing like the line price.
 
+## The menu changes mid-order (COM-209, design `docs/specs/2026-12-10-kiosk-menu-change-mid-order-design.md`)
+
+- The journey keeps the Core's ETag of its menu (`menuEtag`, from `beginJourney` and
+  `switchLanguage`). Every opening of "Seu pedido" (from the menu, an item or checkout) asks
+  `refreshMenu({ language, orderType, etag })`; so does a basket the Core refuses there with
+  `VALIDATION_FAILED`, once per basket (`recheckedKey`: no loop). Never on the menu or item
+  screen. The reducer starts and drops the check (`menuCheck`); an answer for a screen the guest
+  left, a failure or one later than 3 s (`MENU_CHECK_TIMEOUT_MS`) changes nothing. A tap on pay
+  during the check waits for it (spinner on the button); a changed menu drops that tap.
+- A new menu fits every line (`fitLine` / `fitBasket`, `src/lib/kiosk/menu-change.ts`): only the
+  same option id is the same option; ingredients taken out stay out; a pick whose group left goes
+  to the one group of its level that offers it; a price that moved is a change (compared, never
+  added). The same fitting runs on a language switch and on the order-type pill (there without
+  prices). Identical lines after fitting are not merged.
+- "Seu pedido" shows "Um de seus itens mudou, confira a descrição!" (`bg-butter`), "Mudou" on a
+  changed line until it is saved or removed (`altered`), and "Escolha: {grupo}" on a line short of
+  a required choice (`lineMissingChoice`, from the menu): then the basket is not priced, the total
+  is "—" and paying is off. `totalsKey` holds `menuEtag`, so a price-only change is priced again.
+
 ## Take-out on the journey (COM-204, same design, 5.2)
 
 - `Journey.orderType` (`DINEIN` by default and after every reset). With `take-out` served (the gate
@@ -80,8 +99,10 @@ address and no cache keeps the old one.
 ## Kiosk performance rules (the ARM board is the weakest part)
 
 - Load the menu once at journey start and keep it in memory (spec OP-START-04). Menu, item and
-  cart are one client-side flow; the only server call is the Core API pricing the basket (`POST /v2/totals`,
-  debounced 400 ms after a change), which never blocks a tap.
+  cart are one client-side flow with two server calls, and neither blocks a tap: the Core API
+  pricing the basket (`POST /v2/totals`, debounced 400 ms after a change), and the menu check each
+  time "Seu pedido" opens (`refreshMenu`, normally a `304`; below). Nothing else calls the server
+  mid-journey.
 - The attract, closed and unavailable screens are Server Components. Client code only for the
   journey (menu, item builder, basket, checkout and the success screen with its countdown), the
   paused screen and the idle timer.
