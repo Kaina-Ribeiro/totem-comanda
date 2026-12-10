@@ -124,14 +124,17 @@ describe("lineUnits", () => {
 });
 
 describe("pickNames", () => {
-  it("names picks in order and the ingredients taken out", () => {
+  it("names picks in order, and the ingredients taken out apart", () => {
     const product = findProduct(menu, "1001")!;
     const line = { ...burger, picks: [{ groupKey: "1001/M-ING-1001", optionId: "I-TOMATO", quantity: 1 }, ...burger.picks] };
-    expect(pickNames(product, line, (name) => `sem ${name}`)).toEqual([
-      "sem Alface",
-      "2× Queijo extra",
-      "Adicionar molho",
-      "Molho barbecue",
-    ]);
+    expect(pickNames(product, line)).toEqual({
+      picks: ["2× Queijo extra", "Adicionar molho", "Molho barbecue"],
+      removed: ["Alface"],
+    });
+  });
+
+  it("lists every ingredient taken out, with no picks, in menu order", () => {
+    const product = findProduct(menu, "1001")!;
+    expect(pickNames(product, { ...burger, picks: [] })).toEqual({ picks: [], removed: ["Alface", "Tomate"] });
   });
 });

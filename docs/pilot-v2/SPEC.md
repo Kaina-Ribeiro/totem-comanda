@@ -117,7 +117,13 @@ Go Core API (partner) ── PostgreSQL
 - Decimal BRL with 2 places in every money field (`price`, `itemPrice`, `total`, `amount`, …).
 - Go computes every amount. Discounts are rounded **per line, half up, to the cent**, then summed.
 - `tax`, `taxTotal`, `itemTax`, `totalTax` are `0` in the pilot (D-9); `taxes` lists are empty.
-- The front end never adds, subtracts or multiplies prices. "From R$ X" comes from `displayPrice`.
+- Every amount charged comes from the Core API: basket lines, discount and total (`POST /v2/totals`).
+  The kiosk may add the menu's option prices only to show the price of the item being built, on the
+  item screen's add button (display only; partners, 9 Dec 2026, design
+  `docs/specs/2026-12-09-kiosk-guest-feedback-design.md`). The guest still sees the Core's total on
+  "Seu pedido" before paying.
+- "From R$ X" comes from `displayPrice`, computed by the Core API. The kiosk drops "From" when every
+  required choice costs the same (a soda whose flavours all cost R$ 7,00 shows "R$ 7,00").
 
 ### 4.3 Operation map (v1 → v2)
 
@@ -319,7 +325,7 @@ alongside it; decided in the plan), PRs squash-merged into it per `RELEASING.md`
 | Order number | Resets per business day (cutoff `businessDayCutoff`, proposal 04:00) |
 | Publish | Saving publishes; no draft |
 | Menu validation | Blocks broken links, empty groups, loops |
-| "From" price | `displayPrice` from Go, never computed in the front end |
+| "From" price | `displayPrice` from the Core API, never computed in the front end; "From" only when a required choice changes the price |
 
 ---
 

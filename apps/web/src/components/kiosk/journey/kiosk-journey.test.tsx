@@ -156,7 +156,7 @@ describe("KioskJourney (v2)", () => {
     render(<KioskJourney settings={settings} attract={attract} takeOut={false} />);
     await user().click(button(strings["attract.cta"]));
     await user().click(await screen.findByRole("button", { name: "Adicionar Hambúrguer clássico" }));
-    await user().click(button(strings["item.addToOrder"]));
+    await user().click(button(new RegExp(`^${strings["item.addToOrder"]}`)));
     expect(screen.getByRole("heading", { name: "Turbine seu hambúrguer" })).toBeTruthy();
     await user().click(button("Manter Hambúrguer clássico"));
     expect(screen.getByRole("heading", { name: strings["crossSell.title"] })).toBeTruthy();
@@ -173,7 +173,7 @@ describe("KioskJourney (v2)", () => {
     await user().click(button(strings["attract.cta"]));
     await user().click(await screen.findByRole("button", { name: `Adicionar ${burger.name}` }));
     await user().click(screen.getByText("Tomato").closest("button")!);
-    await user().click(button(strings["item.addToOrder"]));
+    await user().click(button(new RegExp(`^${strings["item.addToOrder"]}`)));
     await flush(400);
     expect(spies.priceBasket.mock.lastCall![0].items[0].specialNotes).toBe("sem Tomate");
   });
@@ -297,14 +297,8 @@ describe("KioskJourney: take-out (COM-204)", () => {
     expect(button(strings["basket.pay"])).toHaveProperty("disabled", false);
     expect(pill("menu.takeOut")).toBeTruthy();
     expect(spies.priceBasket).toHaveBeenLastCalledWith(expect.objectContaining({ orderType: "TAKE_OUT" }));
-    await user().click(button(strings["coupon.add"]));
-    for (const key of "CAFE5") await user().click(button(key));
-    await user().click(button(strings["coupon.apply"]));
-    expect(spies.applyCoupon).toHaveBeenCalledWith(expect.objectContaining({ code: "CAFE5", orderType: "TAKE_OUT" }));
-    // The coupon row comes after the lines, which have their own "Remover".
-    await user().click(screen.getAllByRole("button", { name: strings["coupon.remove"] }).at(-1)!);
-    expect(spies.removeCoupon).toHaveBeenCalledWith(expect.objectContaining({ code: "CAFE5", orderType: "TAKE_OUT" }));
-    await flush(400);
+    // No coupon row on "Seu pedido" (the shop's feedback); the sheet's own test sends the type.
+    expect(screen.queryByText(strings["coupon.row"])).toBeNull();
 
     // Checkout: no pill there, and the order goes as take-out.
     await user().click(button(strings["basket.pay"]));

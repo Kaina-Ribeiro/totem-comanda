@@ -16,6 +16,7 @@ import {
   setQuantity,
   toggleOption,
 } from "@/lib/kiosk/builder";
+import { draftPrice } from "@/lib/kiosk/display-price";
 import type { MenuGroup, MenuOption, Product } from "@/lib/kiosk/menu-graph";
 import { format, type Strings } from "@/lib/kiosk/strings";
 
@@ -25,11 +26,12 @@ import { Photo } from "./photo";
 
 /**
  * Prototype 04-Item at 1080x1920 on the v2 groups (SPEC 5.3): sizes first,
- * then groups in link order; single choices (sizes, combo main and sides) as
- * chips, extras as a checklist up to the group's max, ingredients (INGR) to
- * take out, nested groups under the option that opens them, quantity. Option
- * prices show only when > 0. The add button carries no total: the kiosk never
- * adds prices (SPEC 4.2); Go prices the basket.
+ * then groups in link order; required single choices (sizes, combo main and
+ * sides) as squares, every other group as a list (checkboxes or steppers),
+ * ingredients (INGR) to take out, nested groups under the option that opens
+ * them, quantity. Option prices show only when > 0. The add button shows the
+ * price of what is being built (`draftPrice`, display only, SPEC 4.2): "A partir
+ * de" until the required choices are made. The Core prices the basket.
  */
 export function ItemScreen({
   product,
@@ -48,6 +50,7 @@ export function ItemScreen({
 }) {
   const [draft, setDraft] = useState<Draft>(() => (editing ? lineToDraft(product, editing) : initialDraft(product)));
   const ready = canAdd(product, draft);
+  const price = draftPrice(product, draft);
 
   return (
     <div className="flex h-full flex-col bg-surface text-ink">
@@ -102,9 +105,15 @@ export function ItemScreen({
         <button
           onClick={() => onSave(draftToLine(product, draft, editing?.guid ?? crypto.randomUUID()))}
           disabled={!ready}
-          className="flex h-button flex-1 items-center justify-center rounded-full bg-accent px-[54px] text-[45px] font-bold text-on-accent transition-opacity disabled:opacity-50"
+          // Disabled, a lighter fill instead of half opacity: the price under the label stays readable.
+          className="flex h-button flex-1 flex-col items-center justify-center gap-[3px] rounded-full bg-accent px-[54px] text-on-accent transition-colors disabled:bg-wheat"
         >
-          {editing ? strings["item.updateOrder"] : strings["item.addToOrder"]}
+          <span className="text-[45px] leading-[1.1] font-bold">
+            {editing ? strings["item.updateOrder"] : strings["item.addToOrder"]}
+          </span>
+          <span className="text-[39px] leading-[1.1] font-semibold">
+            {price.from ? format(strings["menu.from"], { price: formatMoney(price.amount) }) : formatMoney(price.amount)}
+          </span>
         </button>
       </div>
     </div>
@@ -137,7 +146,8 @@ function GroupSection({
   onChange: (draft: Draft) => void;
 }) {
   const hint = groupHint(group, draft, strings);
-  const chips = isSingleChoice(group) && group.modifierType !== "INGR";
+  // Squares only for a required single choice; any other group is a list.
+  const chips = group.min === 1 && group.max === 1 && group.modifierType !== "INGR";
 
   return (
     <section className="flex flex-col gap-[27px]">
@@ -167,7 +177,7 @@ function GroupSection({
                 {!option.available ? (
                   <span className="text-[25.5px] font-semibold">{strings["item.unavailable"]}</span>
                 ) : (
-                  price && <span className="text-[25.5px] font-semibold opacity-80">{price}</span>
+                  price && <span className="text-[31px] font-bold">{price}</span>
                 )}
               </button>
             );
@@ -214,7 +224,7 @@ function OptionRow({
   const right: ReactNode = !option.available ? (
     <span className="ml-auto text-[27.5px] font-bold text-muted">{strings["item.unavailable"]}</span>
   ) : ingredient && quantity === 0 ? (
-    <span className="ml-auto text-[27.5px] font-bold text-danger">{format(strings["item.without"], { name: option.name })}</span>
+    <span className="ml-auto text-[27.5px] font-bold text-danger">{format(strings["item.without"], { name: lowerFirst(option.name) })}</span>
   ) : price ? (
     <span className="ml-auto text-[29.5px] text-muted">{price}</span>
   ) : null;
@@ -264,6 +274,9 @@ function OptionRow({
     </li>
   );
 }
+
+/** "Tomate" → "tomate", for "Sem tomate" (a brand name is lower-cased too). */
+const lowerFirst = (name: string) => name.charAt(0).toLocaleLowerCase() + name.slice(1);
 
 function CheckBox({ on }: { on: boolean }) {
   return (
