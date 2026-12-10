@@ -74,6 +74,7 @@ export function CheckoutFlow({
   journey,
   strings,
   cardAvailable,
+  removedNote,
   onRepriced,
   onPlaced,
   onBack,
@@ -85,6 +86,8 @@ export function CheckoutFlow({
   strings: Strings;
   /** False when no Point terminal is set for this kiosk (`paymentTerminalId` null). */
   cardAvailable: boolean;
+  /** Write the "sem X" note on every line (see `toOrderItems`). */
+  removedNote: boolean;
   /** Go's new totals after BASKET_CHANGED, for the journey to keep. */
   onRepriced: (result: Result<TotalsResponse>) => void;
   onPlaced: (placed: SubmitOrderResponse) => void;
@@ -105,7 +108,7 @@ export function CheckoutFlow({
   const total = currentTotals(journey)?.total ?? 0;
   const basketId = journey.basketId!;
   const orderKey = journey.checkout!.orderKey;
-  const items = () => toOrderItems(journey.menu!, journey.basket);
+  const items = () => toOrderItems(journey.menu!, journey.basket, removedNote);
   // The type is fixed since checkout opened: the order goes with the type that was charged.
   const order = () => ({ basketId, items: items(), payment: approved.current, orderType: journey.orderType });
 

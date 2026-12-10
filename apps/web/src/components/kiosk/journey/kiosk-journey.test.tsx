@@ -71,7 +71,7 @@ describe("KioskJourney (v2)", () => {
   });
 
   it("orders a pint with Pix, from the tap to the number and the invoice notice", async () => {
-    render(<KioskJourney settings={settings} attract={attract} takeOut={false} />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
     await user().click(button(strings["attract.cta"]));
     // Take-out not served: no choice screen, straight to the menu, dine-in.
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
@@ -103,7 +103,7 @@ describe("KioskJourney (v2)", () => {
   // Audit 9 Dec 2026: an open "Cancelar o pedido?" switched idle checking off,
   // so an abandoned basket waited there for the next guest.
   it("a cancel dialog left open still ends the journey when the guest walks away", async () => {
-    render(<KioskJourney settings={{ ...settings, idleMs: 2_000 }} attract={attract} takeOut={false} />);
+    render(<KioskJourney settings={{ ...settings, idleMs: 2_000 }} attract={attract} takeOut={false} removedNote />);
     await user().click(button(strings["attract.cta"]));
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
     await user().click(button("Adicionar Chope (pint)"));
@@ -119,7 +119,7 @@ describe("KioskJourney (v2)", () => {
 
   it("a paid order the Core refused sends the guest to the counter, then the kiosk starts over", async () => {
     spies.submitOrder.mockResolvedValue({ ok: false, code: "ITEM_UNAVAILABLE" });
-    render(<KioskJourney settings={settings} attract={attract} takeOut={false} />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
     await user().click(button(strings["attract.cta"]));
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
     await user().click(button("Adicionar Chope (pint)"));
@@ -145,7 +145,7 @@ describe("KioskJourney (v2)", () => {
       ok: true,
       data: { orderNonce: "n", journeyStartedTimestamp: null, menu, strings },
     });
-    render(<KioskJourney settings={settings} attract={attract} takeOut={false} />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
     await user().click(button(strings["attract.cta"]));
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
     const cell = button("Chope (pint), Indisponível") as HTMLButtonElement;
@@ -153,7 +153,7 @@ describe("KioskJourney (v2)", () => {
   });
 
   it("offers the swap sell after a burger, then the cross-sell", async () => {
-    render(<KioskJourney settings={settings} attract={attract} takeOut={false} />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
     await user().click(button(strings["attract.cta"]));
     await user().click(await screen.findByRole("button", { name: "Adicionar Hambúrguer clássico" }));
     await user().click(button(new RegExp(`^${strings["item.addToOrder"]}`)));
@@ -169,7 +169,7 @@ describe("KioskJourney (v2)", () => {
       ok: true,
       data: { orderNonce: "n", journeyStartedTimestamp: null, menu, strings, kitchenNames: { "I-TOMATO": "Tomate" } },
     });
-    render(<KioskJourney settings={settings} attract={attract} takeOut={false} />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
     await user().click(button(strings["attract.cta"]));
     await user().click(await screen.findByRole("button", { name: `Adicionar ${burger.name}` }));
     await user().click(screen.getByText("Tomato").closest("button")!);
@@ -179,7 +179,7 @@ describe("KioskJourney (v2)", () => {
   });
 
   it("records an abandoned journey with Go's last total", async () => {
-    render(<KioskJourney settings={settings} attract={attract} takeOut={false} />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
     await user().click(button(strings["attract.cta"]));
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
     await user().click(button("Adicionar Chope (pint)"));
@@ -225,7 +225,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
   });
 
   it("not served: the tap starts dine-in with no choice, and the pill does not switch", async () => {
-    render(<KioskJourney settings={settings} attract={attract} takeOut={false} />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
     await user().click(button(strings["attract.cta"]));
     expect(spies.beginJourney).toHaveBeenCalledWith("pt-BR", "DINEIN");
     expect(screen.queryByRole("heading", { name: strings["orderType.title"] })).toBeNull();
@@ -235,7 +235,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
   });
 
   it("served: the tap asks where, and the choice starts the journey for that type", async () => {
-    render(<KioskJourney settings={settings} attract={attract} takeOut />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut removedNote />);
     await user().click(button(strings["attract.cta"]));
     expect(screen.getByRole("heading", { name: strings["orderType.title"] })).toBeTruthy();
     expect(spies.beginJourney).not.toHaveBeenCalled();
@@ -246,7 +246,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
   });
 
   it("'Início' on the choice goes back to the attract screen and records nothing", async () => {
-    render(<KioskJourney settings={settings} attract={attract} takeOut />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut removedNote />);
     await user().click(button(strings["attract.cta"]));
     await user().click(button(strings["nav.home"]));
     expect(button(strings["attract.cta"])).toBeTruthy();
@@ -255,7 +255,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
   });
 
   it("a guest who walks away from the choice is sent back to the attract screen", async () => {
-    render(<KioskJourney settings={{ ...settings, idleMs: 2_000 }} attract={attract} takeOut />);
+    render(<KioskJourney settings={{ ...settings, idleMs: 2_000 }} attract={attract} takeOut removedNote />);
     await user().click(button(strings["attract.cta"]));
     await flush(3_000);
     expect(screen.getByText(strings["idle.title"])).toBeTruthy();
@@ -265,7 +265,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
   });
 
   it("sends the type on every call, and the pill switches it with the menu reloading", async () => {
-    render(<KioskJourney settings={settings} attract={attract} takeOut />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut removedNote />);
     await user().click(button(strings["attract.cta"]));
     await choose("orderType.takeOut");
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
@@ -311,7 +311,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
 
   it("a switch that cannot load keeps the type and the menu", async () => {
     spies.switchLanguage.mockResolvedValue({ ok: false, code: "CORE_UNAVAILABLE" });
-    render(<KioskJourney settings={settings} attract={attract} takeOut />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut removedNote />);
     await user().click(button(strings["attract.cta"]));
     await choose("orderType.dineIn");
     await user().click(await screen.findByRole("button", { name: "Bebidas" }));
@@ -331,7 +331,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
   });
 
   it("a double tap on the attract screen does not pick a type with its second tap", async () => {
-    render(<KioskJourney settings={settings} attract={attract} takeOut />);
+    render(<KioskJourney settings={settings} attract={attract} takeOut removedNote />);
     await user().click(button(strings["attract.cta"]));
     await user().click(button(strings["orderType.takeOut"]));
     expect(spies.beginJourney).not.toHaveBeenCalled();

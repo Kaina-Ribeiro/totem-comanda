@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  hasOptionKinds,
   kitchenLines,
   type KitchenOrder,
+  lineSummary,
   orderLabel,
   readyAt,
   tableLabel,
@@ -83,6 +85,64 @@ describe("kitchenLines", () => {
   it("names a line by its id when Go sent no name", () => {
     const [plain] = kitchenLines(order([{ id: "3001", quantity: 1 }]));
     expect(plain).toMatchObject({ name: "3001", options: [], choices: [] });
+  });
+});
+
+describe("option kinds (contract 2.4.0)", () => {
+  const kind = (m: Line, modifierType: Line["modifierType"]): Line => ({ ...m, modifierType });
+  // Design 2026-12-10-com-sem-modifiers 5.4: the pizza with extras and two ingredients taken out.
+  const pizza = (): Line => ({
+    ...line("P", "Pizza (queijo, tomate e orégano)", [
+      kind(mod("TRAD", "Tradicional (22x9cm)"), "SIZE"),
+      kind(mod("TOM", "Tomate"), "INGR"),
+      kind(mod("AZE", "Azeitona"), "INGM"),
+      kind(mod("MIL", "Milho", 2), "INGM"),
+    ]),
+    removed: [
+      { id: "MUS", name: "Mussarela" },
+      { id: "ORE", name: "Orégano" },
+    ],
+  });
+
+  it("splits choices, Com: and Sem:, and hides the ingredients kept", () => {
+    const [l] = kitchenLines(order([pizza()]));
+    expect(l.options).toEqual(["Tradicional (22x9cm)"]);
+    expect(l.extras).toEqual(["Azeitona", "2× Milho"]);
+    expect(l.removed).toEqual(["Mussarela", "Orégano"]);
+    // "Acabou" still offers every option, the kept ingredient included.
+    expect(l.choices.map((c) => c.id)).toEqual(["TRAD", "TOM", "AZE", "MIL"]);
+    expect(lineSummary(l)).toBe("Tradicional (22x9cm) · Com: Azeitona, 2× Milho · Sem: Mussarela, Orégano");
+  });
+
+  it("puts nested extras under Com: and nested removals under the product's Sem:", () => {
+    const meal = line("M", "Combo", [
+      { ...kind(mod("B", "X-Salada", 1, [kind(mod("OVO", "Ovo"), "INGM")]), "MODI"), removed: [{ id: "ALF", name: "Alface" }] },
+    ]);
+    const [l] = kitchenLines(order([meal]));
+    expect(l).toMatchObject({ options: ["X-Salada"], extras: ["Ovo"], removed: ["Alface"] });
+  });
+
+  it("reads a line whose options were all taken out by its removed alone", () => {
+    const bare = { ...line("P", "Pizza"), removed: [{ id: "MUS", name: "Mussarela" }] };
+    expect(hasOptionKinds(bare)).toBe(true);
+    expect(kitchenLines(order([bare]))[0]).toMatchObject({ options: [], extras: [], removed: ["Mussarela"] });
+  });
+
+  it("shows an order priced before 2.4.0 as before: every option, and the note", () => {
+    const old = line("P", "Pizza", [mod("TRAD", "Tradicional"), mod("TOM", "Tomate"), mod("AZE", "Azeitona")], "sem Mussarela");
+    expect(hasOptionKinds(old)).toBe(false);
+    const [l] = kitchenLines(order([old]));
+    expect(l).toMatchObject({ options: ["Tradicional", "Tomate", "Azeitona"], extras: [], removed: [], note: "sem Mussarela" });
+  });
+
+  it("keeps a plain line and one with an ingredient taken out apart", () => {
+    const plain = line("P", "Pizza", [kind(mod("MUS", "Mussarela"), "INGR"), kind(mod("TOM", "Tomate"), "INGR")]);
+    const without = { ...line("P", "Pizza", [kind(mod("TOM", "Tomate"), "INGR")]), removed: [{ id: "MUS", name: "Mussarela" }] };
+    const lines = kitchenLines(order([plain, without, plain]));
+    expect(lines.map((l) => [l.quantity, l.removed])).toEqual([
+      [2, []],
+      [1, ["Mussarela"]],
+    ]);
   });
 });
 

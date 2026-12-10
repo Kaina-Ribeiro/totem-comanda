@@ -27,6 +27,12 @@ export const FEATURES = [
    * dine-in, and the back office hides the take-out prices and the report's take-out line.
    */
   "take-out",
+  /**
+   * Option kinds on priced lines (contract 2.4.0): `CheckItem.modifierType` and
+   * `CheckItem.removed`. While listed the kiosk keeps writing "sem X" in `specialNotes`,
+   * since the kitchen learns the removals only from it. The kitchen itself has no gate.
+   */
+  "option-kinds",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

@@ -5,6 +5,8 @@ import { useState } from "react";
 import { findByNumber } from "@/lib/kitchen/collected";
 import { kitchenLines, type KitchenOrder, updatedAt } from "@/lib/kitchen/order";
 
+import { LineDetail } from "./line-detail";
+
 const clock = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
@@ -124,9 +126,7 @@ export function CollectedView({
                       <span className="text-[30px] leading-[1.15] font-bold">
                         {line.quantity}× {line.name}
                       </span>
-                      {line.options.length > 0 && (
-                        <span className="text-[23px] text-muted">{line.options.join(" · ")}</span>
-                      )}
+                      <LineDetail line={line} showNote={false} />
                     </li>
                   ))}
                 </ul>

@@ -74,10 +74,13 @@ export function KioskJourney({
   settings,
   attract,
   takeOut,
+  removedNote,
 }: {
   settings: KioskSettings;
   attract: Record<Language, ReactNode>;
   takeOut: boolean;
+  /** Write the "sem X" note on every line (`option-kinds` unserved, see `toOrderItems`). */
+  removedNote: boolean;
 }) {
   const router = useRouter();
   const [journey, dispatch] = useReducer(journeyReducer, settings.defaultLanguage, initialJourney);
@@ -115,7 +118,7 @@ export function KioskJourney({
     let live = true;
     const { menu, basket, basketId, orderType } = journey;
     const timer = setTimeout(() => {
-      priceBasket({ basketId, items: toOrderItems(menu, basket), language, orderType })
+      priceBasket({ basketId, items: toOrderItems(menu, basket, removedNote), language, orderType })
         .catch(() => ({ ok: false as const, code: "CORE_UNAVAILABLE" as const }))
         .then((result) => {
           if (!live) return;
@@ -253,7 +256,7 @@ export function KioskJourney({
   async function dropCoupon() {
     const { basketId, coupon, menu, basket, orderType } = journey;
     if (basketId && coupon && menu) {
-      const items = toOrderItems(menu, basket);
+      const items = toOrderItems(menu, basket, removedNote);
       const removed = await removeCoupon({ basketId, items, code: coupon, orderType }).catch(() => null);
       if (!removed?.ok) return;
     }
@@ -328,7 +331,7 @@ export function KioskJourney({
         <CouponSheet
           current={journey.coupon}
           basketId={journey.basketId}
-          items={toOrderItems(journey.menu, journey.basket)}
+          items={toOrderItems(journey.menu, journey.basket, removedNote)}
           language={language}
           orderType={journey.orderType}
           strings={strings}
@@ -479,6 +482,7 @@ export function KioskJourney({
             journey={journey}
             strings={strings}
             cardAvailable={settings.cardAvailable}
+            removedNote={removedNote}
             onRepriced={(result) => dispatch({ type: "priced", key, result })}
             onPlaced={(placed) => dispatch({ type: "placed", placed })}
             onBack={() => dispatch({ type: "openBasket" })}

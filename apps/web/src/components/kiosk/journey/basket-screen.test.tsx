@@ -149,3 +149,60 @@ describe("BasketScreen: the shop's feedback (9 Dec 2026)", () => {
     expect([...summary().querySelectorAll("ul li")].map((li) => li.textContent)).toEqual(["- Alface"]);
   });
 });
+
+describe("BasketScreen: Com: and Sem: (design 2026-12-10-com-sem-modifiers, 5.1)", () => {
+  /** The reference burger with its extras group marked INGM, as Casa do Pastel's "Adicionais" on itodev. */
+  function withExtrasAsIngm(journey: Journey): Journey {
+    const menu = journey.menu!;
+    const burger = menu.products["1001"];
+    const groups = burger.groups.map((g) => (g.key === "1001/M-EXTRAS" ? { ...g, modifierType: "INGM" as const } : g));
+    return { ...journey, menu: { ...menu, products: { ...menu.products, "1001": { ...burger, groups } } } };
+  }
+  const extras = {
+    ...line("1001"),
+    picks: [
+      { groupKey: "1001/M-EXTRAS", optionId: "X-CHEESE", quantity: 2 },
+      { groupKey: "1001/M-EXTRAS", optionId: "X-SAUCE", quantity: 1 },
+      { groupKey: "1001/M-EXTRAS/X-SAUCE/M-SAUCE", optionId: "S-BBQ", quantity: 1 },
+    ],
+  };
+  const atBasket = () => withExtrasAsIngm(journeyAt({ type: "addLine", line: extras }, { type: "openBasket" }));
+  const summary = () => screen.getByText("Hambúrguer clássico").closest("li")!;
+  const extraRows = () =>
+    [...summary().querySelectorAll("ul.grid li")].map((li) => [...li.children].map((c) => c.textContent));
+
+  it("lists each extra with the Core's price for one unit, R$ 0,00 included", () => {
+    const journey = atBasket();
+    const priced = journeyReducer(
+      journey,
+      pricedAt(journey, 11.5, {
+        orderItems: [
+          {
+            id: "1001",
+            quantity: 1,
+            total: 11.5,
+            modifiers: [
+              { id: "X-CHEESE", quantity: 2, total: 3 },
+              { id: "X-SAUCE", quantity: 1, total: 0, modifiers: [{ id: "S-BBQ", quantity: 1, total: 0 }] },
+            ],
+          },
+        ],
+      }),
+    );
+    renderBasket(priced);
+    const text = summary().textContent!;
+    expect(text).toContain("Molho barbecue");
+    expect(text).toContain("Com:");
+    expect(text).toContain("Sem:");
+    expect(extraRows()).toEqual([
+      ["+ 2× Queijo extra", "R$\u00a03,00"],
+      ["+ Adicionar molho", "R$\u00a00,00"],
+    ]);
+  });
+
+  it("keeps the extras' prices hidden until the Core prices the basket", () => {
+    renderBasket(atBasket());
+    const prices = [...summary().querySelectorAll("ul.grid li > span:last-child")];
+    expect(prices.map((el) => el.className.includes("opacity-0"))).toEqual([true, true]);
+  });
+});

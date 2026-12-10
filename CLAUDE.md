@@ -170,8 +170,8 @@ npm run mock:orders -- 2 --take-out     # 2 paid take-out (TAKE_OUT) kiosk order
 npm run mock:smoke                      # with the mock running: every operation through Prism
 # The kitchen reads order lines through src/lib/kitchen/order.ts (one line per unit merged). The
 # Core API prices the basket (POST /v2/totals) after every change; draftPrice is display only.
-# An ingredient taken out is not on the order: the kiosk tells the kitchen in specialNotes
-# ("sem Tomate", always pt-BR, built in toOrderItems), so every call that sends the basket carries it.
+# Ingredients kept are sent; one taken out comes back in CheckItem.removed (contract 2.4.0). While
+# CORE_UNSERVED lists option-kinds the kiosk also writes "sem Tomate" in specialNotes (toOrderItems).
 # Ports taken by another worktree? MOCK_PORT and PRISM_PORT move the mock (then set CORE_API_URL
 # and MOCK_CONTROL_URL to match).
 

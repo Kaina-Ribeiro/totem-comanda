@@ -54,9 +54,10 @@ export async function KioskDeviceGate() {
   if (gateOf(config) === "open") await warmMenuPhotos(config.store.defaultLanguage);
   // Read per request, after the config call (cookies): the build has no CORE_UNSERVED.
   const takeOut = isServed("take-out");
+  const removedNote = !isServed("option-kinds");
   return (
     <>
-      <KioskGate config={config} takeOut={takeOut} />
+      <KioskGate config={config} takeOut={takeOut} removedNote={removedNote} />
       <DeviceReporter state={gateOf(config)} />
     </>
   );
@@ -67,12 +68,21 @@ export async function KioskDeviceGate() {
  * Live), all from the v2 config. Gate screens re-check the config; the journey
  * re-checks only while on attract, so a guest mid-order is never cut off.
  * `takeOut`: the Core API serves take-out (`CORE_UNSERVED` does not list it).
+ * `removedNote`: the kiosk writes "sem X" for the kitchen (`option-kinds` is listed).
  */
-export function KioskGate({ config, takeOut }: { config: KioskConfig; takeOut: boolean }) {
+export function KioskGate({
+  config,
+  takeOut,
+  removedNote,
+}: {
+  config: KioskConfig;
+  takeOut: boolean;
+  removedNote: boolean;
+}) {
   const state = gateOf(config);
   return (
     <>
-      <GateScreen config={config} takeOut={takeOut} />
+      <GateScreen config={config} takeOut={takeOut} removedNote={removedNote} />
       {state !== "open" && <AutoRefresh everyMs={GATE_RECHECK_MS} />}
     </>
   );
@@ -94,7 +104,15 @@ export function kioskSettings(config: KioskConfig): KioskSettings {
   };
 }
 
-function GateScreen({ config, takeOut }: { config: KioskConfig; takeOut: boolean }) {
+function GateScreen({
+  config,
+  takeOut,
+  removedNote,
+}: {
+  config: KioskConfig;
+  takeOut: boolean;
+  removedNote: boolean;
+}) {
   const { store } = config;
   const brand = store.locationName;
 
@@ -137,6 +155,7 @@ function GateScreen({ config, takeOut }: { config: KioskConfig; takeOut: boolean
         <KioskJourney
           settings={kioskSettings(config)}
           takeOut={takeOut}
+          removedNote={removedNote}
           attract={{
             "pt-BR": <AttractScreen brand={brand} logo={store.logo ?? null} attract={store.attract} language="pt-BR" />,
             en: <AttractScreen brand={brand} logo={store.logo ?? null} attract={store.attract} language="en" />,
