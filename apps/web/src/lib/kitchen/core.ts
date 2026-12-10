@@ -3,9 +3,10 @@ import "server-only";
 import { coreApi, coreApiUrl, problemCode } from "@/lib/core/client";
 import type { components } from "@/lib/core-api";
 import { type DeviceConfig, requireDeviceKind } from "@/lib/device/config";
-import { deviceCall, failure, type Result, success } from "@/lib/kiosk/core";
+import { deviceCall, failure, loadActiveMenu, type Result, success } from "@/lib/kiosk/core";
 
 import type { KitchenOrder } from "./order";
+import { unavailableIds } from "./unavailable";
 
 // The kitchen's way to the Core API (pilot, COM-148). The device token comes from
 // the shared device session (lib/device/session.ts).
@@ -50,6 +51,21 @@ export function listKitchenOrders(
  */
 export function kitchenStreamUrl(): string {
   return `${process.env.CORE_STREAM_URL ?? coreApiUrl()}/v2/kitchen/stream`;
+}
+
+/**
+ * The ids of the products and options unavailable right now, for "Indisponível"
+ * on the order lines (COM-100). Read from the active menu, which every device may
+ * load (contract `deviceAuth`); its ETag makes an unchanged menu a 304.
+ */
+export async function listUnavailable(): Promise<Result<string[]>> {
+  try {
+    await requireDeviceKind("KITCHEN");
+  } catch (error) {
+    return failure(error);
+  }
+  const menu = await loadActiveMenu("pt-BR");
+  return menu.ok ? success(unavailableIds(menu.data)) : menu;
 }
 
 /** The store's pace (Normal, Movimentado, Pausado), as the kitchen sees it. */
