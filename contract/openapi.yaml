@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Comanda Core API
-  version: 2.3.0
+  version: 2.4.0
   license:
     name: Proprietary
   description: |
@@ -355,6 +355,11 @@ paths:
         (`POST /v2/payments`). An
         option's group is found among the groups its parent links (an option is linked from
         at most one group of the same parent). Lines in `orderItems` are named in `language`.
+
+        Ingredients (2.4.0): a default ingredient the guest keeps is sent as an option line
+        with its quantity, and one left out was taken out (see `OrderItem`). Each option line
+        in `orderItems` carries its group's `modifierType`, and each line lists the
+        ingredients taken out in `removed` (see `CheckItem`).
       x-phase: 2
       security:
         - deviceAuth: []
@@ -375,6 +380,12 @@ paths:
                   uniqueId: 1
                   specialNotes: Cortar ao meio, por favor
                   modifiers:
+                    - id: I-LETTUCE
+                      quantity: 1
+                      uniqueId: 7
+                      parentId: 1
+                      position: 1
+                      modifierType: INGR
                     - id: X-CHEESE
                       quantity: 2
                       uniqueId: 2
@@ -426,7 +437,20 @@ paths:
                     taxTotal: 0
                     total: 11.5
                     specialNotes: Cortar ao meio, por favor
+                    removed:
+                      - id: I-TOMATO
+                        name: Tomate
                     modifiers:
+                      - id: I-LETTUCE
+                        name: Alface
+                        quantity: 1
+                        price: 0
+                        netTotal: 0
+                        taxTotal: 0
+                        total: 0
+                        modifierType: INGR
+                        modifiers: []
+                        taxes: []
                       - id: X-CHEESE
                         name: Queijo extra
                         quantity: 2
@@ -434,6 +458,7 @@ paths:
                         netTotal: 2
                         taxTotal: 0
                         total: 2
+                        modifierType: MODI
                         modifiers: []
                         taxes: []
                       - id: X-SAUCE
@@ -443,6 +468,7 @@ paths:
                         netTotal: 0
                         taxTotal: 0
                         total: 0
+                        modifierType: MODI
                         modifiers:
                           - id: S-BBQ
                             name: Molho barbecue
@@ -451,6 +477,7 @@ paths:
                             netTotal: 0
                             taxTotal: 0
                             total: 0
+                            modifierType: MODI
                             modifiers: []
                             taxes: []
                         taxes: []
@@ -470,6 +497,7 @@ paths:
                         netTotal: 3.2
                         taxTotal: 0
                         total: 3.2
+                        modifierType: SIZE
                         modifiers: []
                         taxes: []
                     taxes: []
@@ -776,7 +804,8 @@ paths:
         - Go assigns `number` (the order id in this API) and `customerCheckNumber` (the short
           number on the success screen, a sequence per business day from
           `businessDayCutoff`), sets `status: PAID`, records the lines in pt-BR (the kitchen's
-          language) and notifies the kitchen (`order.paid`).
+          language), with `modifierType` and `removed` as on `POST /v2/totals` (2.4.0), and
+          notifies the kitchen (`order.paid`).
         - `invoiceCpfCnpj` is ignored in the pilot (no NFC-e).
       x-phase: 2
       security:
@@ -873,7 +902,8 @@ paths:
         `open` (default): PLACED, PAID, PREPARING and READY orders, oldest `placedAt` first.
         `collected`: COLLECTED orders of the current business day, newest change first, so
         the kitchen can find one and move it back to READY. Lines are `orderItems`
-        (`CheckItem` with nested `modifiers`), in pt-BR.
+        (`CheckItem` with nested `modifiers`), in pt-BR, with `modifierType` and `removed`
+        (2.4.0) on orders priced since then.
       x-phase: 4
       security:
         - deviceAuth: []
@@ -3521,7 +3551,10 @@ components:
               nullable: true
     ModifierType:
       type: string
-      description: MODELS 5.13. `SIZE` groups are shown first; `INGR` options start selected and can be removed.
+      description: |
+        MODELS 5.13. `SIZE` groups are shown first; `INGR` options start selected and can be
+        removed; `INGM` options are extras the guest adds (the back office's "Ingredientes
+        extras", shown under "Com:" since 2.4.0, see `CheckItem`).
       enum: [MODI, SIZE, INGR, SURC, INGM]
     PosEntityImage:
       description: 'MODELS 5.15, `IMAGE`. A leaf (`links: []`).'
@@ -4130,6 +4163,12 @@ components:
         one product line per unit (`quantity: 1`). Comanda difference: the price fields are
         optional on requests (MODELS marks `itemPrice` required) because the kiosk sends ids
         only; Go ignores any price or total a client sends.
+
+        Ingredients (written down in 2.4.0; the kiosk already did this): an option of an
+        `INGR` group with `defaultQuantity > 0` that the guest keeps is sent as an option line
+        with its quantity; one that is not sent was taken out. Go lists the ones taken out in
+        the priced line's `CheckItem.removed`, so clients do not write "sem X" for them in
+        `specialNotes`.
       required: [id, quantity, uniqueId]
       properties:
         id:
@@ -4207,7 +4246,10 @@ components:
           type: string
           nullable: true
           maxLength: 140
-          description: The guest's note for this line (the kiosk's item note).
+          description: |
+            The guest's or the waiter's free note for this line. Ingredients taken out do not
+            go here: Go returns them in `CheckItem.removed` (2.4.0). Before 2.4.0 the clients
+            wrote them here as "sem X"; with a Core API older than 2.4.0 they still do.
         modifierType:
           $ref: '#/components/schemas/ModifierType'
         uniqueId:
@@ -4522,6 +4564,22 @@ components:
         MODELS 9.1. One priced line. A product line's `total` includes its options; option lines
         in `modifiers` carry their own share for display. Lines are named in `language` on totals
         and in pt-BR on orders.
+
+        Option kinds (2.4.0): `modifierType` and `removed` are on every response that carries
+        `CheckItem` (totals, orders, the kitchen list and status changes, and the waiter
+        contract's table lines). Every screen and the order paper show a product line in three
+        parts, at any depth of `modifiers`:
+        - the choices: option lines with `modifierType` `SIZE`, `MODI`, `SURC` or none;
+        - "Com:": option lines with `INGM` ("2× Bacon" when `quantity` > 1);
+        - "Sem:": every `removed` entry of the line and of its option lines.
+        An `INGR` option line is an ingredient the guest kept and is not shown.
+
+        An order keeps the lines it was priced with, so an order priced before 2.4.0 (also one
+        placed after it from a payment session created before it) has neither field. A client
+        treats a line as older when no option line has `modifierType` and no line at any depth
+        has a non-empty `removed` (checking `removed` too keeps a product whose ingredients were
+        all taken out, with no option line left, from reading as older), and shows it as before:
+        every option in one list, plus `specialNotes`, which then still holds "sem X".
       required: [id, quantity]
       properties:
         id:
@@ -4550,7 +4608,40 @@ components:
           type: string
           nullable: true
           x-comanda: true
-          description: The guest's note for this line, shown in the kitchen.
+          description: |
+            The guest's or the waiter's note for this line, shown in the kitchen. Since 2.4.0
+            it holds no "sem X" (see `removed`), except on lines priced by an older Core API.
+        modifierType:
+          allOf:
+            - $ref: '#/components/schemas/ModifierType'
+          x-comanda: true
+          description: |
+            Option lines only (2.4.0): the type of the group the option was picked from, `SIZE`
+            for a size of a `SIZED_ITEM`. Absent when the group has no type, and on product
+            lines.
+        removed:
+          type: array
+          x-comanda: true
+          description: |
+            The default ingredients taken out of this line (2.4.0). On a line whose entity
+            links `INGR` groups (a product, or an option with nested ingredient groups): every
+            option of those groups with `defaultQuantity > 0` that the line did not pick, an
+            unavailable one included, in menu order (group order, then option order). Named
+            like the line: in `language` on totals, in pt-BR on orders. Absent or `[]` when
+            nothing was taken out.
+          items:
+            $ref: '#/components/schemas/RemovedIngredient'
+    RemovedIngredient:
+      type: object
+      x-comanda: true
+      description: A default ingredient taken out of a line (2.4.0), in `CheckItem.removed`.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          description: The menu entity id of the ingredient option.
+        name:
+          type: string
     ResponseDiscount:
       type: object
       description: MODELS 9.2 (`IDiscount`), a discount in responses. A coupon has `id` = its code.
