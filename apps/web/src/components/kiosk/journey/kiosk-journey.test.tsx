@@ -14,6 +14,7 @@ import { placed, session, strings, totals } from "./test-journey";
 const spies = vi.hoisted(() => ({
   beginJourney: vi.fn(),
   switchLanguage: vi.fn(),
+  refreshMenu: vi.fn(),
   priceBasket: vi.fn(),
   applyCoupon: vi.fn(),
   removeCoupon: vi.fn(),
@@ -53,9 +54,11 @@ describe("KioskJourney (v2)", () => {
         orderNonce: "00000000-0000-4000-8000-000000000001",
         journeyStartedTimestamp: "2026-11-10T12:00:00Z",
         menu: guestMenu(now(), "pt-BR"),
+        menuEtag: '"menu-1"',
         strings,
       },
     });
+    spies.refreshMenu.mockResolvedValue({ ok: true, data: { changed: false } });
     spies.priceBasket.mockResolvedValue({
       ok: true,
       data: totals(5.2, { orderItems: [{ id: "2010", name: "Chope (pint)", quantity: 1, total: 5.2 }] }),
@@ -208,6 +211,7 @@ describe("KioskJourney: take-out (COM-204)", () => {
       data: { orderNonce: "n-1", journeyStartedTimestamp: null, menu: guestMenu(now(), "pt-BR"), strings },
     });
     spies.switchLanguage.mockResolvedValue(reloaded());
+    spies.refreshMenu.mockResolvedValue({ ok: true, data: { changed: false } });
     spies.priceBasket.mockResolvedValue({
       ok: true,
       data: totals(5.2, { orderItems: [{ id: "2010", name: "Chope (pint)", quantity: 1, total: 5.2 }] }),
@@ -338,5 +342,171 @@ describe("KioskJourney: take-out (COM-204)", () => {
     expect(screen.getByRole("heading", { name: strings["orderType.title"] })).toBeTruthy();
     await choose("orderType.takeOut");
     expect(spies.beginJourney).toHaveBeenCalledWith("pt-BR", "TAKE_OUT");
+  });
+});
+
+describe("KioskJourney: the menu changes mid-order (COM-209)", () => {
+  type Menu = NonNullable<ReturnType<typeof guestMenu>>;
+  type Entity = Menu["entities"][number];
+  /** The pt-BR menu with the pint changed, and more entities. */
+  const withPint = (change: (pint: Entity) => Entity, more: Entity[] = []): Menu => {
+    const menu = guestMenu(now(), "pt-BR")!;
+    const entities = menu.entities.map((e) => (e.id === "2010" && e.type === "ITEM" ? change(e) : e));
+    return { ...menu, entities: [...entities, ...more] };
+  };
+  const pricier = () => withPint((pint) => ("price" in pint ? { ...pint, price: pint.price + 1 } : pint));
+  // The pint now asks for ice: a required choice with no default, like the caldo's "Gelo" on 10 Dec.
+  const withIce = () =>
+    withPint((pint) => ({ ...pint, links: [...pint.links, { type: "MODIFIERS", id: "G-ICE" }] }), [
+      { id: "G-ICE", type: "MODIFIERS", name: "Gelo", min: 1, max: 1, links: [{ type: "ITEM", id: "ICE" }, { type: "ITEM", id: "NO-ICE" }] },
+      { id: "ICE", type: "ITEM", name: "Com gelo", price: 0, available: true, links: [] },
+      { id: "NO-ICE", type: "ITEM", name: "Sem gelo", price: 0, available: true, links: [] },
+    ] as Entity[]);
+  const changedTo = (menu: Menu) => ({ ok: true, data: { changed: true, menu, kitchenNames: {}, etag: '"menu-2"' } });
+  const pintAt = (total: number) => ({
+    ok: true,
+    data: totals(total, { orderItems: [{ id: "2010", name: "Chope (pint)", quantity: 1, total }] }),
+  });
+  const refused = { ok: false, code: "VALIDATION_FAILED" };
+  const pay = () => button(strings["basket.pay"]) as HTMLButtonElement;
+
+  /** A pint added on the menu (priced there), "Seu pedido" not open yet. */
+  async function addPint() {
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
+    await user().click(button(strings["attract.cta"]));
+    await user().click(await screen.findByRole("button", { name: "Bebidas" }));
+    await user().click(button("Adicionar Chope (pint)"));
+    await flush(400);
+  }
+  async function openBasket() {
+    await user().click(button(/Ver meu pedido/));
+    await flush();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.resetAllMocks();
+    applyScenario("afternoon");
+    spies.beginJourney.mockResolvedValue({
+      ok: true,
+      data: { orderNonce: "n-1", journeyStartedTimestamp: null, menu: guestMenu(now(), "pt-BR"), menuEtag: '"menu-1"', strings },
+    });
+    spies.refreshMenu.mockResolvedValue({ ok: true, data: { changed: false } });
+    spies.priceBasket.mockResolvedValue(pintAt(5.2));
+    spies.recordJourneyEvent.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("'Seu pedido' asks whether the menu changed; unchanged, nothing moves and no extra totals call", async () => {
+    await addPint();
+    expect(spies.priceBasket).toHaveBeenCalledTimes(1);
+    await openBasket();
+    expect(spies.refreshMenu).toHaveBeenCalledWith({ language: "pt-BR", orderType: "DINEIN", etag: '"menu-1"' });
+    await flush(400);
+    expect(spies.priceBasket).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(strings["basket.menuChanged"])).toBeNull();
+    await user().click(pay());
+    expect(button(/^Pix/)).toBeTruthy();
+  });
+
+  it("asks again on every opening, not on the menu", async () => {
+    await addPint();
+    expect(spies.refreshMenu).not.toHaveBeenCalled();
+    await openBasket();
+    await user().click(button(strings["basket.more"]));
+    await openBasket();
+    expect(spies.refreshMenu).toHaveBeenCalledTimes(2);
+  });
+
+  it("a changed menu: the message, 'Mudou' on the line, and the basket priced again on the new menu", async () => {
+    spies.refreshMenu.mockResolvedValueOnce(changedTo(pricier()));
+    await addPint();
+    spies.priceBasket.mockResolvedValue(pintAt(6.2));
+    await openBasket();
+    expect(screen.getByText(strings["basket.menuChanged"])).toBeTruthy();
+    expect(screen.getByText(strings["basket.lineChanged"])).toBeTruthy();
+    await flush(400);
+    expect(spies.priceBasket).toHaveBeenCalledTimes(2);
+    expect(screen.getAllByText(/R\$\s*6,20/).length).toBeGreaterThan(0);
+    // The next check is for the new menu.
+    await user().click(button(strings["basket.more"]));
+    await openBasket();
+    expect(spies.refreshMenu).toHaveBeenLastCalledWith({ language: "pt-BR", orderType: "DINEIN", etag: '"menu-2"' });
+  });
+
+  it("a check that fails changes nothing, and the guest pays as before", async () => {
+    spies.refreshMenu.mockResolvedValueOnce({ ok: false, code: "CORE_UNAVAILABLE" });
+    await addPint();
+    await openBasket();
+    expect(screen.queryByText(strings["basket.menuChanged"])).toBeNull();
+    await user().click(pay());
+    expect(button(/^Pix/)).toBeTruthy();
+  });
+
+  it("a tap on pay during a slow check waits for it, and goes on when it gives up", async () => {
+    spies.refreshMenu.mockReturnValueOnce(new Promise(() => {}));
+    await addPint();
+    await openBasket();
+    await user().click(pay());
+    expect(pay().getAttribute("aria-busy")).toBe("true");
+    await flush(3_000);
+    expect(button(/^Pix/)).toBeTruthy();
+  });
+
+  it("10 Dec: a basket refused on 'Seu pedido' checks the menu, fits the line and is priced again", async () => {
+    spies.priceBasket.mockResolvedValueOnce(refused).mockResolvedValueOnce(refused).mockResolvedValue(pintAt(6.2));
+    await addPint();
+    // Refused on the menu screen: no check there.
+    expect(spies.refreshMenu).not.toHaveBeenCalled();
+    await openBasket();
+    expect(screen.getByText(strings["basket.error"])).toBeTruthy();
+    spies.refreshMenu.mockResolvedValueOnce(changedTo(pricier()));
+    await user().click(button(strings["basket.retry"]));
+    await flush(400);
+    await flush();
+    expect(spies.refreshMenu).toHaveBeenCalledTimes(2);
+    await flush(400);
+    expect(screen.queryByText(strings["basket.error"])).toBeNull();
+    expect(screen.getByText(strings["basket.menuChanged"])).toBeTruthy();
+    expect(pay().disabled).toBe(false);
+  });
+
+  it("a basket refused with the menu unchanged shows today's error, and checks only once", async () => {
+    spies.priceBasket.mockResolvedValue(refused);
+    await addPint();
+    await openBasket();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await user().click(button(strings["basket.retry"]));
+      await flush(400);
+      await flush();
+    }
+    // The opening's check, then one for the refused basket: no loop.
+    expect(spies.refreshMenu).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(strings["basket.error"])).toBeTruthy();
+  });
+
+  it("a line that needs a new choice: 'Escolha: Gelo', no total and no paying until the guest makes it", async () => {
+    spies.refreshMenu.mockResolvedValueOnce(changedTo(withIce()));
+    await addPint();
+    await openBasket();
+    await flush(400);
+    expect(screen.getByText("Escolha: Gelo")).toBeTruthy();
+    expect(screen.getByText(strings["basket.menuChanged"])).toBeTruthy();
+    expect(pay().disabled).toBe(true);
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(spies.priceBasket).toHaveBeenCalledTimes(1);
+
+    await user().click(button(strings["basket.edit"]));
+    await user().click(button(/Com gelo/));
+    await user().click(button(new RegExp(strings["item.updateOrder"])));
+    await flush();
+    await flush(400);
+    expect(screen.queryByText("Escolha: Gelo")).toBeNull();
+    expect(screen.queryByText(strings["basket.menuChanged"])).toBeNull();
+    expect(spies.priceBasket).toHaveBeenCalledTimes(2);
+    expect(pay().disabled).toBe(false);
   });
 });

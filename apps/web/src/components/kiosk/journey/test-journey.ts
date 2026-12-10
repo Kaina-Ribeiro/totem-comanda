@@ -49,6 +49,9 @@ export const line = (productId: string, quantity = 1, guid = `line-${productId}`
   picks: [],
 });
 
+/** The ETag of the menu a test journey starts on. */
+export const MENU_ETAG = '"menu-1"';
+
 /** A journey started in pt-BR on the reference menu, with `actions` applied after the start. */
 export function journeyAt(...actions: JourneyAction[]): Journey {
   const started = [
@@ -58,6 +61,7 @@ export function journeyAt(...actions: JourneyAction[]): Journey {
       orderNonce: "00000000-0000-4000-8000-000000000001",
       journeyStartedTimestamp: "2026-11-10T12:00:00Z",
       menu,
+      menuEtag: MENU_ETAG,
       strings,
     },
   ] satisfies JourneyAction[];

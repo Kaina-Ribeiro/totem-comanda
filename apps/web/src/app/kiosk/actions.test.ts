@@ -60,6 +60,7 @@ const session = {
 const calls: Record<string, () => Promise<unknown>> = {
   beginJourney: () => actions.beginJourney("pt-BR"),
   switchLanguage: () => actions.switchLanguage("en"),
+  refreshMenu: () => actions.refreshMenu({ language: "pt-BR", etag: '"m1"' }),
   priceBasket: () => actions.priceBasket({ basketId: null, items, language: "pt-BR" }),
   applyCoupon: () => actions.applyCoupon({ basketId: "B-1", items, code: "bemvindo10", language: "pt-BR" }),
   removeCoupon: () => actions.removeCoupon({ basketId: "B-1", items, code: "BEMVINDO10" }),
@@ -126,6 +127,64 @@ describe("kiosk Server Actions (v2)", () => {
     it("never stop a journey when they cannot load", async () => {
       answerMenus(() => answer(500, undefined, { code: "INTERNAL" }));
       expect(await actions.beginJourney("en")).toMatchObject({ ok: true, data: { kitchenNames: {} } });
+    });
+  });
+
+  describe("menu check (refreshMenu, COM-209)", () => {
+    const menuOf = (id: string) => ({ menuId: id, validUntil: null, root: [], badges: [], entities: [] });
+    let current = '"m1"';
+    const menuCalls = () => core.GET.mock.calls.filter(([path]) => path === "/v2/menus/active");
+    beforeEach(() => {
+      current = '"m1"';
+      core.GET.mockImplementation(
+        async (path: string, options: { params: { header: Record<string, string> } }) => {
+          if (path === "/v2/devices/me/config") return answer(200, { kind, kioskID: "KIOSK-1" });
+          if (path !== "/v2/menus/active") return answer(200, { strings: {} });
+          const headers = new Headers({ ETag: current });
+          if (options.params.header["If-None-Match"] === current) {
+            return { response: { ok: false, status: 304, headers } as Response, data: undefined };
+          }
+          return { response: { ok: true, status: 200, headers } as Response, data: menuOf(current) };
+        },
+      );
+    });
+
+    it("hands the journey the menu's ETag at the start and on a switch", async () => {
+      expect(await actions.beginJourney("pt-BR")).toMatchObject({ ok: true, data: { menuEtag: '"m1"' } });
+      expect(await actions.switchLanguage("pt-BR")).toMatchObject({ ok: true, data: { menuEtag: '"m1"' } });
+    });
+
+    it("answers unchanged for the journey's own menu, with no menu and a 304 from the Core", async () => {
+      await actions.beginJourney("pt-BR");
+      core.GET.mockClear();
+      expect(await actions.refreshMenu({ language: "pt-BR", etag: '"m1"' })).toEqual({ ok: true, data: { changed: false } });
+      expect(menuCalls()[0][1].params.header).toEqual({ "If-None-Match": '"m1"' });
+    });
+
+    it("sends the new menu and its ETag when the menu changed, and logs it", async () => {
+      const info = vi.spyOn(console, "info").mockImplementation(() => {});
+      await actions.beginJourney("pt-BR");
+      current = '"m2-changed"';
+      expect(await actions.refreshMenu({ language: "pt-BR", etag: '"m1"' })).toEqual({
+        ok: true,
+        data: { changed: true, menu: menuOf('"m2-changed"'), kitchenNames: {}, etag: '"m2-changed"' },
+      });
+      expect(info).toHaveBeenCalledWith("Menu changed mid-journey: device KIOSK-1, pt-BR, m1 -> m2-chang");
+      info.mockRestore();
+    });
+
+    it("asks for the journey's order type", async () => {
+      await actions.refreshMenu({ language: "pt-BR", orderType: "TAKE_OUT", etag: '"m1"' });
+      expect(menuCalls()[0][1].params.query).toEqual({ language: "pt-BR", orderType: "TAKE_OUT" });
+    });
+
+    it("passes a failure through, for the journey to ignore", async () => {
+      core.GET.mockImplementation(async (path: string) =>
+        path === "/v2/devices/me/config"
+          ? answer(200, { kind })
+          : answer(404, undefined, { code: "NO_ACTIVE_MENU" }),
+      );
+      expect(await actions.refreshMenu({ language: "pt-BR", etag: '"m1"' })).toEqual({ ok: false, code: "NO_ACTIVE_MENU" });
     });
   });
 

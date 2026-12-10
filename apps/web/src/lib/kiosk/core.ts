@@ -79,14 +79,18 @@ export async function kioskCall<T>(call: Parameters<typeof deviceCall<T>>[0]): P
 
 const menus = new EtagCache<MenuResponse>();
 
+/** The active menu and the Core's ETag of it (null if the Core sent none). */
+export type ActiveMenu = { menu: MenuResponse; etag: string | null };
+
 /**
  * The active menu in `language`, its display prices for `orderType`; loaded once per
- * journey (and again on a language or order-type switch). An unchanged menu costs a 304.
+ * journey (and again on a language or order-type switch, and by the menu check of
+ * "Seu pedido"). An unchanged menu costs a 304.
  */
 export async function loadActiveMenu(
   language: Language,
   orderType: KioskOrderType = "DINEIN",
-): Promise<Result<MenuResponse>> {
+): Promise<Result<ActiveMenu>> {
   try {
     const answer = await asDevice(async (headers, deviceId) => {
       const key = `${deviceId}:${language}:${orderType}`;
@@ -95,10 +99,12 @@ export async function loadActiveMenu(
         headers,
         params: { query: { language, orderType }, header: etag ? { "If-None-Match": etag } : {} },
       });
-      const menu = menus.resolve(key, result.response.status, result.response.headers.get("ETag"), result.data);
-      return { response: result.response, menu, error: result.error };
+      const sent = result.response.headers.get("ETag");
+      const menu = menus.resolve(key, result.response.status, sent, result.data);
+      // On a 304 the menu is the copy that matched `etag`.
+      return { response: result.response, menu, etag: result.response.status === 304 ? (etag ?? null) : sent, error: result.error };
     });
-    if (answer.menu) return success(answer.menu);
+    if (answer.menu) return success({ menu: answer.menu, etag: answer.etag });
     return failure(answer.error, answer.response.status);
   } catch (error) {
     return failure(error);
@@ -127,7 +133,7 @@ export async function warmMenuPhotos(language: Language): Promise<void> {
     photoWarmer.retry();
     return;
   }
-  const urls = menuPhotos(readMenu(menu.data));
+  const urls = menuPhotos(readMenu(menu.data.menu));
   after(async () => {
     const started = Date.now();
     const count = await photoWarmer.warm(urls);

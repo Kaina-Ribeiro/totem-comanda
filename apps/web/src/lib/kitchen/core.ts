@@ -65,7 +65,7 @@ export async function listUnavailable(): Promise<Result<string[]>> {
     return failure(error);
   }
   const menu = await loadActiveMenu("pt-BR");
-  return menu.ok ? success(unavailableIds(menu.data)) : menu;
+  return menu.ok ? success(unavailableIds(menu.data.menu)) : menu;
 }
 
 /** The store's pace (Normal, Movimentado, Pausado), as the kitchen sees it. */

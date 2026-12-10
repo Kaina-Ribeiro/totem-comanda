@@ -1,6 +1,6 @@
 # Kiosk: the menu changes while a guest is ordering
 
-Date: 2026-12-10. Status: queued after the "Com:"/"Sem:" work (Bruno asked for it; Kai, 10 Dec 2026). Repository: `totem-comanda` (`apps/web`) only.
+Date: 2026-12-10. Status: built in COM-209 (Bruno asked for it; Kai, 10 Dec 2026). Repository: `totem-comanda` (`apps/web`) only.
 Related design, in the other repository: `api/specs/2026-12-10-basket-rejected-reason-log-design.md`
 (the Core API logs why it refused a basket). The two ship independently.
 

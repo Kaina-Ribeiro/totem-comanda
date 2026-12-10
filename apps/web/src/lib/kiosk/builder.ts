@@ -98,20 +98,25 @@ export function setQuantity(draft: Draft, quantity: number): Draft {
   return { ...draft, quantity: Math.max(1, quantity) };
 }
 
-function satisfied(draft: Draft, groups: MenuGroup[]): boolean {
-  return groups.every((group) => {
+function unsatisfied(draft: Draft, groups: MenuGroup[]): MenuGroup | null {
+  for (const group of groups) {
     const count = groupCount(draft, group);
-    if (count < group.min || (group.max > 0 && count > group.max)) return false;
-    return group.options.every((option) => {
+    if (count < group.min || (group.max > 0 && count > group.max)) return group;
+    for (const option of group.options) {
       const quantity = quantityOf(draft, group, option);
-      if (quantity < option.minChoices) return false;
-      return quantity === 0 || satisfied(draft, option.groups);
-    });
-  });
+      if (quantity < option.minChoices) return group;
+      const nested = quantity > 0 ? unsatisfied(draft, option.groups) : null;
+      if (nested) return nested;
+    }
+  }
+  return null;
 }
 
+/** The first group, in display order and at any depth, whose required choice is not made; null when none is. */
+export const missingChoice = (product: Product, draft: Draft) => unsatisfied(draft, product.groups);
+
 /** The add button is enabled once every required choice is made. */
-export const canAdd = (product: Product, draft: Draft) => satisfied(draft, product.groups);
+export const canAdd = (product: Product, draft: Draft) => missingChoice(product, draft) === null;
 
 /** Picks of `groups` in display order, nested picks right after their option. */
 function picksOf(draft: Draft, groups: MenuGroup[]): Pick[] {

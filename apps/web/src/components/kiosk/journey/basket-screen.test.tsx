@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { BasketScreen } from "./basket-screen";
 import { type Journey, journeyReducer, totalsKey } from "./journey-state";
-import { journeyAt, line, pricedAt, strings } from "./test-journey";
+import { journeyAt, line, menu, pricedAt, strings } from "./test-journey";
 
 function renderBasket(journey: Journey, onSwitchOrderType?: () => void) {
   const on = {
@@ -73,7 +73,12 @@ describe("BasketScreen (v2)", () => {
   });
 
   it("names the item Go says is unavailable", () => {
-    const journey = journeyAt({ type: "addLine", line: line("2010") }, { type: "crossSellDismissed" }, { type: "openBasket" });
+    const journey = journeyAt(
+      { type: "addLine", line: line("2010") },
+      { type: "crossSellDismissed" },
+      { type: "openBasket" },
+      { type: "menuChecked", refreshed: null },
+    );
     renderBasket(
       journeyReducer(journey, {
         type: "priced",
@@ -204,5 +209,73 @@ describe("BasketScreen: Com: and Sem: (design 2026-12-10-com-sem-modifiers, 5.1)
     renderBasket(atBasket());
     const prices = [...summary().querySelectorAll("ul.grid li > span:last-child")];
     expect(prices.map((el) => el.className.includes("opacity-0"))).toEqual([true, true]);
+  });
+});
+
+describe("BasketScreen: the menu changed mid-order (COM-209)", () => {
+  const pint = line("2010");
+  const pintNow = menu.products["2010"];
+  const pricier = { ...menu, products: { ...menu.products, "2010": { ...pintNow, price: pintNow.price + 1 } } };
+  const withIce = {
+    ...menu,
+    products: {
+      ...menu.products,
+      "2010": {
+        ...pintNow,
+        groups: [
+          {
+            key: "2010/G-ICE",
+            id: "G-ICE",
+            kind: "MODIFIERS" as const,
+            name: "Gelo",
+            modifierType: "MODI" as const,
+            min: 1,
+            max: 1,
+            options: [{ ...menu.products["1001"].groups[0].options[0], id: "ICE", name: "Com gelo", defaultQuantity: 0, groups: [] }],
+          },
+        ],
+      },
+    },
+  };
+  const opened = () =>
+    journeyAt({ type: "addLine", line: pint }, { type: "crossSellDismissed" }, { type: "openBasket" });
+  const changedTo = (to: typeof menu): Journey =>
+    journeyReducer(opened(), { type: "menuChecked", refreshed: { menu: to, menuEtag: '"menu-2"' } });
+
+  it("shows nothing new while the menu is the same", () => {
+    const same = journeyReducer(opened(), { type: "menuChecked", refreshed: null });
+    renderBasket(journeyReducer(same, pricedAt(same, 5.2)));
+    expect(screen.queryByText(strings["basket.menuChanged"])).toBeNull();
+    expect(screen.queryByText(strings["basket.lineChanged"])).toBeNull();
+  });
+
+  it("a changed line: the message above the lines and 'Mudou' on it", () => {
+    const changed = changedTo(pricier);
+    renderBasket(journeyReducer(changed, pricedAt(changed, 6.2)));
+    expect(screen.getByRole("status").textContent).toBe(strings["basket.menuChanged"]);
+    expect(screen.getByText(strings["basket.lineChanged"])).toBeTruthy();
+    expect((screen.getByRole("button", { name: strings["basket.pay"] }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("a line short of a new choice: 'Escolha: Gelo', no total and no paying, its last price kept", () => {
+    const before = opened();
+    const priced = journeyReducer(before, pricedAt(before, 5.2, { orderItems: [{ id: "2010", quantity: 1, total: 5.2 }] }));
+    const short = journeyReducer(priced, { type: "menuChecked", refreshed: { menu: withIce, menuEtag: '"menu-2"' } });
+    renderBasket(short);
+    expect(screen.getByText("Escolha: Gelo")).toBeTruthy();
+    expect(screen.queryByText(strings["basket.lineChanged"])).toBeNull();
+    expect(screen.getByText(strings["basket.menuChanged"])).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getByText(/R\$\s*5,20/)).toBeTruthy();
+    expect(screen.queryByText(strings["basket.updating"])).toBeNull();
+    expect((screen.getByRole("button", { name: strings["basket.pay"] }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("hides a refusal while the menu check runs, then shows it if the menu did not change", () => {
+    const refusedAt = (journey: Journey) =>
+      journeyReducer(journey, { type: "priced", key: totalsKey(journey), result: { ok: false, code: "VALIDATION_FAILED" } });
+    renderBasket(refusedAt(opened()));
+    expect(screen.queryByText(strings["basket.error"])).toBeNull();
+    expect(screen.getByText(strings["basket.updating"])).toBeTruthy();
   });
 });
