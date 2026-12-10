@@ -24,6 +24,7 @@ import {
   NEXT_STATUS,
   PREVIOUS_STATUS,
   type Seen,
+  soldOutErrorMessage,
 } from "@/lib/kitchen/board";
 import { closeDayError, closedDayLabel } from "@/lib/kitchen/close-day";
 import { applyCollected } from "@/lib/kitchen/collected";
@@ -97,6 +98,7 @@ export function KitchenBoard({
   initialPace,
   initialUnavailable = [],
   unserved = [],
+  renderedAt,
 }: {
   initial: KitchenOrder[];
   /** Today's collected orders, newest first ("Retirados", G-K7). */
@@ -107,12 +109,21 @@ export function KitchenBoard({
   initialUnavailable?: readonly string[];
   /** What this Core API does not serve yet (COM-177): its controls are left out. */
   unserved?: readonly Feature[];
+  /**
+   * The server's clock when it rendered the page. The first paint in the
+   * browser uses it, so the header clock and the waiting minutes match the
+   * server's HTML (React #418 otherwise, when a minute turns in between);
+   * the browser's own clock takes over right after (COM-211).
+   */
+  renderedAt?: number;
 }) {
   const serves = (feature: Feature) => !unserved.includes(feature);
   const [orders, setOrders] = useState(initial);
   const [collected, setCollected] = useState(initialCollected);
-  const [live, setLive] = useState(true);
-  const [now, setNow] = useState(() => Date.now());
+  // Without the Core API's event stream (COM-211) the board polls by design, and says so calmly.
+  const streamServed = serves("stream");
+  const [live, setLive] = useState(streamServed);
+  const [now, setNow] = useState(() => renderedAt ?? Date.now());
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
   // The last move Go did not take (KDS BR-012): shown until retried or dismissed.
@@ -264,8 +275,13 @@ export function KitchenBoard({
 
   // Waiting times and the clock tick every 20 s.
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 20_000);
-    return () => clearInterval(timer);
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0); // the browser's clock, right after hydration
+    const timer = setInterval(tick, 20_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, []);
 
   // While live, a full reload every 60 s; while polling, the 2 s poll already does it.
@@ -295,7 +311,7 @@ export function KitchenBoard({
       setLive(false);
       if (!poll) poll = setInterval(refresh, POLL_MS);
       if (!pacePoll) pacePoll = setInterval(onSlowTick, PACE_POLL_MS);
-      retry = setTimeout(connect, RECONNECT_MS);
+      if (streamServed) retry = setTimeout(connect, RECONNECT_MS);
     };
 
     function connect() {
@@ -330,7 +346,8 @@ export function KitchenBoard({
       };
     }
 
-    connect();
+    if (streamServed) connect();
+    else startPolling();
     return () => {
       closed = true;
       stream?.close();
@@ -338,7 +355,7 @@ export function KitchenBoard({
       clearInterval(pacePoll);
       clearTimeout(retry);
     };
-  }, []);
+  }, [streamServed]);
 
   /**
    * Moves `order` to `status` if Go still has the version the board shows; a
@@ -398,7 +415,7 @@ export function KitchenBoard({
         () => ({ ok: false, code: "NETWORK" }) as const,
       );
       if (!result.ok) {
-        if (soldOut) setSoldOutError("Não deu para marcar. Verifique a conexão e tente de novo.");
+        if (soldOut) setSoldOutError(soldOutErrorMessage(result.code));
         else {
           setUndo({
             key: `sold-out-retry:${soldOutKey(target)}:${Date.now()}`,
@@ -472,11 +489,11 @@ export function KitchenBoard({
           <span
             role="status"
             className={`flex h-[38px] items-center gap-2 rounded-[19px] px-3.5 text-[19px] font-bold ${
-              live ? "bg-surface" : "bg-butter text-detail-text"
+              live || !streamServed ? "bg-surface" : "bg-butter text-detail-text"
             }`}
           >
-            <span className={`size-3 rounded-full ${live ? "bg-leaf" : "bg-danger"}`} />
-            {live ? "Ao vivo" : "Reconectando… atualiza a cada 2 s"}
+            <span className={`size-3 rounded-full ${live || !streamServed ? "bg-leaf" : "bg-danger"}`} />
+            {live ? "Ao vivo" : streamServed ? "Reconectando… atualiza a cada 2 s" : "Atualiza a cada 2 s"}
           </span>
         </div>
         <nav aria-label="Telas da cozinha" className="flex gap-1 rounded-[20px] bg-tabs p-[5px]">

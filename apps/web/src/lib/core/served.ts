@@ -33,6 +33,12 @@ export const FEATURES = [
    * since the kitchen learns the removals only from it. The kitchen itself has no gate.
    */
   "option-kinds",
+  /**
+   * `GET /v2/kitchen/stream`, the kitchen's live events. While listed the kitchen does not
+   * open the stream (each try was a 502 from the BFF) and polls every 2 s by design, with a
+   * calm "Atualiza a cada 2 s" instead of "Reconectando…" (COM-211).
+   */
+  "stream",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

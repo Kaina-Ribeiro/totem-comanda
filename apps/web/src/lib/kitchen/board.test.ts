@@ -6,6 +6,7 @@ import {
   columnOf,
   mergeSnapshot,
   moveErrorMessage,
+  soldOutErrorMessage,
   movedLabel,
   waitingMinutes,
   waitLabel,
@@ -132,5 +133,16 @@ describe("table orders on the board", () => {
     expect(movedLabel(table("COLLECTED"))).toBe("Mesa 7, pedido 43 retirado");
     expect(movedLabel(order("43", "READY", "2026-10-30T12:04:00Z"))).toBe("Pedido 43 pronto");
     expect(movedLabel(order("43", "COLLECTED", "2026-10-30T12:04:00Z"))).toBe("Pedido 43 retirado");
+  });
+});
+
+describe("soldOutErrorMessage", () => {
+  it("does not blame the connection for an item that left the menu", () => {
+    expect(soldOutErrorMessage("NOT_FOUND")).toBe("Esse item não está mais no cardápio. Não há o que marcar.");
+  });
+
+  it("asks to check the connection otherwise", () => {
+    expect(soldOutErrorMessage("CORE_UNAVAILABLE")).toMatch(/Verifique a conexão/);
+    expect(soldOutErrorMessage("NETWORK")).toMatch(/Verifique a conexão/);
   });
 });

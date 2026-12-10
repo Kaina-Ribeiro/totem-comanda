@@ -1,4 +1,4 @@
-import { APP_VERSION } from "@/lib/app-version";
+import { appVersion } from "@/lib/app-version";
 import { coreApi } from "@/lib/core/client";
 import { asDevice } from "@/lib/device/session";
 
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const { response } = await asDevice((headers) =>
       coreApi().POST("/v2/devices/heartbeat", {
         headers,
-        body: { appVersion: APP_VERSION, screenResolution },
+        body: { appVersion: appVersion(), screenResolution },
       }),
     );
     if (!response.ok) console.warn(`Heartbeat rejected: HTTP ${response.status}`);

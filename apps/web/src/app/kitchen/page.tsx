@@ -23,6 +23,7 @@ async function Board() {
     listUnavailable(),
   ]);
   if (!orders.ok) return <KitchenOffline />;
+  const renderedAt = serverTime();
   return (
     <KitchenBoard
       initial={orders.data}
@@ -30,6 +31,15 @@ async function Board() {
       initialPace={pace.ok ? pace.data : null}
       initialUnavailable={unavailable.ok ? unavailable.data : []}
       unserved={unservedFeatures()}
+      renderedAt={renderedAt}
     />
   );
+}
+
+/**
+ * The server's clock for this request. A server component renders once per
+ * request, so reading it here is stable; the board hydrates with it (COM-211).
+ */
+function serverTime(): number {
+  return Date.now();
 }
