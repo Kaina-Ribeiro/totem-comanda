@@ -5,7 +5,7 @@
 source of truth: the TypeScript types and the Java server interface are both generated from it, so
 neither side can drift without the build noticing.
 
-Version `2.3.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
+Version `2.4.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
 `docs/v2-research/MODELS.md` (the "v2" models of `lib-pos-integration`): same schema names without
 the Java `I` prefix, same JSON field names and types.
 
@@ -159,6 +159,17 @@ What the contract expects from the implementation:
   each totals call replaces the basket's type, the payment session fixes it, and an order of another
   type is `409 BASKET_CHANGED` (a replay too). Coupon cancel ignores the type. `DailyReport` has
   `takeOutCount` and `takeOutRevenue` (cancelled orders excluded).
+- **Option kinds** (2.4.0, the "Com:" and "Sem:" work of 10 Dec 2026): every priced line
+  (`CheckItem`, on totals, orders, the kitchen list and status changes, and the waiter contract's
+  table lines) says what each option is and what was taken out. An option line carries
+  `modifierType`, the type of the group it was picked from (`SIZE` for a size; absent when the
+  group has no type). Any line whose entity links `INGR` groups lists in `removed` (`{id, name}`)
+  the options of those groups with `defaultQuantity > 0` it did not pick, unavailable ones
+  included, in menu order, named like the line. This rests on the ingredient rule clients follow
+  (written down in `OrderItem`): a kept default ingredient is sent with its quantity, so one not
+  sent was taken out. Screens and the order paper show choices (`SIZE`, `MODI`, `SURC`, no type),
+  "Com:" (`INGM`) and "Sem:" (`removed`), and hide kept `INGR` lines; clients stop writing
+  "sem X" in `specialNotes`. Orders priced before 2.4.0 keep their lines without the fields.
 - **Store pace**: one per store. PAUSED sets `atCapacityMode` on every kiosk until `pausedUntil`,
   then the Core API returns to NORMAL by itself and sends `store.pace_changed`. The wait time on the
   success screen is the owner's minutes for NORMAL or BUSY.
