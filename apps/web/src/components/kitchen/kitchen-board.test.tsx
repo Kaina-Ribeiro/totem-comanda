@@ -13,6 +13,7 @@ const actions = vi.hoisted(() => ({
   setKitchenPace: vi.fn(),
   closeKitchenDay: vi.fn(),
   readKitchenPace: vi.fn(),
+  readUnavailable: vi.fn(),
 }));
 vi.mock("@/app/kitchen/actions", () => actions);
 
@@ -57,6 +58,7 @@ describe("KitchenBoard store pace (COM-121)", () => {
       vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })),
     );
     actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: [] });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -118,6 +120,7 @@ describe("KitchenBoard orders on contract v2 (COM-148)", () => {
       vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })),
     );
     actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: [] });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -178,6 +181,7 @@ describe("KitchenBoard features the Core API does not serve (COM-177)", () => {
       vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })),
     );
     actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: [] });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -241,6 +245,105 @@ describe("KitchenBoard features the Core API does not serve (COM-177)", () => {
   });
 });
 
+describe("KitchenBoard sold out after a reload (COM-100)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.resetAllMocks();
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify([order]), { headers: { "Content-Type": "application/json" } })),
+    );
+    actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: [] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const order = {
+    number: "20261110-0042",
+    customerCheckNumber: "42",
+    orderType: "DINEIN" as const,
+    status: "PAID" as const,
+    version: 1,
+    placedAt: new Date().toISOString(),
+    history: [{ status: "PAID" as const, at: new Date().toISOString(), by: "KIOSK" as const }],
+    basketId: "B-1",
+    subTotal: 12,
+    tax: 0,
+    total: 12,
+    orderItems: [{ id: "it-pastel-carne", name: "Pastel de Carne", quantity: 1 }],
+  };
+
+  function renderBoard(initialUnavailable: string[]) {
+    render(
+      <KitchenBoard
+        initial={[order]}
+        initialCollected={[]}
+        initialPace={null}
+        initialUnavailable={initialUnavailable}
+      />,
+    );
+    act(() => FakeEventSource.last!.onopen?.());
+    act(() => screen.getByRole("button", { name: "Abrir pedido 42" }).click());
+  }
+  const soldOutChip = () => screen.queryByText("Indisponível");
+  const acabou = () => screen.queryByRole("button", { name: "Acabou" });
+
+  it("shows Indisponível for what the Core API already has unavailable when the board opens", async () => {
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: ["it-pastel-carne"] });
+    renderBoard(["it-pastel-carne"]);
+    await flush();
+    expect(soldOutChip()).not.toBeNull();
+    expect(acabou()).toBeNull();
+  });
+
+  it("offers Acabou when the item is available", () => {
+    renderBoard([]);
+    expect(acabou()).not.toBeNull();
+    expect(soldOutChip()).toBeNull();
+  });
+
+  it("reads the list again with the 60 s reload: what another screen changed shows", async () => {
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: ["it-pastel-carne"] });
+    renderBoard(["it-pastel-carne"]);
+    await flush();
+    expect(soldOutChip()).not.toBeNull();
+    // The owner turned it back on in the back office.
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: [] });
+    await flush(60_000);
+    expect(actions.readUnavailable).toHaveBeenCalled();
+    expect(acabou()).not.toBeNull();
+  });
+
+  it("keeps a mark made while an older read was on its way", async () => {
+    renderBoard([]);
+    await flush();
+    // A slow read leaves before the mark and answers after it, without it.
+    let answer!: (value: unknown) => void;
+    actions.readUnavailable.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await flush(60_000);
+    actions.setAvailable.mockResolvedValue({ ok: true, data: { posItems: [] } });
+    act(() => acabou()!.click());
+    await act(async () => screen.getAllByRole("button", { name: "Acabou" }).at(-1)!.click());
+    await flush();
+    expect(soldOutChip()).not.toBeNull();
+
+    await act(async () => answer({ ok: true, data: [] }));
+    expect(soldOutChip()).not.toBeNull();
+  });
+
+  it("keeps the marks it has when the read fails", async () => {
+    actions.readUnavailable.mockResolvedValue({ ok: false, code: "CORE_UNAVAILABLE" });
+    renderBoard(["it-pastel-carne"]);
+    await flush(60_000);
+    expect(actions.readUnavailable).toHaveBeenCalled();
+    expect(soldOutChip()).not.toBeNull();
+  });
+});
+
 describe("KitchenBoard table orders (COM-180)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -251,6 +354,7 @@ describe("KitchenBoard table orders (COM-180)", () => {
       vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })),
     );
     actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: [] });
   });
   afterEach(() => {
     vi.useRealTimers();

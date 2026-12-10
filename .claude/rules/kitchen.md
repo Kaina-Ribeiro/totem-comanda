@@ -21,6 +21,10 @@ A table order (`PLACED`, COM-180) sits in Novos with the paid ones: a status rea
 through `columnOf()` (`src/lib/kitchen/board.ts`), never by comparing to `"PAID"`, and an unknown status
 leaves the board. Its card has a "Mesa 7" strip under the band (`bg-chip`, 28 px), its drawer a "Mesa 7"
 chip, its history "Lançado pelo garçom", and it has no "Cancelar pedido".
+"Indisponível" on an order line (instead of "Acabou") comes from the active menu: `listUnavailable()`
+(`src/lib/kitchen/core.ts`) reads `GET /v2/menus/active` with the kitchen's token when the board opens
+and with every slow reload (60 s live, 10 s polling), and `mergeUnavailable()` keeps a mark this tablet
+made after a read left (COM-100). There is no kitchen-only read in the contract.
 A take-out order (`orderType: TAKE_OUT`, contract 2.3.0) has a "PARA LEVAR" strip under the band
 (`takeOutLabel()` in `src/lib/kitchen/order.ts`; `bg-ink text-on-dark`, the strongest contrast) and a
 "PARA LEVAR" chip in its drawer header. Dine-in cards have neither.
