@@ -112,7 +112,7 @@ describe("MenuScreen: dots and photo-less products (COM-202)", () => {
       ...s,
       products: s.products.map((p) => ({ ...p, picture: null, available: p.id !== "2010" })),
     }));
-    renderMenu(journeyAt({ type: "relocalized", language: "pt-BR", menu: noPhotos, strings }, { type: "pickSection", sectionId: "200" }));
+    renderMenu(journeyAt({ type: "relocalized", language: "pt-BR", menu: noPhotos, menuEtag: null, strings }, { type: "pickSection", sectionId: "200" }));
     expect(box("Refrigerante de cola").classList.contains("bg-image-bg")).toBe(true);
     const soldOut = screen.getAllByRole("button").find((b) => b.getAttribute("aria-label")?.endsWith(strings["menu.unavailable"]))!;
     expect((soldOut.firstElementChild as HTMLElement).classList.contains("bg-ground")).toBe(true);
@@ -154,7 +154,7 @@ describe("MenuScreen: subcategories (COM-202)", () => {
   it("a tile with a photo fills it with the thumbnail and puts the name under it", () => {
     const picture = menu.sections[0].picture ?? { url: "/media/veg.jpg", alt: null };
     const withPhoto = menuWithSection("110", (s) => ({ ...s, picture }));
-    renderMenu(journeyAt({ type: "relocalized", language: "pt-BR", menu: withPhoto, strings }, { type: "pickSection", sectionId: "100" }));
+    renderMenu(journeyAt({ type: "relocalized", language: "pt-BR", menu: withPhoto, menuEtag: null, strings }, { type: "pickSection", sectionId: "100" }));
     const tile = screen.getByRole("button", { name: "Vegetarianos, 1 opção" });
     const square = tile.firstElementChild as HTMLElement;
     expect(square.querySelector("img")?.getAttribute("width")).toBe("384");

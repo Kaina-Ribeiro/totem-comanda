@@ -164,6 +164,8 @@ function priceLine(
     const groups = e.links.map((l) => byKey.get(key(l.type, l.id))).filter(isGroup);
     const sizes = e.type === "SIZED_ITEM" ? e.links.filter((l) => l.type === "ITEM" || l.type === "SIZED_ITEM") : [];
     const picked = new Map<string, number>();
+    /** `group id|option id` of every pick, for `removed`. */
+    const chosen = new Set<string>();
     const items: S["CheckItem"][] = [];
     let cents = own(e);
     for (const child of children(node.uniqueId)) {
@@ -178,20 +180,44 @@ function priceLine(
       if (!isSize && quantity > max) return invalidLine(`${child.id}: at most ${max}`);
       const groupKey = isSize ? "SIZE" : group!.id;
       picked.set(groupKey, (picked.get(groupKey) ?? 0) + quantity);
+      chosen.add(`${groupKey}|${child.id}`);
       const sub = build(child, option, depth + 1);
       if ("error" in sub) return sub;
       const total = sub.cents * quantity;
       cents += total;
-      items.push({ ...sub.item, quantity, netTotal: toBrl(total), total: toBrl(total) });
+      // Contract 2.4.0: the type of the group the option came from; SIZE for a size.
+      const modifierType = isSize ? "SIZE" : group!.modifierType;
+      items.push({ ...sub.item, quantity, netTotal: toBrl(total), total: toBrl(total), ...(modifierType ? { modifierType } : {}) });
     }
     if (sizes.length && picked.get("SIZE") !== 1) return invalidLine(`${e.id}: choose one size`);
     for (const g of groups) {
       const n = picked.get(g.id) ?? 0;
       if (n < g.min || n > g.max) return invalidLine(`${g.id}: choose ${g.min} to ${g.max}`);
     }
+    // Contract 2.4.0: the default ingredients this line did not pick, in menu order.
+    const removed = groups
+      .filter((g) => g.modifierType === "INGR")
+      .flatMap((g) =>
+        g.links.flatMap((l) => {
+          const o = byKey.get(key(l.type, l.id));
+          if (!isItem(o) || !((o.defaultQuantity ?? 0) > 0) || chosen.has(`${g.id}|${o.id}`)) return [];
+          return [{ id: o.id, name: o.name }];
+        }),
+      );
     return {
       cents,
-      item: { id: e.id, name: e.name, quantity: 1, price: toBrl(own(e)), netTotal: toBrl(cents), taxTotal: 0, total: toBrl(cents), modifiers: items, taxes: [] },
+      item: {
+        id: e.id,
+        name: e.name,
+        quantity: 1,
+        price: toBrl(own(e)),
+        netTotal: toBrl(cents),
+        taxTotal: 0,
+        total: toBrl(cents),
+        modifiers: items,
+        taxes: [],
+        ...(removed.length ? { removed } : {}),
+      },
     };
   };
   return build(line, entity, 0);

@@ -7,6 +7,7 @@ import { retryUnknown } from "@/lib/core/retry";
 import type { components } from "@/lib/core-api";
 import {
   deviceCall,
+  getKioskConfig,
   kioskCall,
   loadActiveMenu,
   loadLanguagePack,
@@ -40,10 +41,20 @@ export type JourneyStart = {
   orderNonce: string;
   journeyStartedTimestamp: string | null;
   menu: MenuResponse;
+  /** The Core's ETag of `menu`, for the menu check of "Seu pedido" (`refreshMenu`). */
+  menuEtag: string | null;
   /** Ingredient names in the kitchen's language; empty when `menu` already is in it. */
   kitchenNames: Record<string, string>;
   strings: Strings;
 };
+
+/** A menu reloaded mid-journey (language or order-type switch). */
+export type MenuSwitch = { menu: MenuResponse; menuEtag: string | null; kitchenNames: Record<string, string>; strings: Strings };
+
+/** The menu check's answer: the journey's menu is still the active one, or the new one. */
+export type MenuRefresh =
+  | { changed: false }
+  | { changed: true; menu: MenuResponse; kitchenNames: Record<string, string>; etag: string | null };
 
 /**
  * The names the kitchen reads, for a guest in another language. Never blocks
@@ -52,7 +63,7 @@ export type JourneyStart = {
 async function loadKitchenNames(language: Language): Promise<Record<string, string>> {
   if (language === "pt-BR") return {};
   const menu = await loadActiveMenu("pt-BR");
-  if (menu.ok) return kitchenNames(menu.data);
+  if (menu.ok) return kitchenNames(menu.data.menu);
   console.warn(`Kitchen names not loaded: ${menu.code}`);
   return {};
 }
@@ -92,7 +103,8 @@ export async function beginJourney(
   return success({
     orderNonce,
     journeyStartedTimestamp: journey.ok ? journey.data.journeyStartedTimestamp : null,
-    menu: menu.data,
+    menu: menu.data.menu,
+    menuEtag: menu.data.etag,
     kitchenNames: names,
     strings: mergeStrings(language, pack),
   });
@@ -102,7 +114,7 @@ export async function beginJourney(
 export async function switchLanguage(
   language: Language,
   orderType: KioskOrderType = "DINEIN",
-): Promise<Result<{ menu: MenuResponse; kitchenNames: Record<string, string>; strings: Strings }>> {
+): Promise<Result<MenuSwitch>> {
   if (!isLanguage(language) || !isKioskOrderType(orderType)) return { ok: false, code: "VALIDATION_FAILED" };
   const refused = await notKiosk();
   if (refused) return refused;
@@ -112,7 +124,41 @@ export async function switchLanguage(
     loadKitchenNames(language),
   ]);
   if (!menu.ok) return menu;
-  return success({ menu: menu.data, kitchenNames: names, strings: mergeStrings(language, pack) });
+  return success({
+    menu: menu.data.menu,
+    menuEtag: menu.data.etag,
+    kitchenNames: names,
+    strings: mergeStrings(language, pack),
+  });
+}
+
+/**
+ * The menu check of "Seu pedido" (design 2026-12-10-kiosk-menu-change-mid-order,
+ * 5.1): asks the Core whether the journey's menu (`etag`, for this language and
+ * order type) is still the active one. Unchanged costs a 304 and sends no menu
+ * to the browser; changed sends the new one, for the journey to fit the basket
+ * to it. Any failure, NO_ACTIVE_MENU included, is just a failure: the journey
+ * ignores it and the guest goes on as before.
+ */
+export async function refreshMenu(input: {
+  language: Language;
+  orderType?: KioskOrderType;
+  etag: string | null;
+}): Promise<Result<MenuRefresh>> {
+  const { language, etag } = input;
+  const orderType = input.orderType ?? "DINEIN";
+  if (!isLanguage(language) || !isKioskOrderType(orderType)) return { ok: false, code: "VALIDATION_FAILED" };
+  const refused = await notKiosk();
+  if (refused) return refused;
+  const menu = await loadActiveMenu(language, orderType);
+  if (!menu.ok) return menu;
+  if (menu.data.etag === etag) return success({ changed: false });
+  const [names, config] = await Promise.all([loadKitchenNames(language), getKioskConfig().catch(() => null)]);
+  const short = (tag: string | null) => (tag ?? "none").replaceAll('"', "").slice(0, 8);
+  console.info(
+    `Menu changed mid-journey: device ${config?.kioskID ?? "?"}, ${language}, ${short(etag)} -> ${short(menu.data.etag)}`,
+  );
+  return success({ changed: true, menu: menu.data.menu, kitchenNames: names, etag: menu.data.etag });
 }
 
 /**

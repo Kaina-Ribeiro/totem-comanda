@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { type KioskMenu, type MenuOption, type Product, readMenu } from "@/lib/kiosk/menu-graph";
+
+import { now } from "../../../../mock/state";
+import { guestMenu } from "../../../../mock/v2/menu";
 import {
+  basketNeedsChoice,
   currentTotals,
   currentTotalsFailure,
   initialJourney,
@@ -108,6 +113,7 @@ describe("journeyReducer: take-out (COM-204)", () => {
     orderNonce: "00000000-0000-4000-8000-000000000001",
     journeyStartedTimestamp: null,
     menu,
+    menuEtag: null,
     strings,
   };
   const play = (journey: Journey, ...actions: JourneyAction[]) => actions.reduce(journeyReducer, journey);
@@ -117,6 +123,7 @@ describe("journeyReducer: take-out (COM-204)", () => {
     type: "switchOrderType",
     orderType,
     menu,
+    menuEtag: null,
     strings,
   });
 
@@ -197,7 +204,7 @@ describe("journeyReducer: take-out (COM-204)", () => {
 
 describe("journeyReducer: the section trail (subcategories, COM-202)", () => {
   const deep = (...actions: JourneyAction[]) =>
-    journeyAt({ type: "relocalized", language: "pt-BR", menu: deepMenu, strings }, ...actions);
+    journeyAt({ type: "relocalized", language: "pt-BR", menu: deepMenu, menuEtag: null, strings }, ...actions);
 
   it("starts on the first category, with an empty trail", () => {
     expect(journeyAt().sectionPath).toEqual([]);
@@ -244,27 +251,177 @@ describe("journeyReducer: the section trail (subcategories, COM-202)", () => {
 
   it("keeps the trail across a language switch (same ids)", () => {
     const inside = journeyAt({ type: "pickSection", sectionId: "100" }, { type: "openSubsection", sectionId: "110" });
-    const relocalized = journeyReducer(inside, { type: "relocalized", language: "en", menu, strings });
+    const relocalized = journeyReducer(inside, { type: "relocalized", language: "en", menu, menuEtag: null, strings });
     expect(relocalized.sectionPath).toEqual(["100", "110"]);
   });
 
   it("keeps the trail across an order-type switch (same ids)", () => {
     const inside = journeyAt({ type: "pickSection", sectionId: "100" }, { type: "openSubsection", sectionId: "110" });
-    const switched = journeyReducer(inside, { type: "switchOrderType", orderType: "TAKE_OUT", menu, strings });
+    const switched = journeyReducer(inside, { type: "switchOrderType", orderType: "TAKE_OUT", menu, menuEtag: null, strings });
     expect(switched.sectionPath).toEqual(["100", "110"]);
   });
 
   it("cuts the trail on an order-type switch where a section left the menu", () => {
     const inC = deep({ type: "openSubsection", sectionId: "B" }, { type: "openSubsection", sectionId: "C" });
     const withoutB = { ...deepMenu, sections: [{ ...deepMenu.sections[0], sections: [] }, deepMenu.sections[1]] };
-    const switched = journeyReducer(inC, { type: "switchOrderType", orderType: "TAKE_OUT", menu: withoutB, strings });
+    const switched = journeyReducer(inC, { type: "switchOrderType", orderType: "TAKE_OUT", menu: withoutB, menuEtag: null, strings });
     expect(switched.sectionPath).toEqual(["A"]);
   });
 
   it("cuts the trail to the deepest level that still exists after a reload", () => {
     const inC = deep({ type: "openSubsection", sectionId: "B" }, { type: "openSubsection", sectionId: "C" });
     const withoutB = { ...deepMenu, sections: [{ ...deepMenu.sections[0], sections: [] }, deepMenu.sections[1]] };
-    const reloaded = journeyReducer(inC, { type: "relocalized", language: "en", menu: withoutB, strings });
+    const reloaded = journeyReducer(inC, { type: "relocalized", language: "en", menu: withoutB, menuEtag: null, strings });
     expect(reloaded.sectionPath).toEqual(["A"]);
+  });
+});
+
+describe("journeyReducer: the menu changes mid-order (COM-209)", () => {
+  const withProduct = (id: string, change: (product: Product) => Product): KioskMenu => ({
+    ...menu,
+    products: { ...menu.products, [id]: change(menu.products[id]) },
+  });
+  // The pint costs more on the new menu.
+  const pricier = withProduct("2010", (p) => ({ ...p, price: p.price + 1 }));
+  // The pint now asks for ice, a required choice with no default.
+  const ice = (id: string): MenuOption => ({
+    id,
+    type: "ITEM",
+    name: id,
+    kitchenName: id,
+    price: 0,
+    available: true,
+    defaultQuantity: 0,
+    minChoices: 0,
+    maxChoices: 1,
+    groups: [],
+  });
+  const withIce = withProduct("2010", (p) => ({
+    ...p,
+    groups: [
+      { key: "2010/G-ICE", id: "G-ICE", kind: "MODIFIERS", name: "Gelo", modifierType: "MODI", min: 1, max: 1, options: [ice("ICE"), ice("NO-ICE")] },
+    ],
+  }));
+  const refreshed = (to: KioskMenu): JourneyAction => ({ type: "menuChecked", refreshed: { menu: to, menuEtag: '"menu-2"' } });
+  const unchanged: JourneyAction = { type: "menuChecked", refreshed: null };
+  const atBasket = (...actions: JourneyAction[]) =>
+    journeyAt({ type: "addLine", line: pint }, { type: "crossSellDismissed" }, { type: "openBasket" }, ...actions);
+  const refusedAt = (journey: Journey): JourneyAction => ({
+    type: "priced",
+    key: totalsKey(journey),
+    result: { ok: false, code: "VALIDATION_FAILED" },
+  });
+
+  it("every opening of 'Seu pedido' checks the menu, and leaving it drops the check", () => {
+    const open = atBasket();
+    expect(open.menuCheck).toEqual({ payKey: null });
+    const left = journeyReducer(open, { type: "openMenu" });
+    expect(left.menuCheck).toBeNull();
+    expect(journeyReducer(left, { type: "openBasket" }).menuCheck).toEqual({ payKey: null });
+    const fromItem = [
+      unchanged,
+      { type: "openItem", productId: "2010", editGuid: pint.guid },
+      { type: "closeItem" },
+    ] satisfies JourneyAction[];
+    expect(fromItem.reduce(journeyReducer, open).menuCheck).toEqual({ payKey: null });
+  });
+
+  it("an unchanged menu changes nothing, and a pay tapped meanwhile goes on once the check is back", () => {
+    const open = atBasket();
+    const priced = journeyReducer(open, pricedAt(open, 5.2));
+    const waiting = journeyReducer(priced, { type: "openCheckout", orderKey: "k-1" });
+    expect([waiting.phase, waiting.menuCheck]).toEqual(["basket", { payKey: "k-1" }]);
+    const paying = journeyReducer(waiting, unchanged);
+    expect([paying.phase, paying.checkout?.orderKey, paying.altered]).toEqual(["checkout", "k-1", []]);
+    expect(paying.basket).toBe(priced.basket);
+  });
+
+  it("a changed menu fits the lines and tags the one that changed; a pay tapped meanwhile is dropped", () => {
+    const open = atBasket({ type: "addLine", line: burger }, { type: "crossSellDismissed" });
+    const waiting = journeyReducer(journeyReducer(open, pricedAt(open, 9)), { type: "openCheckout", orderKey: "k-1" });
+    const changed = journeyReducer(waiting, refreshed(pricier));
+    expect(changed.phase).toBe("basket");
+    expect(changed.menuCheck).toBeNull();
+    expect(changed.menu).toBe(pricier);
+    expect(changed.menuEtag).toBe('"menu-2"');
+    expect(changed.altered).toEqual([pint.guid]);
+  });
+
+  it("a price-only change tags the line and asks for new totals, though no pick moved", () => {
+    const open = atBasket();
+    const priced = journeyReducer(open, pricedAt(open, 5.2));
+    const changed = journeyReducer(priced, refreshed(pricier));
+    expect(changed.basket).toEqual(priced.basket);
+    expect(changed.altered).toEqual([pint.guid]);
+    expect(currentTotals(changed)).toBeNull();
+    expect(totalsKey(changed)).not.toBe(totalsKey(priced));
+  });
+
+  it("'Mudou' goes away when the guest edits and saves the line, or removes it", () => {
+    const tagged = atBasket(refreshed(pricier));
+    expect(tagged.altered).toEqual([pint.guid]);
+    const saved = [
+      { type: "openItem", productId: "2010", editGuid: pint.guid },
+      { type: "saveItem", line: pint },
+    ] satisfies JourneyAction[];
+    expect(saved.reduce(journeyReducer, tagged).altered).toEqual([]);
+    expect(journeyReducer(tagged, { type: "removeLine", guid: pint.guid }).altered).toEqual([]);
+  });
+
+  it("a line that needs a new choice blocks pay until the guest makes it", () => {
+    const tagged = atBasket(refreshed(withIce));
+    expect(tagged.altered).toEqual([pint.guid]);
+    expect(basketNeedsChoice(tagged)).toBe(true);
+    const priced = journeyReducer(tagged, pricedAt(tagged, 5.2));
+    expect(journeyReducer(priced, { type: "openCheckout", orderKey: "k-1" }).phase).toBe("basket");
+    const withChoice = { ...pint, picks: [{ groupKey: "2010/G-ICE", optionId: "ICE", quantity: 1 }] };
+    const fixed = [
+      { type: "openItem", productId: "2010", editGuid: pint.guid },
+      { type: "saveItem", line: withChoice },
+    ] satisfies JourneyAction[];
+    const done = fixed.reduce(journeyReducer, tagged);
+    expect([basketNeedsChoice(done), done.altered]).toEqual([false, []]);
+  });
+
+  it("a basket the Core refuses on 'Seu pedido' checks the menu once, never in a loop", () => {
+    const open = journeyReducer(atBasket(), unchanged);
+    const checking = journeyReducer(open, refusedAt(open));
+    expect(checking.menuCheck).toEqual({ payKey: null });
+    const shown = journeyReducer(checking, unchanged);
+    expect([shown.menuCheck, currentTotalsFailure(shown)?.code]).toEqual([null, "VALIDATION_FAILED"]);
+    // "Tentar de novo" refused again: the same basket, so no second check.
+    expect(journeyReducer(shown, refusedAt(shown)).menuCheck).toBeNull();
+  });
+
+  it("a basket refused on the menu or item screen does not check the menu", () => {
+    const onMenu = journeyAt({ type: "addLine", line: pint });
+    expect(journeyReducer(onMenu, refusedAt(onMenu)).menuCheck).toBeNull();
+  });
+
+  it("an answer that comes back after the guest left 'Seu pedido' is ignored", () => {
+    const left = journeyReducer(atBasket(), { type: "openMenu" });
+    const late = journeyReducer(left, refreshed(pricier));
+    expect([late.menu, late.altered]).toEqual([menu, []]);
+  });
+
+  it("a language switch fits too: an unchanged menu tags nothing, a changed one does", () => {
+    const english = readMenu(guestMenu(now(), "en")!);
+    const switched = journeyReducer(atBasket(), { type: "relocalized", language: "en", menu: english, menuEtag: null, strings });
+    expect([switched.altered, switched.basket]).toEqual([[], [pint]]);
+    const changed = journeyReducer(atBasket(), { type: "relocalized", language: "en", menu: pricier, menuEtag: null, strings });
+    expect(changed.altered).toEqual([pint.guid]);
+  });
+
+  it("an order-type switch is no news for a price, but still fits the lines", () => {
+    const priced = journeyReducer(atBasket(), { type: "switchOrderType", orderType: "TAKE_OUT", menu: pricier, menuEtag: null, strings });
+    expect(priced.altered).toEqual([]);
+    const choice = journeyReducer(atBasket(), { type: "switchOrderType", orderType: "TAKE_OUT", menu: withIce, menuEtag: null, strings });
+    expect(choice.altered).toEqual([pint.guid]);
+  });
+
+  it("a new journey starts clean", () => {
+    const tagged = atBasket(refreshed(pricier));
+    const next = journeyReducer(tagged, { type: "reset", language: "pt-BR" });
+    expect([next.altered, next.menuEtag, next.menuCheck, next.recheckedKey]).toEqual([[], null, null, null]);
   });
 });

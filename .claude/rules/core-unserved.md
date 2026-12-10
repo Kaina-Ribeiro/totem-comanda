@@ -21,7 +21,7 @@ hides their controls where `CORE_UNSERVED` names them (below).
 
 - What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
   (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`, `attract`,
-  `take-out`, separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
+  `take-out`, `option-kinds`, separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
   deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
   brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,
   `asDevice` or `connection()`), never in a prerendered shell: the build has no such variable.
@@ -31,5 +31,10 @@ hides their controls where `CORE_UNSERVED` names them (below).
   does not switch), the item form hides "Preço para levar" (items, combos, sizes) and the report hides
   "Para levar" and never reads `takeOutCount` / `takeOutRevenue` (a Core API without 2.3.0 does not
   send them). The kitchen's "PARA LEVAR" strip has no gate: it shows whenever an order says `TAKE_OUT`.
-  itodev's `web` lists it since 9 Dec 2026 (`pace,force-menu,close-day,cancel-order,tables,take-out`);
-  take it off once the itodev Core API serves 2.3.0.
+  itodev's `web` listed it from 9 Dec 2026; on 10 Dec 2026 it was no longer listed.
+- `option-kinds` (contract 2.4.0, COM-208): while listed, the kiosk keeps writing "sem X" in
+  `specialNotes` (`removedNote` from `kiosk-gate.tsx` to `toOrderItems`), because that Core API sends
+  no `CheckItem.removed`. Nothing else reads it: the kiosk's "Com:"/"Sem:" read the menu, and the
+  kitchen follows `modifierType`/`removed` whenever a line has them. itodev's `web` lists it since
+  10 Dec 2026 (`pace,force-menu,close-day,cancel-order,tables,option-kinds`); take it off only after
+  the waiter app sends kept ingredients and the itodev Core API serves 2.4.0 (design 3.4, step 4).

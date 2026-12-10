@@ -10,6 +10,7 @@ import {
   deviceCallAs,
   getKitchenPace,
   type KitchenOrder,
+  listUnavailable,
   type KitchenStatus,
   type Result,
   type StorePace,
@@ -111,4 +112,9 @@ export async function closeKitchenDay(): Promise<Result<{ count: number }>> {
 /** Reads the pace again (the owner may have changed it on Início). */
 export async function readKitchenPace(): Promise<Result<StorePace>> {
   return getKitchenPace();
+}
+
+/** What is unavailable right now (ids), read again with the board's slow reload (COM-100). */
+export async function readUnavailable(): Promise<Result<string[]>> {
+  return listUnavailable();
 }

@@ -7,6 +7,7 @@ import {
   closeKitchenDay,
   moveOrder,
   readKitchenPace,
+  readUnavailable,
   setAvailable,
   setKitchenPace,
 } from "@/app/kitchen/actions";
@@ -29,6 +30,7 @@ import { applyCollected } from "@/lib/kitchen/collected";
 import type { Feature } from "@/lib/core/served";
 import { kitchenLines, type KitchenOrder, orderLabel } from "@/lib/kitchen/order";
 import { newerPace } from "@/lib/kitchen/pace";
+import { mergeUnavailable } from "@/lib/kitchen/unavailable";
 
 import { CancelDialog, cancelErrorText } from "./cancel-dialog";
 import { CloseDayButton, CloseDayDialog } from "./close-day-dialog";
@@ -49,7 +51,10 @@ const POLL_MS = 2_000;
 const RECONNECT_MS = 30_000;
 /** While live, reload the whole list this often, so a lost event cannot leave the board wrong (KDS WF-11). */
 const FULL_REFRESH_MS = 60_000;
-/** While polling, read the store's pace this often; live, the stream announces it (COM-121). */
+/**
+ * While polling, read the store's pace (COM-121) and what is unavailable (COM-100) this
+ * often; live, the stream announces the pace and the 60 s reload reads both.
+ */
 const PACE_POLL_MS = 10_000;
 
 /** Open orders, or today's collected ones, as Go has them; null while Go or the network cannot answer. */
@@ -90,6 +95,7 @@ export function KitchenBoard({
   initial,
   initialCollected,
   initialPace,
+  initialUnavailable = [],
   unserved = [],
 }: {
   initial: KitchenOrder[];
@@ -97,6 +103,8 @@ export function KitchenBoard({
   initialCollected: KitchenOrder[];
   /** Null when Go did not answer; the header then shows a plain "Ritmo". */
   initialPace: StorePace | null;
+  /** Ids of the products and options unavailable when the page loaded ("Indisponível", COM-100). */
+  initialUnavailable?: readonly string[];
   /** What this Core API does not serve yet (COM-177): its controls are left out. */
   unserved?: readonly Feature[];
 }) {
@@ -126,12 +134,15 @@ export function KitchenBoard({
   // "Encerrar o dia" (G-K9): the confirmation and its last error.
   const [closeOpen, setCloseOpen] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
-  // "Acabou" (G-K4): the line being asked about, and what this tablet marked unavailable.
+  // "Acabou" (G-K4): the line being asked about, and what is unavailable: Go's list, read on
+  // opening and with every slow reload (COM-100), plus what this tablet marked since.
   const [soldOutAsk, setSoldOutAsk] = useState<{ line: number; target: SoldOutTarget } | null>(
     null,
   );
   const [soldOutError, setSoldOutError] = useState<string | null>(null);
-  const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
+  const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set(initialUnavailable));
+  // When this tablet last marked or brought back each id, so a read that left before it cannot undo it.
+  const markChanges = useRef(new Map<string, number>());
   // Highest version seen per order, so late events and reloads cannot move a card back (G-K3).
   const seen = useRef<Seen>(
     new Map([...initial, ...initialCollected].map((o) => [o.number, { version: o.version, at: 0 }])),
@@ -149,7 +160,11 @@ export function KitchenBoard({
     return ids;
   };
   const onIncoming = useEffectEvent((list: KitchenOrder[]) => alert.arrived(newPaid(list)));
-  const onPaceTick = useEffectEvent(() => void reloadPace());
+  /** The slow reads: the pace and what is unavailable. */
+  const onSlowTick = useEffectEvent(() => {
+    void reloadPace();
+    void reloadUnavailable();
+  });
   /** A pace from Go (stream or read); an older one than the board's is dropped. */
   const showPace = (next: StorePace) => setPace((current) => newerPace(current, next));
   const onPaceEvent = useEffectEvent((next: StorePace) => showPace(next));
@@ -190,7 +205,7 @@ export function KitchenBoard({
   async function refreshNow() {
     if (refreshing) return;
     setRefreshing(true);
-    await Promise.all([refresh(), reloadPace()]);
+    await Promise.all([refresh(), reloadPace(), reloadUnavailable()]);
     setRefreshing(false);
   }
 
@@ -198,6 +213,15 @@ export function KitchenBoard({
   async function reloadPace() {
     const result = await readKitchenPace().catch(() => null);
     if (result?.ok) showPace(result.data);
+  }
+
+  /** Reads what is unavailable again; keeps the marks on screen if Go does not answer (COM-100). */
+  async function reloadUnavailable() {
+    const startedAt = Date.now();
+    const result = await readUnavailable().catch(() => null);
+    if (!result?.ok) return;
+    const read = result.data;
+    setMarked((current) => mergeUnavailable(current, read, markChanges.current, startedAt));
   }
 
   /** Saves the pace from the K4 dialog. */
@@ -250,7 +274,7 @@ export function KitchenBoard({
     const timer = setInterval(async () => {
       const snapshot = await fetchSnapshot();
       if (snapshot) onSnapshot(snapshot);
-      onPaceTick();
+      onSlowTick();
     }, FULL_REFRESH_MS);
     return () => clearInterval(timer);
   }, [live]);
@@ -270,7 +294,7 @@ export function KitchenBoard({
     const startPolling = () => {
       setLive(false);
       if (!poll) poll = setInterval(refresh, POLL_MS);
-      if (!pacePoll) pacePoll = setInterval(onPaceTick, PACE_POLL_MS);
+      if (!pacePoll) pacePoll = setInterval(onSlowTick, PACE_POLL_MS);
       retry = setTimeout(connect, RECONNECT_MS);
     };
 
@@ -296,9 +320,9 @@ export function KitchenBoard({
         clearInterval(pacePoll);
         poll = undefined;
         pacePoll = undefined;
-        // Catch up on anything missed while disconnected, the pace included.
+        // Catch up on anything missed while disconnected, the pace and sold-out included.
         void refresh();
-        onPaceTick();
+        onSlowTick();
       };
       stream.onerror = () => {
         stream?.close();
@@ -385,6 +409,7 @@ export function KitchenBoard({
         return;
       }
       const key = soldOutKey(target);
+      markChanges.current.set(key, Date.now());
       setMarked((current) => {
         const next = new Set(current);
         if (soldOut) next.add(key);

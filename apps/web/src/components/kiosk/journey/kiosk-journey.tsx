@@ -3,7 +3,14 @@
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useReducer, useRef, useState, useTransition } from "react";
 
-import { beginJourney, priceBasket, recordJourneyEvent, removeCoupon, switchLanguage } from "@/app/kiosk/actions";
+import {
+  beginJourney,
+  priceBasket,
+  recordJourneyEvent,
+  refreshMenu,
+  removeCoupon,
+  switchLanguage,
+} from "@/app/kiosk/actions";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { basketUnits, toOrderItems } from "@/lib/kiosk/basket";
 import { swapTo } from "@/lib/kiosk/builder";
@@ -17,7 +24,14 @@ import { CouponRow, CouponSheet } from "./coupon-sheet";
 import { CrossSellSheet } from "./cross-sell-sheet";
 import { IdleGuard } from "./idle-guard";
 import { ItemScreen } from "./item-screen";
-import { currentTotals, initialJourney, journeyReducer, lastTotal, totalsKey } from "./journey-state";
+import {
+  basketNeedsChoice,
+  currentTotals,
+  initialJourney,
+  journeyReducer,
+  lastTotal,
+  totalsKey,
+} from "./journey-state";
 import { MenuScreen, type MenuScroll } from "./menu-screen";
 import { OrderTypeScreen } from "./order-type-screen";
 import { preloadMenuPhotos } from "./photo-preload";
@@ -44,6 +58,12 @@ const IDLE_PHASES = new Set(["orderType", "startFailed", "menu", "item", "basket
 const PRICED_PHASES = new Set(["menu", "item", "basket"]);
 /** Waits for the guest to stop tapping before pricing the basket. */
 const TOTALS_DEBOUNCE_MS = 400;
+/**
+ * The menu check of "Seu pedido" (normally a 304 in tens of milliseconds) is
+ * given up after this: a slow Core never holds the guest, and the payment's
+ * own guards stay.
+ */
+const MENU_CHECK_TIMEOUT_MS = 3_000;
 
 /** The attract screen re-reads the config every 45 s, so the kiosk closes by itself. */
 const GATE_RECHECK_MS = 45_000;
@@ -57,7 +77,8 @@ const ORDER_TYPE_TAP_GUARD_MS = 400;
 
 /**
  * The guest journey on Core v2, from the tap on the attract screen on. Every
- * step after the tap is one client-side flow over the menu loaded at start;
+ * step after the tap is one client-side flow over the menu loaded at start,
+ * moved to a new menu when "Seu pedido" finds the Core's has changed (COM-209);
  * the server is called only through the kiosk's Server Actions, and every
  * amount on screen comes back from `POST /v2/totals`. `attract` holds the
  * attract screen (a Server Component) rendered once per language. `takeOut`
@@ -74,10 +95,13 @@ export function KioskJourney({
   settings,
   attract,
   takeOut,
+  removedNote,
 }: {
   settings: KioskSettings;
   attract: Record<Language, ReactNode>;
   takeOut: boolean;
+  /** Write the "sem X" note on every line (`option-kinds` unserved, see `toOrderItems`). */
+  removedNote: boolean;
 }) {
   const router = useRouter();
   const [journey, dispatch] = useReducer(journeyReducer, settings.defaultLanguage, initialJourney);
@@ -101,7 +125,9 @@ export function KioskJourney({
   const menuScrollRef = useRef<MenuScroll | null>(null);
   const [totalsAttempt, setTotalsAttempt] = useState(0);
   const key = totalsKey(journey);
-  const needsTotals = PRICED_PHASES.has(phase) && journey.basket.length > 0;
+  // A line short of a choice the menu now requires would be refused: it waits for the guest.
+  const needsTotals = PRICED_PHASES.has(phase) && journey.basket.length > 0 && !basketNeedsChoice(journey);
+  const checkingMenu = phase === "basket" && journey.menuCheck !== null;
 
   // A journey that ended (success, cancel, idle) takes its scroll position with it.
   useEffect(() => {
@@ -115,7 +141,7 @@ export function KioskJourney({
     let live = true;
     const { menu, basket, basketId, orderType } = journey;
     const timer = setTimeout(() => {
-      priceBasket({ basketId, items: toOrderItems(menu, basket), language, orderType })
+      priceBasket({ basketId, items: toOrderItems(menu, basket, removedNote), language, orderType })
         .catch(() => ({ ok: false as const, code: "CORE_UNAVAILABLE" as const }))
         .then((result) => {
           if (!live) return;
@@ -135,6 +161,38 @@ export function KioskJourney({
     // `key` covers lines, coupon, language and order type; `totalsAttempt` is the retry button.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsTotals, key, totalsAttempt]);
+
+  // "Seu pedido" asks the Core whether the menu changed since the journey loaded it
+  // (design 2026-12-10-kiosk-menu-change-mid-order, 5.2): on every opening, and once
+  // after the Core refused the basket. The reducer starts and drops the check; an
+  // answer for a screen the guest left, or one that fails or is late, changes nothing.
+  useEffect(() => {
+    if (!checkingMenu) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), MENU_CHECK_TIMEOUT_MS);
+    });
+    const { orderType, menuEtag } = journey;
+    void Promise.race([refreshMenu({ language, orderType, etag: menuEtag }).catch(() => null), late]).then((result) => {
+      clearTimeout(timer);
+      if (!live) return;
+      const changed = result?.ok && result.data.changed ? result.data : null;
+      dispatch({
+        type: "menuChecked",
+        refreshed: changed && {
+          menu: readMenu(changed.menu, changed.kitchenNames, orderType),
+          menuEtag: changed.etag,
+        },
+      });
+    });
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+    // The check is for this language, order type and menu; another one starts its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkingMenu, language, journey.orderType, journey.menuEtag]);
 
   // Once the menu is here, all its photos go to the browser in the background,
   // so a category or an item opens with its photo already loaded (COM-173).
@@ -218,8 +276,14 @@ export function KioskJourney({
       const { orderType } = journey;
       const result = await switchLanguage(next, orderType).catch(() => null);
       if (result?.ok) {
-        const { menu, kitchenNames, strings } = result.data;
-        dispatch({ type: "relocalized", language: next, menu: readMenu(menu, kitchenNames, orderType), strings });
+        const { menu, kitchenNames, strings, menuEtag } = result.data;
+        dispatch({
+          type: "relocalized",
+          language: next,
+          menu: readMenu(menu, kitchenNames, orderType),
+          menuEtag,
+          strings,
+        });
       } else {
         setLanguageError({ language: next, phase });
       }
@@ -240,8 +304,8 @@ export function KioskJourney({
       const result = await switchLanguage(language, next).catch(() => null);
       setSwitching(false);
       if (!result?.ok) return setSwitchError(phase);
-      const { menu, kitchenNames, strings } = result.data;
-      dispatch({ type: "switchOrderType", orderType: next, menu: readMenu(menu, kitchenNames, next), strings });
+      const { menu, kitchenNames, strings, menuEtag } = result.data;
+      dispatch({ type: "switchOrderType", orderType: next, menu: readMenu(menu, kitchenNames, next), menuEtag, strings });
     });
   }
 
@@ -253,7 +317,7 @@ export function KioskJourney({
   async function dropCoupon() {
     const { basketId, coupon, menu, basket, orderType } = journey;
     if (basketId && coupon && menu) {
-      const items = toOrderItems(menu, basket);
+      const items = toOrderItems(menu, basket, removedNote);
       const removed = await removeCoupon({ basketId, items, code: coupon, orderType }).catch(() => null);
       if (!removed?.ok) return;
     }
@@ -328,7 +392,7 @@ export function KioskJourney({
         <CouponSheet
           current={journey.coupon}
           basketId={journey.basketId}
-          items={toOrderItems(journey.menu, journey.basket)}
+          items={toOrderItems(journey.menu, journey.basket, removedNote)}
           language={language}
           orderType={journey.orderType}
           strings={strings}
@@ -479,6 +543,7 @@ export function KioskJourney({
             journey={journey}
             strings={strings}
             cardAvailable={settings.cardAvailable}
+            removedNote={removedNote}
             onRepriced={(result) => dispatch({ type: "priced", key, result })}
             onPlaced={(placed) => dispatch({ type: "placed", placed })}
             onBack={() => dispatch({ type: "openBasket" })}

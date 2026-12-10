@@ -21,6 +21,18 @@ A table order (`PLACED`, COM-180) sits in Novos with the paid ones: a status rea
 through `columnOf()` (`src/lib/kitchen/board.ts`), never by comparing to `"PAID"`, and an unknown status
 leaves the board. Its card has a "Mesa 7" strip under the band (`bg-chip`, 28 px), its drawer a "Mesa 7"
 chip, its history "Lançado pelo garçom", and it has no "Cancelar pedido".
+"Indisponível" on an order line (instead of "Acabou") comes from the active menu: `listUnavailable()`
+(`src/lib/kitchen/core.ts`) reads `GET /v2/menus/active` with the kitchen's token when the board opens
+and with every slow reload (60 s live, 10 s polling), and `mergeUnavailable()` keeps a mark this tablet
+made after a read left (COM-100). There is no kitchen-only read in the contract.
 A take-out order (`orderType: TAKE_OUT`, contract 2.3.0) has a "PARA LEVAR" strip under the band
 (`takeOutLabel()` in `src/lib/kitchen/order.ts`; `bg-ink text-on-dark`, the strongest contrast) and a
 "PARA LEVAR" chip in its drawer header. Dine-in cards have neither.
+Under each line's name (COM-208, contract 2.4.0, design `docs/specs/2026-12-10-com-sem-modifiers-totem-design.md`
+5.4): the choices, "Com:" with the extras (`INGM`), "Sem:" with `removed` in the red of "Obs.:", then
+"Obs.:". One component, `LineDetail` (`src/components/kitchen/line-detail.tsx`), draws it on the card,
+the drawer and Retirados (no note there); Produção uses `lineSummary()`. `kitchenLines()` reads a line
+this way only when some line at any depth has `modifierType` or a non-empty `removed`
+(`hasOptionKinds`); an order priced before 2.4.0 keeps every option in one list, as before. Kept
+ingredients are hidden but stay in `choices` ("Acabou") and in the merge key. No gate: the kitchen
+follows the fields whatever `CORE_UNSERVED` says. No prices on the kitchen.

@@ -54,6 +54,45 @@ describe("priceBasket", () => {
     expect(totals.orderItems![0].modifiers![1].modifiers![0]).toMatchObject({ id: "S-BBQ", name: "Molho barbecue" });
   });
 
+  it("marks each option line with its group's type, SIZE for a size (contract 2.4.0)", () => {
+    const [burger, cola] = totalsOf([burgerWithExtras, largeCola]).orderItems!;
+    expect(burger).not.toHaveProperty("modifierType");
+    expect(burger.modifiers!.map((m) => m.modifierType)).toEqual(["MODI", "MODI"]);
+    expect(burger.modifiers![1].modifiers![0].modifierType).toBe("MODI");
+    expect(cola.modifiers![0].modifierType).toBe("SIZE");
+  });
+
+  it("lists the default ingredients a line did not pick, in menu order, in the request's language", () => {
+    const keepTomato = {
+      ...burgerWithExtras,
+      modifiers: [...burgerWithExtras.modifiers!, { id: "I-TOMATO", quantity: 1, uniqueId: 5, parentId: 1, position: 2 }],
+    };
+    const [none, tomato, cola] = totalsOf([burgerWithExtras, keepTomato, largeCola]).orderItems!;
+    expect(none.removed).toEqual([
+      { id: "I-LETTUCE", name: "Alface" },
+      { id: "I-TOMATO", name: "Tomate" },
+    ]);
+    expect(tomato.removed).toEqual([{ id: "I-LETTUCE", name: "Alface" }]);
+    expect(tomato.modifiers!.find((m) => m.id === "I-TOMATO")?.modifierType).toBe("INGR");
+    expect(cola).not.toHaveProperty("removed");
+    const english = priceBasket({ orderType: "DINEIN", items: [keepTomato] }, "en", null, "B-test");
+    if ("error" in english) throw new Error("not priced");
+    expect(english.totals.orderItems![0].removed).toEqual([{ id: "I-LETTUCE", name: "Lettuce" }]);
+  });
+
+  it("sends no removed when every ingredient stays", () => {
+    const keepAll = {
+      id: "1001",
+      quantity: 1,
+      uniqueId: 1,
+      modifiers: [
+        { id: "I-LETTUCE", quantity: 1, uniqueId: 2, parentId: 1, position: 1 },
+        { id: "I-TOMATO", quantity: 1, uniqueId: 3, parentId: 1, position: 2 },
+      ],
+    };
+    expect(totalsOf([keepAll]).orderItems![0]).not.toHaveProperty("removed");
+  });
+
   it("an unavailable option is ITEM_UNAVAILABLE", () => {
     const bacon = { ...burgerWithExtras, modifiers: [{ id: "X-BACON", quantity: 1, uniqueId: 2, parentId: 1 }] };
     expect(errorOf([bacon])).toMatchObject({ code: "ITEM_UNAVAILABLE", detail: "X-BACON" });

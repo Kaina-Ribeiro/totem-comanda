@@ -57,13 +57,17 @@ function kitchenNote(product: Product, line: BasketLine): string | null {
   return note ? note.slice(0, NOTE_MAX) : null;
 }
 
-/** The v2 order lines for the basket: one product line per unit, `uniqueId` from 1. */
-export function toOrderItems(menu: KioskMenu, lines: BasketLine[]): OrderItem[] {
+/**
+ * The v2 order lines for the basket: one product line per unit, `uniqueId` from 1.
+ * `removedNote`: also write the "sem X" note, while the Core API does not send
+ * `CheckItem.removed` (`option-kinds` in `CORE_UNSERVED`, contract 2.4.0).
+ */
+export function toOrderItems(menu: KioskMenu, lines: BasketLine[], removedNote: boolean): OrderItem[] {
   let next = 1;
   const items: OrderItem[] = [];
   for (const line of lines) {
     const product = menu.products[line.productId];
-    const note = product ? kitchenNote(product, line) : null;
+    const note = product && removedNote ? kitchenNote(product, line) : null;
     for (let unit = 0; unit < line.quantity; unit++) {
       const uniqueId = next++;
       const modifiers: OrderItem[] = [];
@@ -108,16 +112,25 @@ export function lineUnits(lines: BasketLine[], totals: TotalsResponse): Map<stri
   return units;
 }
 
+/** An extra under "Com:": `path` is the option ids from the product down, to find its price. */
+export type ExtraName = { name: string; quantity: number; path: string[] };
+
 /**
- * The summary under a basket line: `picks` are the options chosen, in menu order
- * with nested picks after their option ("2× Queijo extra", "Molho barbecue"), for
- * one line; `removed` are the default ingredients taken out, at any depth, for the
- * "Sem:" list under it.
+ * The summary under a basket line, by the display rule of contract 2.4.0
+ * (design 2026-12-10-com-sem-modifiers, 3.3), read from the menu and the picks
+ * at any depth, in menu order with nested picks after their option:
+ * `choices` (sizes and other choices, "2× Queijo" when more than one), `extras`
+ * (`INGM` options, for "Com:") and `removed` (default ingredients taken out, for
+ * "Sem:"). Ingredients kept are not shown.
  */
-export function pickNames(product: Product, line: BasketLine): { picks: string[]; removed: string[] } {
-  const picks: string[] = [];
+export function pickNames(
+  product: Product,
+  line: BasketLine,
+): { choices: string[]; extras: ExtraName[]; removed: string[] } {
+  const choices: string[] = [];
+  const extras: ExtraName[] = [];
   const removed: string[] = [];
-  const walk = (groups: MenuGroup[]) => {
+  const walk = (groups: MenuGroup[], path: string[]) => {
     for (const group of groups) {
       for (const option of group.options) {
         const pick = line.picks.find((p) => p.groupKey === group.key && p.optionId === option.id);
@@ -127,11 +140,24 @@ export function pickNames(product: Product, line: BasketLine): { picks: string[]
           continue;
         }
         if (!quantity) continue;
-        picks.push(quantity > 1 ? `${quantity}× ${option.name}` : option.name);
-        walk(option.groups);
+        const at = [...path, option.id];
+        if (group.modifierType === "INGM") extras.push({ name: option.name, quantity, path: at });
+        else choices.push(quantity > 1 ? `${quantity}× ${option.name}` : option.name);
+        walk(option.groups, at);
       }
     }
   };
-  walk(product.groups);
-  return { picks, removed };
+  walk(product.groups, []);
+  return { choices, extras, removed };
+}
+
+/**
+ * The Core's price of one extra in a priced unit (`lineUnits`), found by following
+ * its path of option ids down `CheckItem.modifiers`: for one unit of the product,
+ * as the line's price. Null when the unit is not priced or has no such option.
+ */
+export function extraPrice(unit: CheckItem | null, path: string[]): number | null {
+  let at: CheckItem | undefined = unit ?? undefined;
+  for (const id of path) at = at?.modifiers?.find((m) => m.id === id);
+  return at && at !== unit ? (at.total ?? null) : null;
 }

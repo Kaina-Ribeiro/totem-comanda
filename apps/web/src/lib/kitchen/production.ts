@@ -1,5 +1,5 @@
 import { type Column, columnOf } from "./board";
-import { kitchenLines, type KitchenOrder } from "./order";
+import { kitchenLines, type KitchenOrder, lineSummary } from "./order";
 
 /** Which open orders the Produção tab adds up (K3). */
 export type ProductionScope = "open" | "new";
@@ -8,7 +8,7 @@ export type ProductionItem = {
   itemId: string;
   name: string;
   quantity: number;
-  /** Option combinations with how many of each; lines without options are left out. */
+  /** Option combinations with how many of each; lines with nothing to show (`lineSummary`) are left out. */
   variants: { key: string; label: string; quantity: number }[];
   /** Order numbers that need this item, in board order. */
   orders: string[];
@@ -38,11 +38,12 @@ export function productionTotals(
       }
       item.quantity += line.quantity;
       if (!item.orders.includes(order.customerCheckNumber)) item.orders.push(order.customerCheckNumber);
-      if (line.options.length === 0) continue;
+      const label = lineSummary(line);
+      if (!label) continue;
       const key = line.variant;
       const variant = item.variants.find((v) => v.key === key);
       if (variant) variant.quantity += line.quantity;
-      else item.variants.push({ key, label: line.options.join(" · "), quantity: line.quantity });
+      else item.variants.push({ key, label, quantity: line.quantity });
     }
   }
   const items = [...byId.values()].sort((a, b) => collator.compare(a.name, b.name));

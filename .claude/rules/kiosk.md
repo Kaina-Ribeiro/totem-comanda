@@ -54,8 +54,32 @@ address and no cache keeps the old one.
   SPEC 4.2): "A partir de" until the required choices are made, then the price times the quantity.
   Disabled, it is `wheat`, not half opacity, so the price stays readable.
 - "Seu pedido": no coupon row (`COUPON_ON_BASKET` in `kiosk-journey.tsx` brings it back; sheet and
-  state stay), "Selecionar mais itens" next to paying, picks on one line and ingredients taken out
-  under "Sem:". The cross-sell sheet takes any quantity of a product with no choice.
+  state stay), "Selecionar mais itens" next to paying. The cross-sell sheet takes any quantity of a
+  product with no choice.
+- Under each line (COM-208, design `docs/specs/2026-12-10-com-sem-modifiers-totem-design.md` 5.1):
+  the choices on one line, "Com:" with one row per extra (`INGM`) and its price, and "Sem:" with the
+  ingredients taken out; kept ingredients never show. `pickNames` reads the menu and the picks, so it
+  does not need contract 2.4.0; each extra's price is its option line's `total` in the priced unit
+  (`extraPrice`, by its path of option ids), hidden while re-pricing like the line price.
+
+## The menu changes mid-order (COM-209, design `docs/specs/2026-12-10-kiosk-menu-change-mid-order-design.md`)
+
+- The journey keeps the Core's ETag of its menu (`menuEtag`, from `beginJourney` and
+  `switchLanguage`). Every opening of "Seu pedido" (from the menu, an item or checkout) asks
+  `refreshMenu({ language, orderType, etag })`; so does a basket the Core refuses there with
+  `VALIDATION_FAILED`, once per basket (`recheckedKey`: no loop). Never on the menu or item
+  screen. The reducer starts and drops the check (`menuCheck`); an answer for a screen the guest
+  left, a failure or one later than 3 s (`MENU_CHECK_TIMEOUT_MS`) changes nothing. A tap on pay
+  during the check waits for it (spinner on the button); a changed menu drops that tap.
+- A new menu fits every line (`fitLine` / `fitBasket`, `src/lib/kiosk/menu-change.ts`): only the
+  same option id is the same option; ingredients taken out stay out; a pick whose group left goes
+  to the one group of its level that offers it; a price that moved is a change (compared, never
+  added). The same fitting runs on a language switch and on the order-type pill (there without
+  prices). Identical lines after fitting are not merged.
+- "Seu pedido" shows "Um de seus itens mudou, confira a descrição!" (`bg-butter`), "Mudou" on a
+  changed line until it is saved or removed (`altered`), and "Escolha: {grupo}" on a line short of
+  a required choice (`lineMissingChoice`, from the menu): then the basket is not priced, the total
+  is "—" and paying is off. `totalsKey` holds `menuEtag`, so a price-only change is priced again.
 
 ## Take-out on the journey (COM-204, same design, 5.2)
 
@@ -75,8 +99,10 @@ address and no cache keeps the old one.
 ## Kiosk performance rules (the ARM board is the weakest part)
 
 - Load the menu once at journey start and keep it in memory (spec OP-START-04). Menu, item and
-  cart are one client-side flow; the only server call is the Core API pricing the basket (`POST /v2/totals`,
-  debounced 400 ms after a change), which never blocks a tap.
+  cart are one client-side flow with two server calls, and neither blocks a tap: the Core API
+  pricing the basket (`POST /v2/totals`, debounced 400 ms after a change), and the menu check each
+  time "Seu pedido" opens (`refreshMenu`, normally a `304`; below). Nothing else calls the server
+  mid-journey.
 - The attract, closed and unavailable screens are Server Components. Client code only for the
   journey (menu, item builder, basket, checkout and the success screen with its countdown), the
   paused screen and the idle timer.
@@ -91,7 +117,11 @@ address and no cache keeps the old one.
   kiosk render after a start, then every 10 minutes, the server resizes the active menu's photos
   in the background (`warmMenuPhotos`, production only), in the widths of `KIOSK_PHOTO_WIDTHS`.
 - The service worker never caches the BFF's `/api/*` routes (`NetworkOnly` in `sw.ts`: a cached
-  kitchen order list was served as current when the server dropped). `SerwistProvider` in
+  kitchen order list was served as current when the server dropped), nor pages and their RSC
+  payloads (`isLiveRequest`, COM-10: defaultCache's `others` served yesterday's kiosk or kitchen
+  page instead of the offline screen). A page load the server cannot answer gets the precached
+  `/~offline`, which reloads by itself once the server answers (≤ 5 s). To check: production build,
+  open `/kiosk`, stop the server, reload → "Temporariamente offline"; start it → back by itself. `SerwistProvider` in
   `src/app/layout.tsx` runs with `reloadOnOnline={false}` (a reload on reconnect lost the basket
   and a Pix just paid) and `cacheOnNavigation={false}` (it rendered every navigation twice on the
   server); `useOffline` and the offline overlay handle reconnecting (COM-201).

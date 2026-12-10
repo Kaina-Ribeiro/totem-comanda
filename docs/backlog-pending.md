@@ -22,6 +22,13 @@ Com a Core API do primeiro corte (sem `GET /v2/kitchen/stream`) a tela da cozinh
 polling de 2 s, mas o topo fica em "Reconectando… atualiza a cada 2 s". Visto no itodev em
 28 nov 2026, na COM-177. Caminho provável: um nome novo em `CORE_UNSERVED`. Não corrigido.
 
+## Bug: em dev, o navegador pareado como "Cozinha" volta a ser totem
+
+Em `npm run dev` com o mock, depois de "Cozinha" em `/` o quadro abre, mas em segundos a polling
+`/api/kitchen/orders` responde 502 `DEVICE_UNAVAILABLE` e a página vai para `/kiosk` (o navegador
+virou totem de novo); uma ação ("Começar") faz o mesmo. Visto em 10 dez 2026, na COM-208, num
+navegador que antes fez um pedido como totem. Só dev; não investigado. Não corrigido.
+
 ## Story: fotos dos 9 itens sem foto no itodev
 
 Na Core API do itodev, 7 dos 16 itens têm foto (as de `mock/media/casa-do-pastel`). Faltam:

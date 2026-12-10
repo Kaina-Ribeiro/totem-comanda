@@ -31,3 +31,24 @@ describe("KioskDeviceGate: take-out (COM-204)", () => {
     expect(await takeOutProp()).toBe(false);
   });
 });
+
+describe("KioskDeviceGate: the \"sem X\" note (contract 2.4.0)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  async function removedNoteProp() {
+    const tree = (await KioskDeviceGate()) as ReactElement<{ children: ReactElement<{ removedNote?: boolean }>[] }>;
+    return tree.props.children.find((child) => child.type === KioskGate)?.props.removedNote;
+  }
+
+  it("keeps writing it while CORE_UNSERVED lists option-kinds", async () => {
+    vi.stubEnv("CORE_UNSERVED", "pace,tables,option-kinds");
+    expect(await removedNoteProp()).toBe(true);
+  });
+
+  it("stops once the Core API serves option kinds", async () => {
+    vi.stubEnv("CORE_UNSERVED", "pace,tables");
+    expect(await removedNoteProp()).toBe(false);
+  });
+});

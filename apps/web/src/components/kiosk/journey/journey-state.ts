@@ -1,6 +1,7 @@
 import type { SubmitOrderResponse, TotalsResponse } from "@/app/kiosk/actions";
 import { type BasketLine, type CheckItem, lineUnits } from "@/lib/kiosk/basket";
 import type { Result } from "@/lib/kiosk/core";
+import { fitBasket, lineMissingChoice } from "@/lib/kiosk/menu-change";
 import { findProduct, type KioskMenu, type KioskOrderType } from "@/lib/kiosk/menu-graph";
 import type { Language, Strings } from "@/lib/kiosk/strings";
 
@@ -29,9 +30,24 @@ export type Journey = {
   journeyStartedTimestamp: string | null;
   /** The menu loaded at journey start, in `language`, read into a tree. */
   menu: KioskMenu | null;
+  /** The Core's ETag of `menu`: "Seu pedido" asks the Core whether it is still the active one. */
+  menuEtag: string | null;
   strings: Strings | null;
   /** What the kiosk sends: product and option ids with quantities, never prices. */
   basket: BasketLine[];
+  /**
+   * Lines a menu change altered ("Mudou", or "Escolha" while a choice is missing),
+   * by guid, until the guest saves or removes them.
+   */
+  altered: string[];
+  /**
+   * The menu check of "Seu pedido" (design 2026-12-10-kiosk-menu-change-mid-order, 5.2):
+   * set while it runs, on every opening of the screen and once after a basket the
+   * Core refused (VALIDATION_FAILED). A tap on pay meanwhile waits here (`payKey`).
+   */
+  menuCheck: { payKey: string | null } | null;
+  /** The basket (`totalsKey`) a VALIDATION_FAILED already checked the menu for: once, never a loop. */
+  recheckedKey: string | null;
   /**
    * The section open on the menu screen, as ids from the top category down to
    * the subcategory on screen (`resolveTrail`); empty is the first category.
@@ -68,12 +84,15 @@ export type JourneyAction =
       orderNonce: string;
       journeyStartedTimestamp: string | null;
       menu: KioskMenu;
+      menuEtag: string | null;
       strings: Strings;
     }
   | { type: "startFailed" }
-  | { type: "relocalized"; language: Language; menu: KioskMenu; strings: Strings }
+  | { type: "relocalized"; language: Language; menu: KioskMenu; menuEtag: string | null; strings: Strings }
   /** The pill: the menu reloaded for the other type. Only on the menu and basket screens. */
-  | { type: "switchOrderType"; orderType: KioskOrderType; menu: KioskMenu; strings: Strings }
+  | { type: "switchOrderType"; orderType: KioskOrderType; menu: KioskMenu; menuEtag: string | null; strings: Strings }
+  /** The menu check came back: the new menu when it changed; null when it did not, or failed. */
+  | { type: "menuChecked"; refreshed: { menu: KioskMenu; menuEtag: string | null } | null }
   | { type: "addLine"; line: BasketLine }
   /** A category on the rail: its top level. */
   | { type: "pickSection"; sectionId: string }
@@ -110,8 +129,12 @@ export function initialJourney(language: Language): Journey {
     orderNonce: null,
     journeyStartedTimestamp: null,
     menu: null,
+    menuEtag: null,
     strings: null,
     basket: [],
+    altered: [],
+    menuCheck: null,
+    recheckedKey: null,
     sectionPath: [],
     item: null,
     coupon: null,
@@ -123,7 +146,18 @@ export function initialJourney(language: Language): Journey {
   };
 }
 
+/**
+ * Every opening of "Seu pedido" (from the menu, an item or checkout) starts a
+ * menu check, and leaving it drops the check: an answer that comes back after
+ * the guest left is ignored, and the next opening asks again.
+ */
 export function journeyReducer(state: Journey, action: JourneyAction): Journey {
+  const next = reduce(state, action);
+  if (next.phase !== "basket") return next.menuCheck ? { ...next, menuCheck: null } : next;
+  return state.phase === "basket" ? next : { ...next, menuCheck: { payKey: null } };
+}
+
+function reduce(state: Journey, action: JourneyAction): Journey {
   switch (action.type) {
     case "language":
       return { ...state, language: action.language };
@@ -140,28 +174,26 @@ export function journeyReducer(state: Journey, action: JourneyAction): Journey {
         orderNonce: action.orderNonce,
         journeyStartedTimestamp: action.journeyStartedTimestamp,
         menu: action.menu,
+        menuEtag: action.menuEtag,
         strings: action.strings,
       };
     case "startFailed":
       return state.phase === "starting" ? { ...state, phase: "startFailed" } : state;
     case "relocalized":
-      return {
-        ...state,
-        language: action.language,
-        menu: action.menu,
-        strings: action.strings,
-        sectionPath: keptTrail(action.menu, state.sectionPath),
-      };
+      return { ...withMenu(state, action.menu, action.menuEtag, true), language: action.language, strings: action.strings };
     case "switchOrderType":
       // Basket, coupon and trail stay; the totals key changes, so the basket is re-priced.
+      // Each type has its own prices: a price that moved is no news to the guest.
       if (state.phase !== "menu" && state.phase !== "basket") return state;
-      return {
-        ...state,
-        orderType: action.orderType,
-        menu: action.menu,
-        strings: action.strings,
-        sectionPath: keptTrail(action.menu, state.sectionPath),
-      };
+      return { ...withMenu(state, action.menu, action.menuEtag, false), orderType: action.orderType, strings: action.strings };
+    case "menuChecked": {
+      if (state.phase !== "basket" || !state.menuCheck) return state;
+      const { payKey } = state.menuCheck;
+      const checked = { ...state, menuCheck: null };
+      // A changed menu drops a waiting pay: the guest sees the message first.
+      if (action.refreshed) return withMenu(checked, action.refreshed.menu, action.refreshed.menuEtag, true);
+      return payKey ? reduce(checked, { type: "openCheckout", orderKey: payKey }) : checked;
+    }
     case "addLine":
       return withOffer({ ...state, basket: addOrMerge(state.basket, action.line) }, action.line);
     case "pickSection":
@@ -192,7 +224,8 @@ export function journeyReducer(state: Journey, action: JourneyAction): Journey {
       const basket = editGuid
         ? replaceOrMerge(state.basket, editGuid, action.line)
         : addOrMerge(state.basket, action.line);
-      const saved = { ...state, phase: state.item?.returnTo ?? "menu", item: null, basket };
+      const altered = state.altered.filter((guid) => guid !== editGuid);
+      const saved = { ...state, phase: state.item?.returnTo ?? "menu", item: null, basket, altered };
       return editGuid ? saved : withOffer(saved, action.line);
     }
     case "swapped":
@@ -223,20 +256,27 @@ export function journeyReducer(state: Journey, action: JourneyAction): Journey {
       };
     case "removeLine": {
       const basket = state.basket.filter((line) => line.guid !== action.guid);
-      return { ...state, basket, phase: basket.length === 0 && state.phase === "basket" ? "menu" : state.phase };
+      const altered = state.altered.filter((guid) => guid !== action.guid);
+      return { ...state, basket, altered, phase: basket.length === 0 && state.phase === "basket" ? "menu" : state.phase };
     }
     case "priced": {
       // A late answer for an older basket is dropped; Go's basket id is kept either way.
       const basketId = action.result.ok ? action.result.data.basketId : state.basketId;
       if (action.key !== totalsKey(state)) return { ...state, basketId };
-      return { ...state, basketId, totals: { key: action.key, basket: state.basket, result: action.result } };
+      const priced = { ...state, basketId, totals: { key: action.key, basket: state.basket, result: action.result } };
+      // On "Seu pedido", a basket the Core refuses may be on an old menu: check it, once per basket.
+      const refused = !action.result.ok && action.result.code === "VALIDATION_FAILED";
+      if (state.phase !== "basket" || !refused || state.recheckedKey === action.key) return priced;
+      return { ...priced, recheckedKey: action.key, menuCheck: state.menuCheck ?? { payKey: null } };
     }
     case "basketLost":
       return { ...state, basketId: null, coupon: null, totals: null, checkout: null };
     case "coupon":
       return { ...state, coupon: action.code };
     case "openCheckout": {
-      if (state.basket.length === 0 || !currentTotals(state)) return state;
+      if (state.basket.length === 0 || !currentTotals(state) || basketNeedsChoice(state)) return state;
+      // The menu check is still running: pay goes on when it comes back unchanged.
+      if (state.menuCheck) return { ...state, menuCheck: { payKey: action.orderKey } };
       const key = totalsKey(state);
       const keep = state.checkout?.key === key;
       return { ...state, phase: "checkout", checkout: keep ? state.checkout : { key, orderKey: action.orderKey } };
@@ -248,9 +288,18 @@ export function journeyReducer(state: Journey, action: JourneyAction): Journey {
   }
 }
 
-/** Identifies what a totals call was for: the lines, the coupon, the language of the names and the order type. */
-export function totalsKey(state: Pick<Journey, "basket" | "coupon" | "language" | "orderType">): string {
-  return JSON.stringify([state.basket, state.coupon, state.language, state.orderType]);
+/**
+ * Identifies what a totals call was for: the lines, the coupon, the language of
+ * the names, the order type and the menu (a price can change with nothing else).
+ */
+export function totalsKey(state: Pick<Journey, "basket" | "coupon" | "language" | "orderType" | "menuEtag">): string {
+  return JSON.stringify([state.basket, state.coupon, state.language, state.orderType, state.menuEtag]);
+}
+
+/** Some line lacks a choice the menu now requires: the basket cannot be priced or paid. */
+export function basketNeedsChoice(state: Pick<Journey, "menu" | "basket">): boolean {
+  const { menu } = state;
+  return !!menu && state.basket.some((line) => lineMissingChoice(menu, line));
 }
 
 /** Go's totals when they match the basket on screen, else null. */
@@ -283,6 +332,16 @@ const trailIds = (menu: KioskMenu, path: string[]) => resolveTrail(menu, path).m
 
 /** A reloaded menu has the same ids: the trail stays, cut where a section left it. */
 const keptTrail = (menu: KioskMenu, path: string[]) => (path.length > 0 ? trailIds(menu, path) : []);
+
+/**
+ * The journey on another menu (a menu change, a language or an order type): every
+ * basket line is fitted to it, and the lines that came out different join `altered`.
+ */
+function withMenu(state: Journey, menu: KioskMenu, menuEtag: string | null, prices: boolean): Journey {
+  const fitted = state.menu ? fitBasket(state.menu, menu, state.basket, prices) : { lines: state.basket, altered: [] };
+  const altered = [...new Set([...state.altered, ...fitted.altered])];
+  return { ...state, menu, menuEtag, basket: fitted.lines, altered, sectionPath: keptTrail(menu, state.sectionPath) };
+}
 
 /** After a product is added: its swap sell first, else its cross-sells. */
 function withOffer(state: Journey, line: BasketLine): Journey {
