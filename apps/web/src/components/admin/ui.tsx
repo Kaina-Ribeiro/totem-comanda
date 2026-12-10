@@ -123,7 +123,7 @@ export function Badge({
     danger: "bg-danger-bg text-danger",
   };
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${tones[tone]}`}>
+    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${tones[tone]}`}>
       {children}
     </span>
   );

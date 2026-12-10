@@ -21,7 +21,7 @@ hides their controls where `CORE_UNSERVED` names them (below).
 
 - What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
   (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`, `attract`,
-  `take-out`, `option-kinds`, separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
+  `take-out`, `option-kinds`, `stream`, separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
   deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
   brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,
   `asDevice` or `connection()`), never in a prerendered shell: the build has no such variable.
@@ -38,3 +38,8 @@ hides their controls where `CORE_UNSERVED` names them (below).
   kitchen follows `modifierType`/`removed` whenever a line has them. itodev's `web` lists it since
   10 Dec 2026 (`pace,force-menu,close-day,cancel-order,tables,option-kinds`); take it off only after
   the waiter app sends kept ingredients and the itodev Core API serves 2.4.0 (design 3.4, step 4).
+- `stream` (`GET /v2/kitchen/stream`, COM-211): Bruno's first cut has no kitchen event stream, so
+  `/api/kitchen/stream` answered 502 on every try and the kitchen header said "Reconectando…
+  atualiza a cada 2 s" all day. While listed the kitchen never opens the stream: it polls every 2 s
+  from the start and the header says "Atualiza a cada 2 s" on a calm chip. A stream that is served
+  and drops still shows "Reconectando…". itodev's `web` lists it since 10 Dec 2026.

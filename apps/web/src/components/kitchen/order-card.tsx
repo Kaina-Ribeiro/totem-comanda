@@ -61,16 +61,16 @@ export function OrderCard({
   const tone: Tone = ready ? "ready" : state === "late" ? "late" : isNew ? "new" : state;
   return (
     <article
-      className={`flex shrink-0 flex-col overflow-hidden rounded-[18px] border-[5px] bg-surface text-ink ${BORDER[tone]}`}
+      className={`relative flex shrink-0 flex-col overflow-hidden rounded-[18px] border-[5px] bg-surface text-ink ${BORDER[tone]}`}
     >
       <button
         onClick={onOpen}
         aria-label={`Abrir ${orderLabel(order).toLowerCase()}`}
         className="flex flex-col text-left transition-opacity active:opacity-80"
       >
-        <span className={`flex h-[68px] w-full items-center justify-between gap-2.5 px-4 ${BAND[tone]}`}>
-          <span className="text-[60px] leading-none font-bold">{order.customerCheckNumber}</span>
-          <span className="flex items-center gap-2.5 text-[25px] font-bold whitespace-nowrap">
+        <span className={`flex min-h-[68px] w-full items-center justify-between gap-2.5 px-4 py-1 ${BAND[tone]}`}>
+          <span className="shrink-0 text-[60px] leading-none font-bold">{order.customerCheckNumber}</span>
+          <span className="flex min-w-0 flex-wrap items-center justify-end gap-x-2.5 gap-y-1 text-right text-[25px] leading-[1.15] font-bold">
             {isNew && !ready && (
               <span className="flex h-[38px] items-center rounded-[19px] bg-ink px-3.5 text-[22px] text-on-dark">
                 Novo
@@ -91,11 +91,18 @@ export function OrderCard({
                 <path d="M12 7v5l3 2" />
               </svg>
             )}
-            {ready
-              ? `Pronto há ${minutes} min`
-              : state === "late"
-                ? `Atrasado, ${waitLabel(minutes)}`
-                : waitLabel(minutes)}
+            {/* A narrow column wraps the label, never inside "12 min" (COM-211). */}
+            {ready ? (
+              <span>
+                Pronto há <span className="whitespace-nowrap">{minutes} min</span>
+              </span>
+            ) : state === "late" ? (
+              <span>
+                Atrasado, <span className="whitespace-nowrap">{waitLabel(minutes)}</span>
+              </span>
+            ) : (
+              <span className="whitespace-nowrap">{waitLabel(minutes)}</span>
+            )}
             {!ready && state !== "late" && <span className="sr-only">, {WAIT_NAME[state]}</span>}
           </span>
         </span>
