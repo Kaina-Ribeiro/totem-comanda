@@ -42,10 +42,11 @@ Waiter support on the Core API side (phase 4 of `docs/plans/waiter-app-support.m
   `comanda/production/mock` build from a tag (`ref: v0.1.0` since 31 Oct 2026), never a branch.
   On release day prod takes the open line's last rc, with Kai's confirmation: Actions → Deploy,
   stage `prod` (needs `DEPLOY_PROD_APPS="comanda/production/mock comanda/production/web"`,
-  `DEPLOY_URL` and the `DEPLOY_TOKEN` secret); then the merge into master tags it final.
-  Until `deploy.yml` reaches master (the first release after COM-188), GitHub shows no Deploy
-  button: run Actions → Release **from master**, command `deploy`, stage `prod`, with the rc's tag
-  filled in. That old caller still reads `CUBESHIP_URL` and `CUBESHIP_TOKEN`, so keep both until then.
+  `DEPLOY_URL` and the Cubeship key); then the merge into master tags it final. Run Deploy from
+  the release branch: its caller is the one that runs (on master since the v0.11 merge, 10 Dec 2026).
+  The key is the secret `CUBESHIP_TOKEN` (no `DEPLOY_TOKEN` here; secrets cannot be copied): the
+  callers pass it when `DEPLOY_TOKEN` is empty since COM-172 (kit v1.4.1). The callers from COM-188
+  to COM-172 passed only `DEPLOY_TOKEN`, so every deploy-test and final failed from 7 to 10 Dec.
   Without those variables, deploy by hand after `node .git/release.mjs deploy-check <rc> --prod` passes.
 - Test stage is the Cubeship environment `itodev` (5 Nov 2026, COM-70): apps `comanda/itodev/mock`
   and `comanda/itodev/web`, same Dockerfiles as prod, at https://comanda-itodev.13-140-33-41.sslip.io
