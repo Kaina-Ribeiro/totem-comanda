@@ -2004,9 +2004,9 @@ export interface components {
             awards: components["schemas"]["Award"][];
         };
         /**
-         * @description MODELS 9.1. One priced line. A product line's `total` includes its options; option lines
-         *     in `modifiers` carry their own share for display. Lines are named in `language` on totals
-         *     and in pt-BR on orders.
+         * @description MODELS 9.1. One priced line. A product line's `total` includes its options; `price` is the
+         *     line's own unit share without options (see `price`), and option lines in `modifiers` carry
+         *     their own share for display. Lines are named in `language` on totals and in pt-BR on orders.
          *
          *     Option kinds (2.4.0): `modifierType` and `removed` are on every response that carries
          *     `CheckItem` (totals, orders, the kitchen list and status changes, and the waiter
@@ -2028,6 +2028,14 @@ export interface components {
             id: string;
             name?: string;
             quantity: number;
+            /**
+             * @description Price of one unit of this line's own entity, without its option lines (`modifiers`):
+             *     the product's price for the order type, or the option's price. `0` on a `SIZED_ITEM`:
+             *     its size is an option line that carries the full price. A line's `total` is (`price` +
+             *     the `total` of each of its option lines) × `quantity`, at every depth. Clients may show
+             *     these numbers side by side (the kiosk basket shows the bill of a line) but never
+             *     compute a price from them.
+             */
             price?: components["schemas"]["Money"];
             netTotal?: components["schemas"]["Money"];
             taxTotal?: components["schemas"]["Money"];
