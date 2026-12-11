@@ -20,6 +20,14 @@ describe("KitchenOffline", () => {
     expect(screen.getByText("Tentando de novo em instantes.")).toBeTruthy();
   });
 
+  // COM-212: the kiosk's screen filled only the top third of the tablet.
+  it("covers the whole tablet with the board's dark ground", () => {
+    render(<KitchenOffline />);
+    const main = screen.getByRole("main");
+    expect(main.className).toContain("min-h-dvh");
+    expect(main.className).toContain("bg-ground");
+  });
+
   // COM-120: the screen promised a retry but never made one.
   it("tries the board again by itself, every few seconds", () => {
     render(<KitchenOffline />);

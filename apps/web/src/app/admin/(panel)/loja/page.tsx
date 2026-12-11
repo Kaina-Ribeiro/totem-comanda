@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { connection } from "next/server";
 import Image from "next/image";
 
+import { FileButton } from "@/components/admin/file-button";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
 import { Card, Checkbox, Field, inputClass, LoadError, PageHeader, Select } from "@/components/admin/ui";
@@ -185,12 +186,7 @@ async function StoreForm() {
                 <Image src={r.logo} alt="" fill sizes="48px" className="object-contain" />
               </span>
             )}
-            <input
-              name="logo"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="min-w-0 text-sm"
-            />
+            <FileButton name="logo" label={r.logo ? "Trocar logo" : "Enviar logo"} />
           </div>
           {r.logo && <Checkbox name="removeLogo" label="Tirar o logo" />}
         </Field>
@@ -332,12 +328,7 @@ function AttractCard({ attract }: { attract: Store["attract"] | null }) {
               <Image src={attract.image} alt="" fill sizes="54px" className="object-cover" />
             </span>
           )}
-          <input
-            name="cover"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            className="min-w-0 text-sm"
-          />
+          <FileButton name="cover" label={attract?.image ? "Trocar foto" : "Enviar foto"} />
         </div>
         {attract?.image && <Checkbox name="removeCover" label="Tirar a foto" />}
       </Field>
