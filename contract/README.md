@@ -5,7 +5,7 @@
 source of truth: the TypeScript types and the Java server interface are both generated from it, so
 neither side can drift without the build noticing.
 
-Version `2.4.0` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
+Version `2.4.1` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
 `docs/v2-research/MODELS.md` (the "v2" models of `lib-pos-integration`): same schema names without
 the Java `I` prefix, same JSON field names and types.
 
