@@ -323,11 +323,11 @@ function LineRow({
         <div className="mt-[9px] flex items-center justify-between">
           <div className="flex gap-[30px] text-[29.5px] font-bold">
             {editable && (
-              <button onClick={onEdit} className="text-detail-text">
+              <button onClick={onEdit} className="-my-[20px] py-[20px] text-detail-text">
                 {strings["basket.edit"]}
               </button>
             )}
-            <button onClick={onRemove} className="text-muted">
+            <button onClick={onRemove} className="-my-[20px] py-[20px] text-muted">
               {strings["basket.remove"]}
             </button>
           </div>
@@ -366,7 +366,7 @@ function GoneLineRow({ strings, onRemove }: { strings: Strings; onRemove: () => 
         <span className="text-[36px] font-bold">{strings["basket.goneLine"]}</span>
         <span className="text-[29.5px] text-muted">{strings["basket.goneLineBody"]}</span>
         <div className="mt-[9px] flex text-[29.5px] font-bold">
-          <button onClick={onRemove} className="text-detail-text">
+          <button onClick={onRemove} className="-my-[20px] py-[20px] text-detail-text">
             {strings["basket.remove"]}
           </button>
         </div>

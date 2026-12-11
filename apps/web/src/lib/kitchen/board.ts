@@ -145,3 +145,13 @@ export function moveErrorMessage(error: MoveError): { text: string; retry: boole
     retry: true,
   };
 }
+
+/**
+ * What the kitchen reads when "Acabou" fails. `NOT_FOUND` means the product or
+ * option left the menu after the order was placed: there is nothing to mark and
+ * the connection is fine, so the screen must not blame it (COM-211).
+ */
+export function soldOutErrorMessage(code: string): string {
+  if (code === "NOT_FOUND") return "Esse item não está mais no cardápio. Não há o que marcar.";
+  return "Não deu para marcar. Verifique a conexão e tente de novo.";
+}

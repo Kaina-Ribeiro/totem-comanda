@@ -88,12 +88,12 @@ async function SectionList({ searchParams }: Pick<PageProps<"/admin/categorias">
                   <span className="text-[13px] font-semibold text-muted">{categoryCount(catalogue, section)}</span>
                   <span className="flex flex-wrap gap-1.5">
                     {inMenus.map((m) => (
-                      <span key={m.id} className="rounded-full bg-hover px-2 py-0.5 text-[11px] font-extrabold text-ink">
+                      <span key={m.id} className="rounded-full bg-hover px-2.5 py-1 text-[11px] font-extrabold text-ink">
                         {m.name}
                       </span>
                     ))}
                     {inside.map((p) => (
-                      <span key={p.id} className="rounded-full bg-ground px-2 py-0.5 text-[11px] font-bold text-muted">
+                      <span key={p.id} className="rounded-full bg-ground px-2.5 py-1 text-[11px] font-bold text-muted">
                         dentro de {p.name}
                       </span>
                     ))}

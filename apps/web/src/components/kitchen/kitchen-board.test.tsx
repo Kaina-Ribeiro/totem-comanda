@@ -243,6 +243,31 @@ describe("KitchenBoard features the Core API does not serve (COM-177)", () => {
     expect(drawer).toBeDefined();
     expect(screen.queryByRole("button", { name: /Cancelar pedido/ })).toBeNull();
   });
+
+  it("polls calmly without the event stream: no stream, no Reconectando (COM-211)", async () => {
+    FakeEventSource.last = null;
+    render(
+      <KitchenBoard
+        initial={[order]}
+        initialCollected={[]}
+        initialPace={pace("NORMAL", "2026-11-05T10:00:00Z")}
+        unserved={["stream"]}
+      />,
+    );
+    expect(FakeEventSource.last).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Atualiza a cada 2 s");
+    const fetches = vi.mocked(fetch).mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(4_100));
+    expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(fetches);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(FakeEventSource.last).toBeNull(); // never retries a stream that is not served
+  });
+
+  it("still says Reconectando when a served stream drops", () => {
+    renderBoard();
+    act(() => FakeEventSource.last!.onerror?.());
+    expect(screen.getByRole("status").textContent).toBe("Reconectando… atualiza a cada 2 s");
+  });
 });
 
 describe("KitchenBoard sold out after a reload (COM-100)", () => {
@@ -300,6 +325,14 @@ describe("KitchenBoard sold out after a reload (COM-100)", () => {
     expect(acabou()).toBeNull();
   });
 
+  it("keeps each card a positioned box, so its screen-reader text cannot stretch the page (COM-211)", () => {
+    // A position:absolute "sr-only" span with no positioned ancestor escaped the column's
+    // scroll box and made the whole kitchen page scroll to an empty screen.
+    renderBoard([]);
+    const card = screen.getByRole("button", { name: "Abrir pedido 42" }).closest("article");
+    expect(card?.className).toMatch(/\brelative\b/);
+  });
+
   it("offers Acabou when the item is available", () => {
     renderBoard([]);
     expect(acabou()).not.toBeNull();
@@ -333,6 +366,27 @@ describe("KitchenBoard sold out after a reload (COM-100)", () => {
 
     await act(async () => answer({ ok: true, data: [] }));
     expect(soldOutChip()).not.toBeNull();
+  });
+
+  it("says the item left the menu, not the connection, when the Core API answers NOT_FOUND", async () => {
+    renderBoard([]);
+    await flush();
+    actions.setAvailable.mockResolvedValue({ ok: false, code: "NOT_FOUND" });
+    act(() => acabou()!.click());
+    await act(async () => screen.getAllByRole("button", { name: "Acabou" }).at(-1)!.click());
+    await flush();
+    expect(screen.queryByText(/não está mais no cardápio/)).not.toBeNull();
+    expect(screen.queryByText(/Verifique a conexão/)).toBeNull();
+  });
+
+  it("still blames the connection when the call itself fails", async () => {
+    renderBoard([]);
+    await flush();
+    actions.setAvailable.mockRejectedValue(new Error("offline"));
+    act(() => acabou()!.click());
+    await act(async () => screen.getAllByRole("button", { name: "Acabou" }).at(-1)!.click());
+    await flush();
+    expect(screen.queryByText(/Verifique a conexão/)).not.toBeNull();
   });
 
   it("keeps the marks it has when the read fails", async () => {
@@ -444,5 +498,81 @@ describe("KitchenBoard table orders (COM-180)", () => {
       act(() => card("44").click());
       expect(drawer().textContent).toContain("PARA LEVAR");
     });
+  });
+});
+
+describe("KitchenBoard first paint matches the server's HTML (COM-211)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.resetAllMocks();
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { headers: { "Content-Type": "application/json" } })));
+    actions.readKitchenPace.mockResolvedValue({ ok: true, data: pace("NORMAL", "2026-11-05T10:00:00Z") });
+    actions.readUnavailable.mockResolvedValue({ ok: true, data: [] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const paidAt = "2026-12-10T13:00:00Z";
+  const order = {
+    number: "20261210-0007",
+    customerCheckNumber: "7",
+    orderType: "DINEIN" as const,
+    status: "PAID" as const,
+    version: 1,
+    placedAt: paidAt,
+    history: [{ status: "PAID" as const, at: paidAt, by: "KIOSK" as const }],
+    basketId: "B-7",
+    subTotal: 12,
+    tax: 0,
+    total: 12,
+    orderItems: [{ id: "it-pastel-carne", name: "Pastel de Carne", quantity: 1 }],
+  };
+
+  /** Server HTML at 10:04:50 (São Paulo), hydrated in the browser after the minute turned. */
+  async function hydrateAcrossAMinute(withServerTime: boolean) {
+    const { renderToString } = await import("react-dom/server");
+    const { hydrateRoot } = await import("react-dom/client");
+    const serverAt = Date.parse("2026-12-10T13:04:50Z");
+    vi.setSystemTime(serverAt);
+    const board = (
+      <KitchenBoard
+        initial={[order]}
+        initialCollected={[]}
+        initialPace={null}
+        renderedAt={withServerTime ? serverAt : undefined}
+      />
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(board);
+    document.body.append(container);
+    vi.setSystemTime(serverAt + 15_000);
+    const errors: unknown[] = [];
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, board, { onRecoverableError: (error) => errors.push(error) });
+    });
+    return { errors, container, unmount: () => act(() => root.unmount()) };
+  }
+
+  it("hydrates without a text mismatch when the minute turns between server and browser", async () => {
+    const { errors, unmount } = await hydrateAcrossAMinute(true);
+    expect(errors).toEqual([]);
+    unmount();
+  });
+
+  it("then shows the browser's own time", async () => {
+    const { container, unmount } = await hydrateAcrossAMinute(true);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    expect(container.textContent).toContain("10:05");
+    unmount();
+  });
+
+  it("is what broke before: the browser's clock on the first paint mismatches", async () => {
+    const { errors, unmount } = await hydrateAcrossAMinute(false);
+    expect(errors.length).toBeGreaterThan(0);
+    unmount();
   });
 });
