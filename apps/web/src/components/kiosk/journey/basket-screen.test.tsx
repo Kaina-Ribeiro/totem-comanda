@@ -183,33 +183,36 @@ describe("BasketScreen: the line's bill (design 2026-12-11-kiosk-adjustments, 5.
     const orderItems = journey.basket.flatMap((l) => Array.from({ length: l.quantity }, () => unit));
     return journeyReducer(journey, pricedAt(journey, 11.5, { orderItems }));
   };
-  // The name is on the line itself and again as the bill's base row: the first is the line's.
-  const summary = () => screen.getAllByText("Hambúrguer clássico")[0].closest("li")!;
+  const summary = () => screen.getByText("Hambúrguer clássico").closest("li")!;
   const rows = () =>
     [...summary().querySelectorAll("ul li")].map((li) => [...li.children].map((c) => c.textContent).join(" | ") || li.textContent);
 
   it("writes the dish, each extra with the Core's amount, R$ 0,00 included, and the item's total", () => {
     renderBasket(priced(atBasket()));
+    expect(screen.getAllByText("Hambúrguer clássico")).toHaveLength(1);
+    const header = screen.getByText("Hambúrguer clássico").closest("div")!;
+    expect(within(header).getByText(/^R\$\s8,50$/)).toBeTruthy();
     expect(rows()).toEqual([
-      "Hambúrguer clássico | R$\u00a08,50",
       "Com:",
       "+ 2× Queijo extra | R$\u00a03,00",
       "+ Adicionar molho (Molho barbecue) | R$\u00a00,00",
       "Total do item | R$\u00a011,50",
     ]);
-    // The name row has no price of its own: the bill's total is the line's.
+    // The header shows the dish's own price; the bill's total is the line's.
     expect(within(summary()).getAllByText(/11,50/)).toHaveLength(1);
     expect(summary().textContent).toContain("Sem: Alface, Tomate");
   });
 
   it("totals each unit of a line of two, and says how many", () => {
     renderBasket(priced(atBasket(2)));
+    const header = screen.getByText("Hambúrguer clássico").closest("div")!;
+    expect(within(header).getByText(/^R\$\s8,50$/)).toBeTruthy();
     expect(rows().slice(-2)).toEqual(["Total de cada | R$\u00a011,50", "2 × R$\u00a011,50"]);
   });
 
   it("keeps the amounts hidden, in their space, until the Core prices the basket", () => {
     renderBasket(atBasket());
-    const amounts = [...summary().querySelectorAll("ul li > span:last-child")].filter((el) => el.textContent === "—");
+    const amounts = [...summary().querySelectorAll("span")].filter((el) => el.textContent === "—");
     expect(amounts).toHaveLength(4);
     expect(amounts.every((el) => el.className.includes("opacity-0"))).toBe(true);
   });
@@ -341,6 +344,8 @@ describe("BasketScreen: extras that hang from a size (itodev, design 2026-12-11 
 
   it("reads the size's own price as the base and the extra under it as a row", () => {
     renderPriced(sodaWith(atBasket([large, extraPick]), "Mussarela"), sized());
+    const header = screen.getByText("Refrigerante de cola").closest("div")!;
+    expect(within(header).queryByText(/R\$/)).toBeNull();
     expect(rows()).toEqual(["Grande | R$\u00a022,00", "Com:", "+ Mussarela | R$\u00a08,00", "Total do item | R$\u00a030,00"]);
   });
 

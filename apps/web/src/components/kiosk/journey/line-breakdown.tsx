@@ -4,7 +4,8 @@ import { format, type Strings } from "@/lib/kiosk/strings";
 
 /**
  * Under a basket line's name: its free choices, "Sem:", and either the bill
- * (the dish, each extra, the total of one unit) or just the "Com:" rows.
+ * (a sized item's size base row, each extra, the total of one unit) or just the
+ * "Com:" rows. A non-sized item's base price sits on the line's header row.
  */
 export function LineBreakdown({
   summary: { choices, removed, extras, bill },
@@ -26,8 +27,8 @@ export function LineBreakdown({
         </p>
       )}
       {(bill || extras.length > 0) && (
-        <ul className="mt-[6px] flex flex-col">
-          {bill && <AmountRow label={bill.base.label} amount={bill.base.amount} className="font-semibold text-ink" />}
+        <ul className="mt-[6px] flex flex-col first:mt-0">
+          {bill?.base.label && <AmountRow label={bill.base.label} amount={bill.base.amount} className="font-semibold text-ink" />}
           {bill?.charged.map((row) => (
             <AmountRow key={row.key} label={`+ ${row.label}`} amount={row.amount} className="pl-[18px]" />
           ))}
