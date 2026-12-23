@@ -1,5 +1,7 @@
 import "server-only";
 
+import { isDeepStrictEqual } from "node:util";
+
 import { coreApi } from "@/lib/core/client";
 import type { components } from "@/lib/core-api";
 
@@ -68,7 +70,15 @@ export const putSwapSell = (body: SwapSell) =>
     coreApi().PUT("/v2/admin/swap-sells/{swapSellId}", { headers, params: { path: { swapSellId: body.id } }, body }),
   );
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Whether two entities say the same, whatever the order of their keys (the Core
+ * API writes a link as {id, type}, a reader builds {type, id}). It leaves out
+ * what is empty and a blank field reads as null: both mean the same.
+ */
+const same = (a: unknown, b: unknown) => {
+  const written = (value: unknown) => JSON.parse(JSON.stringify(value, (_, field) => field ?? undefined)) as unknown;
+  return isDeepStrictEqual(written(a), written(b));
+};
 
 /**
  * The options (or sizes) of a group or sized item as the undoable first part

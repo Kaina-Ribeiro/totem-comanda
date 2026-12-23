@@ -68,6 +68,10 @@ paths:
   `src/lib/admin/group-options.ts`) and each shared row says where else it shows, because an edit
   there changes every group. Menu products are not offered: their price would add to the combo's.
   The Core API refuses one option in two groups of the same item.
+- Back office size groups (COM-215): each size row of a sized item posts the group it opens (`opt.N.nested`, "Grupo deste
+  tamanho"), so an extra can cost more on the larger size. Keep the field on every row that can open
+  a group: `readOptionRows` reads it missing as "Nenhum", and a save then drops the group. The
+  selects read `openableGroups()`: name, options and price, because groups share names.
 - Back office loading (COM-140, COM-141): a page part that loads data goes in
   `<Streamed fallback={<…Skeleton />}>` (`components/admin/skeleton.tsx`), never a bare
   `<Suspense>` (only the panel layout's shell and the login page keep one: nothing there has a

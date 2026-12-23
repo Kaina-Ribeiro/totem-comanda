@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AdminItem, Group } from "./catalogue-form";
-import { otherGroupsOf, reusableOptions } from "./group-options";
+import { openableGroups, otherGroupsOf, reusableOptions } from "./group-options";
 
 const item = (id: string, name: string, links: AdminItem["links"] = []) =>
   ({ id, name, type: "ITEM", price: 0, available: true, links }) as AdminItem;
@@ -48,5 +48,32 @@ describe("otherGroupsOf (COM-185)", () => {
   it("names the other groups that show the same option", () => {
     expect(otherGroupsOf("queijo", pasteis, groups)).toEqual(["Escolha a bebida"]);
     expect(otherGroupsOf("carne", pasteis, groups)).toEqual([]);
+  });
+});
+
+// itodev has 30 groups called "Adicionais": the select must tell them apart.
+describe("openableGroups (COM-215)", () => {
+  const extra = (id: string, name: string, price: number) => ({ ...item(id, name), price }) as AdminItem;
+  const sold = [extra("m4", "Mussarela", 4), extra("b4", "Bacon", 4), extra("m8", "Mussarela", 8), extra("b8", "Bacon", 8)];
+  const small = group("x", "Adicionais", ["m4", "b4"]);
+  const large = group("x-grande", "Adicionais", ["m8", "b8"]);
+
+  it("reads each group's name, its options in order and the price they share, sorted by that", () => {
+    expect(openableGroups([large, small], sold)).toEqual([
+      { id: "x", label: "Adicionais · Mussarela, Bacon · R$\u00a04,00" },
+      { id: "x-grande", label: "Adicionais · Mussarela, Bacon · R$\u00a08,00" },
+    ]);
+  });
+
+  it("gives the lowest and highest price when the options differ, and only the name of an empty group", () => {
+    expect(openableGroups([group("mix", "Extras", ["b8", "m4"]), group("empty", "Vazio", [])], sold)).toEqual([
+      { id: "mix", label: "Extras · Bacon, Mussarela · R$\u00a04,00 a R$\u00a08,00" },
+      { id: "empty", label: "Vazio" },
+    ]);
+  });
+
+  it("offers no combo part, which cannot be opened, nor the group being edited", () => {
+    const part = { ...group("main", "Principal", ["m4"]), type: "COMBO_MAIN" } as Group;
+    expect(openableGroups([small, large, part], sold, "x").map((g) => g.id)).toEqual(["x-grande"]);
   });
 });

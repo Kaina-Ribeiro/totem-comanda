@@ -29,6 +29,7 @@ import {
 } from "@/lib/admin/catalogue";
 import { type AdminItem, type Item, readItem, readOptionRows } from "@/lib/admin/catalogue-form";
 import { type FormState, saveBoth, text } from "@/lib/admin/form";
+import { openableGroups } from "@/lib/admin/group-options";
 import { sectionChanges, sectionIdsOf } from "@/lib/admin/item-sections";
 import { groupRow } from "@/lib/admin/list-rows";
 import { uploadImage } from "@/lib/admin/media";
@@ -219,8 +220,12 @@ export function ItemForm({ item, catalogue, takeOut = false }: { item: AdminItem
           <div>
             <h2 className="text-lg font-bold tracking-[-0.01em]">Tamanhos</h2>
             <p className="text-sm text-muted">O totem pede o tamanho primeiro; o preço de cada um é o preço do item.</p>
+            <p className="text-sm text-muted">
+              Adicional com preço diferente em cada tamanho: crie um grupo para cada tamanho e escolha-o na linha do
+              tamanho. Um grupo em Grupos de opções vale para todos os tamanhos, com o mesmo preço.
+            </p>
           </div>
-          <OptionRows options={sizes} mode="sizes" takeOut={takeOut} />
+          <OptionRows options={sizes} groups={openableGroups(catalogue.groups, catalogue.items)} mode="sizes" takeOut={takeOut} />
         </Card>
       )}
 

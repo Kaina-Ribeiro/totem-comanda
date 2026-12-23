@@ -363,7 +363,8 @@ export function readOptionRows(
     const label = `opção “${name}”`;
     const nested = text(form, `${row}nested`);
     const otherLinks = (current?.links ?? []).filter((l) => l.type !== "MODIFIERS");
-    const extraGroups = (current?.links ?? []).filter((l) => l.type === "MODIFIERS").slice(1);
+    // The select stands for the first group; the others stay, and picking one of them links it once.
+    const extraGroups = (current?.links ?? []).filter((l) => l.type === "MODIFIERS").slice(1).filter((l) => l.id !== nested);
     const option: Item = {
       ...(current ?? { available: true, links: [] }),
       id: current?.id ?? newId("op"),
