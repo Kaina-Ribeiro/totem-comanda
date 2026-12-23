@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import type { Group, Item } from "@/lib/admin/catalogue-form";
+import type { Item } from "@/lib/admin/catalogue-form";
 
 import { Field } from "./field";
 import { inputClass, Select, Switch } from "./ui";
@@ -12,9 +12,15 @@ import { inputClass, Select, Switch } from "./ui";
 // `opt.N.*` and read by readOptionRows: the order is the position on screen,
 // which ↑↓ change, so no number to type.
 
-type Row = { key: string; option: Item | null };
+// A row holds the option's id and reads the option from the props: the same
+// option may come back changed (edited on its own page), and a row that kept the
+// old one would save the old values over it.
+type Row = { key: string; id: string | null };
+type OpenableGroup = { id: string; label: string };
 
 const reais = (value: number | null | undefined) => (value == null ? "" : value.toFixed(2).replace(".", ","));
+
+const rowsOf = (options: Item[]): Row[] => options.map((o) => ({ key: o.id, id: o.id }));
 
 /**
  * Inline options of a group (`mode="options"`) or sizes of a sized item
@@ -23,14 +29,14 @@ const reais = (value: number | null | undefined) => (value == null ? "" : value.
  */
 export function OptionRows({
   options,
-  groups = [],
+  groups,
   mode,
   sharedIn = {},
   takeOut = false,
 }: {
   options: Item[];
-  /** The groups an option can open (`nested`). */
-  groups?: Group[];
+  /** The groups an option or a size can open (`nested`), from `openableGroups`. */
+  groups: OpenableGroup[];
   /** Names of the other groups that show each option, by option id. */
   sharedIn?: Record<string, string[]>;
   mode: "options" | "sizes";
@@ -43,11 +49,11 @@ export function OptionRows({
   // A save brings new options (and ids): the rows start again from them.
   const [state, setState] = useState<{ signature: string; rows: Row[]; nextKey: number }>(() => ({
     signature,
-    rows: options.map((option) => ({ key: option.id, option })),
+    rows: rowsOf(options),
     nextKey: 1,
   }));
   if (state.signature !== signature) {
-    setState({ signature, rows: options.map((option) => ({ key: option.id, option })), nextKey: 1 });
+    setState({ signature, rows: rowsOf(options), nextKey: 1 });
   }
   const { rows, nextKey } = state;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -66,7 +72,7 @@ export function OptionRows({
     const form = rootRef.current?.closest("form");
     if (!form) return;
     const reset = () => {
-      const saved = options.map((option) => ({ key: option.id, option }));
+      const saved = rowsOf(options);
       lastLayout.current = saved.map((r) => r.key).join("|");
       setState({ signature, rows: saved, nextKey: 1 });
     };
@@ -82,16 +88,22 @@ export function OptionRows({
     update(next);
   };
 
+  const byId = new Map(options.map((o) => [o.id, o]));
+
   return (
     <div ref={rootRef} className="flex flex-col gap-3">
       <ol className="flex flex-col gap-3">
-        {rows.map(({ key, option }, i) => {
+        {rows.map(({ key, id }, i) => {
+          const option = (id && byId.get(id)) || null;
           const p = `opt.${i}.`;
           const shared = option ? (sharedIn[option.id] ?? []) : [];
-          const nested = option?.links.find((l) => l.type === "MODIFIERS")?.id ?? "";
+          const [nested = "", ...others] = option?.links.filter((l) => l.type === "MODIFIERS").map((l) => l.id) ?? [];
+          const alsoOpens = others.flatMap((other) => groups.find((g) => g.id === other)?.label ?? []);
           const label = option?.name ?? `Nova ${noun}`;
           return (
-            <li key={key} className="flex gap-3 rounded-[10px] border border-line p-3">
+            // Keyed by what the option says: an input keeps its value when only its default
+            // changes, so a row whose option changed is drawn again.
+            <li key={`${key}:${JSON.stringify(option)}`} className="flex gap-3 rounded-[10px] border border-line p-3">
               <input type="hidden" name={`${p}id`} value={option?.id ?? ""} />
               <input type="hidden" name={`${p}order`} value={i + 1} />
               <span className="flex shrink-0 flex-col pt-6">
@@ -154,16 +166,14 @@ export function OptionRows({
                       <input name={`${p}maxChoices`} defaultValue={option?.maxChoices ?? ""} inputMode="numeric" placeholder="1" className={inputClass} />
                     </Field>
                     <Field label="Abre outro grupo" className="col-span-3 sm:col-span-1">
-                      <Select name={`${p}nested`} defaultValue={nested}>
-                        <option value="">Nenhum</option>
-                        {groups.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                      </Select>
+                      <GroupSelect name={`${p}nested`} selected={nested} groups={groups} />
                     </Field>
                   </div>
+                )}
+                {mode === "sizes" && (
+                  <Field label="Grupo deste tamanho" name={`${p}nested`}>
+                    <GroupSelect name={`${p}nested`} selected={nested} groups={groups} />
+                  </Field>
                 )}
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                   <Switch name={`${p}available`} label="Disponível" defaultChecked={option?.available ?? true} />
@@ -190,6 +200,9 @@ export function OptionRows({
                     </button>
                   )}
                 </div>
+                {alsoOpens.length > 0 && (
+                  <p className="text-xs text-muted">Também abre: {alsoOpens.join("; ")}. Isso muda na página do item.</p>
+                )}
                 {shared.length > 0 && (
                   <p className="text-xs text-muted">Também em: {shared.join(", ")}. O que você mudar aqui muda lá.</p>
                 )}
@@ -201,13 +214,27 @@ export function OptionRows({
       <div>
         <button
           type="button"
-          onClick={() => update([...rows, { key: `new-${nextKey}`, option: null }], nextKey + 1)}
+          onClick={() => update([...rows, { key: `new-${nextKey}`, id: null }], nextKey + 1)}
           className="h-10 rounded-[10px] border border-line bg-surface px-4 text-sm font-bold text-ink transition-[background-color,transform] hover:bg-hover active:scale-[.98]"
         >
           + Adicionar {noun}
         </button>
       </div>
     </div>
+  );
+}
+
+/** A row without this field saves as "Nenhum", so every row that can open a group shows it. */
+function GroupSelect({ name, selected, groups }: { name: string; selected: string; groups: OpenableGroup[] }) {
+  return (
+    <Select name={name} defaultValue={selected}>
+      <option value="">Nenhum</option>
+      {groups.map((g) => (
+        <option key={g.id} value={g.id}>
+          {g.label}
+        </option>
+      ))}
+    </Select>
   );
 }
 

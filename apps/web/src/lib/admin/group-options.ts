@@ -1,3 +1,5 @@
+import { formatMoney } from "@/lib/format/money";
+
 import type { AdminItem, Group, Item } from "./catalogue-form";
 
 // An option is an item, and the same one may sit in several groups: a change in
@@ -35,4 +37,29 @@ export function otherGroupsOf(optionId: string, group: Group | null, groups: Gro
   return groups
     .filter((g) => g.id !== group?.id && g.links.some((l) => l.type !== "IMAGE" && l.id === optionId))
     .map((g) => g.name);
+}
+
+/**
+ * The groups an option or a size can open, as their select reads them. Many
+ * share a name (every "Adicionais" of a pastel), so each also says its options
+ * in order and their price: the one they share, or the lowest to the highest.
+ */
+export function openableGroups(groups: Group[], items: AdminItem[], except?: string): Array<{ id: string; label: string }> {
+  const byId = new Map(items.map((i) => [i.id, i]));
+  return groups
+    .filter((g) => g.type === "MODIFIERS" && g.id !== except)
+    .map((g) => ({ id: g.id, label: groupLabel(g, byId) }))
+    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+}
+
+function groupLabel(group: Group, items: ReadonlyMap<string, AdminItem>) {
+  const options = group.links
+    .filter((l) => l.type !== "IMAGE")
+    .map((l) => items.get(l.id))
+    .filter((i): i is Item => !!i);
+  if (options.length === 0) return group.name;
+  const prices = options.map((o) => o.price);
+  const [lowest, highest] = [Math.min(...prices), Math.max(...prices)];
+  const price = lowest === highest ? formatMoney(lowest) : `${formatMoney(lowest)} a ${formatMoney(highest)}`;
+  return [group.name, options.map((o) => o.name).join(", "), price].join(" · ");
 }

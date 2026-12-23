@@ -7,7 +7,7 @@ import { Card, Field, inputClass, Select } from "@/components/admin/ui";
 import { attemptCatalogue, byId, type Catalogue, loadCatalogue, optionsPart, putGroup } from "@/lib/admin/catalogue";
 import { type Group, type Item, readGroup } from "@/lib/admin/catalogue-form";
 import { type FormState, saveBoth, text } from "@/lib/admin/form";
-import { otherGroupsOf, reusableOptions } from "@/lib/admin/group-options";
+import { openableGroups, otherGroupsOf, reusableOptions } from "@/lib/admin/group-options";
 import { formatMoney } from "@/lib/format/money";
 
 export const GROUP_LABEL = {
@@ -54,7 +54,7 @@ export function GroupForm({ group, catalogue }: { group: Group | null; catalogue
     .map((l) => items.get(l.id))
     .filter((i): i is Item => !!i && i.type !== "COMBO_MEAL");
   const reusable = reusableOptions(group, catalogue.groups, catalogue.items);
-  const nestable = catalogue.groups.filter((g) => g.id !== group?.id);
+  const nestable = openableGroups(catalogue.groups, catalogue.items, group?.id);
   return (
     <>
       <ActionForm action={saveGroup} className="flex flex-col gap-6">
