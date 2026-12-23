@@ -1,5 +1,5 @@
 import { columnOf, waitLabel, waitState, waitingMinutes } from "@/lib/kitchen/board";
-import { kitchenLines, type KitchenOrder, orderLabel, readyAt, tableLabel, takeOutLabel } from "@/lib/kitchen/order";
+import { kitchenLines, type KitchenOrder, orderLabel, originLabel, readyAt, takeOutLabel } from "@/lib/kitchen/order";
 
 import { LineDetail } from "./line-detail";
 
@@ -29,10 +29,11 @@ const WAIT_NAME = { ok: "no prazo", warn: "atenção", late: "atrasado" } as con
 
 /**
  * One order on the board: number, waiting time, lines and the next step. A
- * table order (COM-180) has a "Mesa 7" strip under the band: the band has no
- * room for it at 1280 px next to "Novo" and "Atrasado, 12 min". A take-out order
- * (contract 2.3.0) has a "PARA LEVAR" strip there too, black on white, the
- * kitchen's strongest contrast, so it gets packed.
+ * table order (COM-180) has a "Mesa 7" strip under the band, and a counter order
+ * (COM-217) a "Balcão" one: the band has no room for it at 1280 px next to "Novo"
+ * and "Atrasado, 12 min". A take-out order (contract 2.3.0) has a "PARA LEVAR"
+ * strip there too, black on white, the kitchen's strongest contrast, so it gets
+ * packed.
  */
 export function OrderCard({
   order,
@@ -52,7 +53,7 @@ export function OrderCard({
   onAdvance: () => void;
 }) {
   const column = columnOf(order.status) ?? "PAID";
-  const table = tableLabel(order);
+  const origin = originLabel(order);
   const takeOut = takeOutLabel(order);
   const ready = column === "READY";
   // Ready orders count from readyAt and no longer age: the guest is the one waiting.
@@ -106,9 +107,9 @@ export function OrderCard({
             {!ready && state !== "late" && <span className="sr-only">, {WAIT_NAME[state]}</span>}
           </span>
         </span>
-        {table && (
+        {origin && (
           <span className="flex h-[44px] w-full items-center bg-chip px-4 text-[28px] leading-none font-bold text-ink">
-            {table}
+            {origin}
           </span>
         )}
         {takeOut && (
