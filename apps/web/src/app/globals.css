@@ -77,10 +77,14 @@ body {
 .kiosk-stage {
   --kiosk-scale: min(1, calc(100vw / 1080px), calc(100dvh / 1920px));
   scale: var(--kiosk-scale);
+}
 
-  /* A Casa do Pastel's look (docs/pastelaria/SPEC.md), for the kiosk only. The back
-     office and the kitchen keep the tokens of @theme. Yellow is a fill, never a
-     text colour; text on it is dark (on-accent), text over dark is on-dark. */
+/* A Casa do Pastel's look (docs/pastelaria/SPEC.md), for the kiosk stage and the
+   back office's preview of it (which scales itself, and loads the kiosk's fonts).
+   The rest of the back office and the kitchen keep the tokens of @theme. Yellow is
+   a fill, never a text colour; text on it is dark (on-accent), text over dark is
+   on-dark. */
+.kiosk-theme {
   --color-ground: #f4f4f4;
   --color-surface: #ffffff;
   --color-ink: #1f1f1f;

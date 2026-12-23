@@ -4,8 +4,11 @@ import { unstable_rethrow } from "next/navigation";
 
 import type { components } from "@/lib/core-api";
 
+import { checked, text } from "./form-values";
 import { describeMenuErrors, type NameOf } from "./menu-errors";
 import { AdminApiError } from "./session";
+
+export { checked, text };
 
 /** What a back-office form action returns to its form. */
 export type FormState = {
@@ -116,12 +119,8 @@ export async function saveBoth(
   }
 }
 
-export const text = (form: FormData, name: string) =>
-  String(form.get(name) ?? "").trim();
 export const optionalText = (form: FormData, name: string) =>
   text(form, name) || undefined;
-export const checked = (form: FormData, name: string) =>
-  form.get(name) === "on";
 
 // Reais with an optional "R$", "." between thousands and up to two decimals
 // after "," or ".": "28", "9,5", "1.234,50", "13.90". Anything else is not a

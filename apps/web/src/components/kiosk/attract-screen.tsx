@@ -13,15 +13,20 @@ export function AttractScreen({
   logo,
   attract,
   language,
+  embedded = false,
 }: {
   brand: string;
   logo: string | null;
   attract: Attract | undefined;
   language: Language;
+  /** Drawn inside another page (Loja's preview), which has its own `main` and `h1`. */
+  embedded?: boolean;
 }) {
   const t = attractContent(attract, language);
+  const Screen = embedded ? "div" : "main";
+  const Title = embedded ? "p" : "h1";
   return (
-    <main className="relative flex flex-1 flex-col justify-end overflow-hidden bg-night text-on-dark">
+    <Screen className="relative flex flex-1 flex-col justify-end overflow-hidden bg-night text-on-dark">
       <Image
         src={t.image ?? hero}
         alt=""
@@ -57,9 +62,9 @@ export function AttractScreen({
 
       <div className="relative flex flex-col gap-[54px] px-[84px] pb-[84px]">
         <div className="flex flex-col gap-[27px]">
-          <h1 className="font-display text-[150px] font-semibold leading-[0.94] tracking-[-0.03em] whitespace-pre-line text-balance">
+          <Title className="font-display text-[150px] font-semibold leading-[0.94] tracking-[-0.03em] whitespace-pre-line text-balance">
             {t.title}
-          </h1>
+          </Title>
           <p className="max-w-[810px] text-[43px] leading-[1.4] text-on-dark/80">
             {t.body}
           </p>
@@ -85,6 +90,6 @@ export function AttractScreen({
           </span>
         </div>
       </div>
-    </main>
+    </Screen>
   );
 }

@@ -1,6 +1,6 @@
 import type { components } from "@/lib/core-api";
 
-import type { KioskMenu, MenuGroup, Product } from "./menu-graph";
+import type { KioskMenu, MenuGroup, MenuOption, Product } from "./menu-graph";
 
 // The kiosk basket and its v2 order lines (contract OrderItem, MODELS 8.2).
 // The kiosk keeps one line per distinct choice with a quantity; Core gets one
@@ -112,52 +112,109 @@ export function lineUnits(lines: BasketLine[], totals: TotalsResponse): Map<stri
   return units;
 }
 
-/** An extra under "Com:": `path` is the option ids from the product down, to find its price. */
-export type ExtraName = { name: string; quantity: number; path: string[] };
+const KIND_OF: Partial<Record<NonNullable<MenuGroup["modifierType"]>, "size" | "extra" | "ingredient">> = {
+  SIZE: "size",
+  INGM: "extra",
+  INGR: "ingredient",
+};
+
+const countedName = (name: string, quantity: number) => (quantity > 1 ? `${quantity}× ${name}` : name);
+
+const pickOf = (line: BasketLine, group: MenuGroup, option: MenuOption) =>
+  line.picks.find((p) => p.groupKey === group.key && p.optionId === option.id && p.quantity > 0);
+
+/** The options of `groups` the line picked, in menu order (the order `toOrderItems` sends them). */
+const pickedIn = (groups: MenuGroup[], line: BasketLine) =>
+  groups.flatMap((group) =>
+    group.options.flatMap((option) => {
+      const pick = pickOf(line, group, option);
+      return pick ? [{ group, option, quantity: pick.quantity }] : [];
+    }),
+  );
+
+/** The names picked inside an option, at any depth; ingredients kept are not named. */
+const namesInside = (groups: MenuGroup[], line: BasketLine): string[] =>
+  pickedIn(groups, line).flatMap(({ group, option, quantity }) =>
+    group.modifierType === "INGR" ? [] : [countedName(option.name, quantity), ...namesInside(option.groups, line)],
+  );
+
+/** Default ingredients taken out of `groups` and of what was picked in them, in menu order. */
+const takenOut = (groups: MenuGroup[], line: BasketLine): string[] =>
+  groups.flatMap((group) =>
+    group.options.flatMap((option) => {
+      if (pickOf(line, group, option)) return group.modifierType === "INGR" ? [] : takenOut(option.groups, line);
+      return group.modifierType === "INGR" && option.defaultQuantity > 0 ? [option.name] : [];
+    }),
+  );
 
 /**
- * The summary under a basket line, by the display rule of contract 2.4.0
- * (design 2026-12-10-com-sem-modifiers, 3.3), read from the menu and the picks
- * at any depth, in menu order with nested picks after their option:
- * `choices` (sizes and other choices, "2× Queijo" when more than one), `extras`
- * (`INGM` options, for "Com:") and `removed` (default ingredients taken out, for
- * "Sem:"). Ingredients kept are not shown.
+ * The options picked in `groups`, each with the Core's line for it among `priced`,
+ * the lines of that same level. Both are in the same order, so an option picked in
+ * two groups takes one line each.
  */
-export function pickNames(
-  product: Product,
-  line: BasketLine,
-): { choices: string[]; extras: ExtraName[]; removed: string[] } {
-  const choices: string[] = [];
-  const extras: ExtraName[] = [];
-  const removed: string[] = [];
-  const walk = (groups: MenuGroup[], path: string[]) => {
-    for (const group of groups) {
-      for (const option of group.options) {
-        const pick = line.picks.find((p) => p.groupKey === group.key && p.optionId === option.id);
-        const quantity = pick?.quantity ?? 0;
-        if (group.modifierType === "INGR") {
-          if (option.defaultQuantity > 0 && quantity === 0) removed.push(option.name);
-          continue;
-        }
-        if (!quantity) continue;
-        const at = [...path, option.id];
-        if (group.modifierType === "INGM") extras.push({ name: option.name, quantity, path: at });
-        else choices.push(quantity > 1 ? `${quantity}× ${option.name}` : option.name);
-        walk(option.groups, at);
-      }
-    }
-  };
-  walk(product.groups, []);
-  return { choices, extras, removed };
+function readOptions(groups: MenuGroup[], line: BasketLine, priced: CheckItem[] = []) {
+  const unmatched = [...priced];
+  return pickedIn(groups, line).map(({ group, option, quantity }) => {
+    const at = unmatched.findIndex((m) => m.id === option.id);
+    return {
+      key: `${group.key}/${option.id}`,
+      kind: (group.modifierType && KIND_OF[group.modifierType]) || ("choice" as const),
+      name: countedName(option.name, quantity),
+      inside: namesInside(option.groups, line),
+      groups: option.groups,
+      priced: at < 0 ? undefined : unmatched.splice(at, 1)[0],
+    };
+  });
 }
 
+type ReadOption = ReturnType<typeof readOptions>[number];
+
+/** One amount of a line's bill, for one unit of the product: null while the Core has not priced it. */
+export type BillRow = { key: string; label: string; amount: number | null };
+
+const billRow = ({ key, name, inside, priced }: ReadOption): BillRow => ({
+  key,
+  label: inside.length > 0 ? `${name} (${inside.join(", ")})` : name,
+  amount: priced?.total ?? null,
+});
+
+/** What "Seu pedido" writes under a line. */
+export type LineSummary = {
+  /** Sizes and choices with no row of their own, for the line under the name. */
+  choices: string[];
+  /** Default ingredients taken out, for "Sem:". */
+  removed: string[];
+  /** `INGM` options, for "Com:". */
+  extras: BillRow[];
+  /** Base plus rows that add up to the total; null when the line shows one price, as a whole. */
+  bill: { base: BillRow; charged: BillRow[]; total: number | null } | null;
+};
+
 /**
- * The Core's price of one extra in a priced unit (`lineUnits`), found by following
- * its path of option ids down `CheckItem.modifiers`: for one unit of the product,
- * as the line's price. Null when the unit is not priced or has no such option.
+ * The summary and bill of a basket line (design 2026-12-11-kiosk-adjustments 5.4).
+ * Every amount is copied from the Core's priced `unit`, never computed. The base
+ * is the product's own `price`; a sized item's is its size's `price` (its `total`
+ * also holds the options under it, which count as the product's). Each row is an
+ * option line's `total`, with what is nested under it. A line has a bill when
+ * `billable` and something besides the base has an amount to show.
  */
-export function extraPrice(unit: CheckItem | null, path: string[]): number | null {
-  let at: CheckItem | undefined = unit ?? undefined;
-  for (const id of path) at = at?.modifiers?.find((m) => m.id === id);
-  return at && at !== unit ? (at.total ?? null) : null;
+export function lineSummary(product: Product, line: BasketLine, unit: CheckItem | null, billable: boolean): LineSummary {
+  const picked = readOptions(product.groups, line, unit?.modifiers);
+  const size = product.type === "SIZED_ITEM" ? picked.find((o) => o.kind === "size") : undefined;
+  const underSize = size ? readOptions(size.groups, line, size.priced?.modifiers) : [];
+  const options = [...underSize, ...picked.filter((o) => o !== size)];
+
+  const extras = options.filter((o) => o.kind === "extra").map(billRow);
+  const charged = options.filter((o) => o.kind !== "extra" && (o.priced?.total ?? 0) > 0);
+  const hasBill = billable && (extras.length > 0 || charged.length > 0);
+
+  const named = options.filter((o) => (o.kind === "size" || o.kind === "choice") && !(hasBill && charged.includes(o)));
+  const choices = named.flatMap((o) => [o.name, ...o.inside]);
+  const removed = takenOut(product.groups, line);
+  if (!hasBill) return { choices: size ? [size.name, ...choices] : choices, removed, extras, bill: null };
+
+  const base = size
+    ? { key: size.key, label: size.name, amount: size.priced?.price ?? null }
+    : { key: product.id, label: product.name, amount: unit?.price ?? null };
+  return { choices, removed, extras, bill: { base, charged: charged.map(billRow), total: unit?.total ?? null } };
 }

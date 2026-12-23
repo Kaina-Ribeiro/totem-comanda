@@ -54,8 +54,12 @@ export type Journey = {
    * Kept while an item is open and across a menu reload.
    */
   sectionPath: string[];
-  /** The product open in the builder, and the basket line it edits, if any. */
-  item: { productId: string; editGuid: string | null; returnTo: "menu" | "basket" } | null;
+  /**
+   * The product open in the builder, and the basket line it edits, if any.
+   * `fromOffer`: picked on the cross-sell sheet, so saving it offers nothing
+   * (one round of cross-sell per add).
+   */
+  item: { productId: string; editGuid: string | null; returnTo: "menu" | "basket"; fromOffer: boolean } | null;
   /** The coupon code on the basket (one per order). */
   coupon: string | null;
   /** Go's basket for this journey, from the first `POST /v2/totals`. */
@@ -100,7 +104,7 @@ export type JourneyAction =
   | { type: "openSubsection"; sectionId: string }
   /** "Voltar": one level up; nothing at the top. */
   | { type: "sectionBack" }
-  | { type: "openItem"; productId: string; editGuid?: string }
+  | { type: "openItem"; productId: string; editGuid?: string; fromOffer?: boolean }
   | { type: "closeItem" }
   | { type: "saveItem"; line: BasketLine }
   /** The guest took the swap: the line now holds the target product. */
@@ -215,6 +219,7 @@ function reduce(state: Journey, action: JourneyAction): Journey {
           productId: action.productId,
           editGuid: action.editGuid ?? null,
           returnTo: state.phase === "basket" ? "basket" : "menu",
+          fromOffer: action.fromOffer ?? false,
         },
       };
     case "closeItem":
@@ -226,7 +231,7 @@ function reduce(state: Journey, action: JourneyAction): Journey {
         : addOrMerge(state.basket, action.line);
       const altered = state.altered.filter((guid) => guid !== editGuid);
       const saved = { ...state, phase: state.item?.returnTo ?? "menu", item: null, basket, altered };
-      return editGuid ? saved : withOffer(saved, action.line);
+      return offerAfterSave(saved, action.line, state.item);
     }
     case "swapped":
       return {
@@ -341,6 +346,12 @@ function withMenu(state: Journey, menu: KioskMenu, menuEtag: string | null, pric
   const fitted = state.menu ? fitBasket(state.menu, menu, state.basket, prices) : { lines: state.basket, altered: [] };
   const altered = [...new Set([...state.altered, ...fitted.altered])];
   return { ...state, menu, menuEtag, basket: fitted.lines, altered, sectionPath: keptTrail(menu, state.sectionPath) };
+}
+
+/** A saved line brings its offers, unless it was an edit or was picked on the cross-sell sheet. */
+function offerAfterSave(saved: Journey, line: BasketLine, item: Journey["item"]): Journey {
+  if (item?.editGuid || item?.fromOffer) return saved;
+  return withOffer(saved, line);
 }
 
 /** After a product is added: its swap sell first, else its cross-sells. */

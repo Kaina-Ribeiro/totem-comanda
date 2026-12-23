@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { formatMoney } from "@/lib/format/money";
-import { type BasketLine, type CheckItem, extraPrice, lineUnits, pickNames } from "@/lib/kiosk/basket";
+import { type BasketLine, type CheckItem, lineSummary, lineUnits } from "@/lib/kiosk/basket";
 import { lineMissingChoice } from "@/lib/kiosk/menu-change";
 import { findProduct, type KioskMenu, type MenuGroup, nameOf } from "@/lib/kiosk/menu-graph";
 import { format, type Strings } from "@/lib/kiosk/strings";
@@ -15,6 +15,7 @@ import {
   lastLineUnits,
   lastTotal,
 } from "./journey-state";
+import { LineBreakdown } from "./line-breakdown";
 import { orderTypeLabel, OrderTypeSwitch } from "./order-type-screen";
 import { Photo } from "./photo";
 
@@ -23,7 +24,8 @@ export { CancelDialog } from "./cancel-dialog";
 /**
  * Prototype 05-Cart at 1080x1920. Lines with edit, remove and quantity; every
  * amount (line prices, discount, total) is Go's, from `POST /v2/totals` for
- * exactly this basket, and paying waits for it. A line of 2 shows "2 × R$ X".
+ * exactly this basket, and paying waits for it. A line with extras shows its
+ * bill (`LineBreakdown`); any other shows one price, "2 × R$ X" for a line of 2.
  * After a menu change (COM-209) a message asks the guest to check their items,
  * a line that changed says "Mudou", and one short of a new required choice says
  * "Escolha: {grupo}" and holds the total and the payment until it is made.
@@ -246,7 +248,7 @@ function LineRow({
   // Off the menu since it was added (a language change reloads it): the line
   // still blocks the totals, so the guest must see it to remove it.
   if (!product) return <GoneLineRow strings={strings} onRemove={onRemove} />;
-  const { choices, extras, removed } = pickNames(product, line);
+  const summary = lineSummary(product, line, unit, tag?.kind !== "choice");
   const editable = product.groups.length > 0;
   const price =
     unit?.total == null
@@ -277,49 +279,13 @@ function LineRow({
               </span>
             )}
           </span>
-          <span className={`shrink-0 text-[36px] font-bold transition-opacity ${price ? "" : "opacity-0"}`}>
-            {price ?? "—"}
-          </span>
+          {!summary.bill && (
+            <span className={`shrink-0 text-[36px] font-bold transition-opacity ${price ? "" : "opacity-0"}`}>
+              {price ?? "—"}
+            </span>
+          )}
         </div>
-        {(choices.length > 0 || extras.length > 0 || removed.length > 0) && (
-          <div className="flex flex-col text-[29.5px] leading-[1.35] text-muted">
-            {choices.length > 0 && <span>{choices.join(", ")}</span>}
-            {extras.length > 0 && (
-              <>
-                <span className="font-bold">{strings["basket.with"]}</span>
-                {/* Name and price in two columns, so the prices line up under each other. */}
-                <ul className="grid grid-cols-[auto_auto] justify-start gap-x-[30px]">
-                  {extras.map((extra) => {
-                    const amount = extraPrice(unit, extra.path);
-                    return (
-                      <li key={extra.path.join("/")} className="contents">
-                        <span className="pl-[18px]">
-                          + {extra.quantity > 1 ? `${extra.quantity}× ${extra.name}` : extra.name}
-                        </span>
-                        {/* Hidden while the Core prices the basket, keeping its space, like the line price. */}
-                        <span className={`transition-opacity ${amount === null ? "opacity-0" : ""}`}>
-                          {amount === null ? "—" : formatMoney(amount)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-            {removed.length > 0 && (
-              <>
-                <span className="font-bold">{strings["basket.without"]}</span>
-                <ul>
-                  {removed.map((name) => (
-                    <li key={name} className="pl-[18px]">
-                      - {name}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-        )}
+        <LineBreakdown summary={summary} quantity={line.quantity} strings={strings} />
         <div className="mt-[9px] flex items-center justify-between">
           <div className="flex gap-[30px] text-[29.5px] font-bold">
             {editable && (

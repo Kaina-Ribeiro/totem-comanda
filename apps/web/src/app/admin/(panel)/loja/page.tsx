@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { connection } from "next/server";
 import Image from "next/image";
 
+import { AttractPreview } from "@/components/admin/attract-preview";
 import { FileButton } from "@/components/admin/file-button";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormSkeleton, Streamed } from "@/components/admin/skeleton";
@@ -14,6 +15,9 @@ import { coreApi } from "@/lib/core/client";
 import { isServed } from "@/lib/core/served";
 import type { components } from "@/lib/core-api";
 import { BUNDLED } from "@/lib/kiosk/strings";
+
+/** From `xl` up, the room kept at the right of the store's cards for the totem preview. */
+const PREVIEW_ROOM = "xl:pr-[360px]";
 
 type Language = components["schemas"]["LanguageCode"];
 type Store = components["schemas"]["StoreConfigurationResponse"];
@@ -98,7 +102,8 @@ export default function StorePage() {
         title="Loja"
         description="Nome, logo, idiomas, o dia de funcionamento, a tela de abertura e os avisos do totem."
       />
-      <Streamed fallback={<FormSkeleton cards={1} />}>
+      {/* The skeleton cannot read CORE_UNSERVED: it takes the preview's room, which is served by default. */}
+      <Streamed fallback={<div className={PREVIEW_ROOM}><FormSkeleton cards={1} /></div>}>
         <StoreForm />
       </Streamed>
       <Streamed fallback={null}>
@@ -116,7 +121,7 @@ async function WaitTimes() {
   await connection();
   if (!isServed("pace")) return null;
   return (
-    <Streamed fallback={<FormSkeleton cards={1} fields={3} />}>
+    <Streamed fallback={<div className={isServed("attract") ? PREVIEW_ROOM : ""}><FormSkeleton cards={1} fields={3} /></div>}>
       <WaitTimesForm />
     </Streamed>
   );
@@ -128,7 +133,8 @@ async function WaitTimesForm() {
   if ("error" in loaded) return <LoadError message={loaded.error} />;
   const { waitMinutes } = loaded.data;
   return (
-    <ActionForm action={saveWaitMinutes} className="flex flex-col gap-4">
+    // As wide as the store's cards above, which leave room for the preview.
+    <ActionForm action={saveWaitMinutes} className={`flex flex-col gap-4 ${isServed("attract") ? PREVIEW_ROOM : ""}`}>
       <Card className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-1 sm:col-span-2">
           <h2 className="text-lg font-bold tracking-[-0.01em]">Tempo de espera</h2>
@@ -173,8 +179,9 @@ async function StoreForm() {
   );
   if ("error" in loaded) return <LoadError message={loaded.error} />;
   const r = loaded.data;
+  const opening = isServed("attract");
   return (
-    <ActionForm action={saveStore} className="flex flex-col gap-6">
+    <ActionForm action={saveStore} className={`relative flex flex-col gap-6 ${opening ? PREVIEW_ROOM : ""}`}>
       <Card className="grid gap-5 sm:grid-cols-2">
         <Field label="Nome da loja">
           <input name="name" defaultValue={r.locationName} required className={inputClass} />
@@ -224,7 +231,24 @@ async function StoreForm() {
         </Field>
       </Card>
 
-      {isServed("attract") && <AttractCard attract={r.attract ?? null} />}
+      {opening && (
+        <>
+          <AttractCard attract={r.attract ?? null} />
+          {/* Under its card on a phone; from `xl` up, beside the whole form, following the scroll. */}
+          <div className="xl:absolute xl:inset-y-0 xl:right-0">
+            <div className="xl:sticky xl:top-4">
+              <AttractPreview
+                saved={{
+                  brand: r.locationName,
+                  logo: r.logo ?? null,
+                  attract: r.attract ?? null,
+                  english: r.languages.includes("en"),
+                }}
+              />
+            </div>
+          </div>
+        </>
+      )}
 
       <Card className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-1 sm:col-span-2">

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { applyScenario, now } from "../../../mock/state";
 import { guestMenu } from "../../../mock/v2/menu";
-import { type BasketLine, type CheckItem, extraPrice, lineUnits, pickNames, toOrderItems, type TotalsResponse } from "./basket";
-import { findProduct, kitchenNames, type KioskMenu, readMenu } from "./menu-graph";
+import { type BasketLine, type CheckItem, lineSummary, lineUnits, toOrderItems, type TotalsResponse } from "./basket";
+import { kitchenNames, type KioskMenu, readMenu } from "./menu-graph";
 
 let menu: KioskMenu;
 beforeEach(() => {
@@ -127,91 +127,150 @@ describe("lineUnits", () => {
   });
 });
 
-describe("pickNames", () => {
-  it("names picks in order, and the ingredients taken out apart", () => {
-    const product = findProduct(menu, "1001")!;
-    const line = { ...burger, picks: [{ groupKey: "1001/M-ING-1001", optionId: "I-TOMATO", quantity: 1 }, ...burger.picks] };
-    // The reference menu's extras are MODI groups, so they read as choices.
-    expect(pickNames(product, line)).toEqual({
-      choices: ["2× Queijo extra", "Adicionar molho", "Molho barbecue"],
-      extras: [],
-      removed: ["Alface"],
-    });
-  });
-
-  it("lists every ingredient taken out, with no picks, in menu order", () => {
-    const product = findProduct(menu, "1001")!;
-    expect(pickNames(product, { ...burger, picks: [] })).toEqual({ choices: [], extras: [], removed: ["Alface", "Tomate"] });
-  });
-
-  // Design 2026-12-10-com-sem-modifiers 5.1: the pastel of Casa do Pastel.
+// Design 2026-12-11-kiosk-adjustments 5.4: what "Seu pedido" writes under a line.
+describe("lineSummary", () => {
+  type Product = Parameters<typeof lineSummary>[0];
   const option = (id: string, name: string, groups: unknown[] = [], defaultQuantity = 0) => ({ id, name, defaultQuantity, groups });
-  const pizza = {
-    id: "P",
-    groups: [
-      { key: "P/SIZE", modifierType: "SIZE", options: [option("TRAD", "Tradicional (22x9cm)")] },
-      {
-        key: "P/ADD",
-        modifierType: "INGM",
-        options: [
-          option("AZE", "Azeitona"),
-          option("MOLHO", "Molho extra", [{ key: "P/ADD/MOLHO/M", modifierType: "MODI", options: [option("BBQ", "Barbecue")] }]),
-          option("MIL", "Milho"),
-        ],
-      },
-      {
-        key: "P/ING",
-        modifierType: "INGR",
-        options: [option("MUS", "Mussarela", [], 1), option("TOM", "Tomate", [], 1), option("ORE", "Orégano", [], 1)],
-      },
-    ],
-  } as unknown as Parameters<typeof pickNames>[0];
+  const group = (key: string, modifierType: string, options: unknown[]) => ({ key, modifierType, options });
+  const dish = (type: "ITEM" | "SIZED_ITEM", ...groups: unknown[]) =>
+    ({ id: "D", type, name: "Parmegiana de carne", groups }) as unknown as Product;
+  const extras = group("D/ADD", "INGM", [
+    option("FEIJAO", "Feijão (cortesia)"),
+    option("OVO", "Ovo", [group("D/ADD/OVO/M", "MODI", [option("MOLE", "Gema mole")])]),
+    option("CEBOLA", "Cebola"),
+  ]);
+  const ingredients = group("D/ING", "INGR", [option("MOLHO", "Molho", [], 1), option("BACON", "Bacon")]);
+  const line = (...picks: [string, string, number?][]): BasketLine => ({
+    guid: "d",
+    productId: "D",
+    quantity: 1,
+    picks: picks.map(([groupKey, optionId, quantity = 1]) => ({ groupKey, optionId, quantity })),
+  });
+  const priced = (price: number, total: number, ...modifiers: [string, number][]): CheckItem => ({
+    id: "D",
+    quantity: 1,
+    price,
+    total,
+    modifiers: modifiers.map(([id, amount]) => ({ id, quantity: 1, total: amount })),
+  });
 
-  it("puts INGM extras under Com: with their path, choices first, kept ingredients nowhere", () => {
-    const line: BasketLine = {
-      guid: "p",
-      productId: "P",
-      quantity: 1,
-      picks: [
-        { groupKey: "P/SIZE", optionId: "TRAD", quantity: 1 },
-        { groupKey: "P/ADD", optionId: "AZE", quantity: 2 },
-        { groupKey: "P/ADD", optionId: "MOLHO", quantity: 1 },
-        { groupKey: "P/ADD/MOLHO/M", optionId: "BBQ", quantity: 1 },
-        { groupKey: "P/ING", optionId: "TOM", quantity: 1 },
-      ],
-    };
-    expect(pickNames(pizza, line)).toEqual({
-      choices: ["Tradicional (22x9cm)", "Barbecue"],
+  it("bills the dish's own price, each extra and the total, all as the Core priced them", () => {
+    const summary = lineSummary(
+      dish("ITEM", extras, ingredients),
+      line(["D/ADD", "FEIJAO"], ["D/ADD", "OVO", 2], ["D/ADD/OVO/M", "MOLE"]),
+      priced(36.9, 41.9, ["FEIJAO", 0], ["OVO", 5]),
+      true,
+    );
+    expect(summary).toEqual({
+      choices: [],
+      removed: ["Molho"],
       extras: [
-        { name: "Azeitona", quantity: 2, path: ["AZE"] },
-        { name: "Molho extra", quantity: 1, path: ["MOLHO"] },
+        { key: "D/ADD/FEIJAO", label: "Feijão (cortesia)", amount: 0 },
+        // Its nested pick is named inside its row, with no amount of its own.
+        { key: "D/ADD/OVO", label: "2× Ovo (Gema mole)", amount: 5 },
       ],
-      removed: ["Mussarela", "Orégano"],
+      bill: { base: { key: "D", label: "Parmegiana de carne", amount: 36.9 }, charged: [], total: 41.9 },
     });
   });
-});
 
-describe("extraPrice", () => {
-  const unit: CheckItem = {
-    id: "P",
-    quantity: 1,
-    total: 24,
-    modifiers: [
-      { id: "TRAD", quantity: 1, total: 18 },
-      { id: "AZE", quantity: 2, total: 6 },
-      { id: "MOLHO", quantity: 1, total: 0, modifiers: [{ id: "BBQ", quantity: 1, total: 0 }] },
-    ],
-  };
-
-  it("follows the path of option ids down the priced unit", () => {
-    expect(extraPrice(unit, ["AZE"])).toBe(6);
-    expect(extraPrice(unit, ["MOLHO"])).toBe(0);
-    expect(extraPrice(unit, ["MOLHO", "BBQ"])).toBe(0);
+  it("a sized item's base row is its size", () => {
+    const pastel = dish("SIZED_ITEM", group("D/SIZE", "SIZE", [option("TRAD", "Tradicional (22x9cm)")]), extras);
+    const summary = lineSummary(
+      pastel,
+      line(["D/SIZE", "TRAD"], ["D/ADD", "CEBOLA"]),
+      { ...priced(0, 13, ["TRAD", 10], ["CEBOLA", 3]), modifiers: [{ id: "TRAD", quantity: 1, price: 10, total: 10 }, { id: "CEBOLA", quantity: 1, total: 3 }] },
+      true,
+    );
+    expect(summary.bill).toEqual({ base: { key: "D/SIZE/TRAD", label: "Tradicional (22x9cm)", amount: 10 }, charged: [], total: 13 });
+    expect(summary.choices).toEqual([]);
   });
 
-  it("is null while the basket is not priced, or when the Core has no such option", () => {
-    expect(extraPrice(null, ["AZE"])).toBeNull();
-    expect(extraPrice(unit, ["MIL"])).toBeNull();
-    expect(extraPrice(unit, [])).toBeNull();
+  it("bills a choice that costs extra and a priced ingredient; a free choice stays on the choices line", () => {
+    const sides = group("D/SIDE", "MODI", [option("ARROZ", "Arroz"), option("FRITAS", "Fritas")]);
+    const summary = lineSummary(
+      dish("ITEM", sides, ingredients),
+      line(["D/SIDE", "ARROZ"], ["D/SIDE", "FRITAS"], ["D/ING", "MOLHO"], ["D/ING", "BACON"]),
+      priced(30, 37, ["ARROZ", 0], ["FRITAS", 4], ["MOLHO", 0], ["BACON", 3]),
+      true,
+    );
+    expect(summary.bill?.charged).toEqual([
+      { key: "D/SIDE/FRITAS", label: "Fritas", amount: 4 },
+      { key: "D/ING/BACON", label: "Bacon", amount: 3 },
+    ]);
+    expect(summary.choices).toEqual(["Arroz"]);
+  });
+
+  it("has no bill with nothing to add up: the size and choices stay on the choices line", () => {
+    const pastel = dish("SIZED_ITEM", group("D/SIZE", "SIZE", [option("TRAD", "Tradicional (22x9cm)")]), ingredients);
+    const summary = lineSummary(pastel, line(["D/SIZE", "TRAD"], ["D/ING", "MOLHO"]), priced(0, 10, ["TRAD", 10], ["MOLHO", 0]), true);
+    expect(summary).toEqual({ choices: ["Tradicional (22x9cm)"], removed: [], extras: [], bill: null });
+  });
+
+  it("has no bill when the line cannot be billed, and still lists its extras", () => {
+    const summary = lineSummary(dish("ITEM", extras), line(["D/ADD", "CEBOLA"]), null, false);
+    expect(summary.bill).toBeNull();
+    expect(summary.extras).toEqual([{ key: "D/ADD/CEBOLA", label: "Cebola", amount: null }]);
+  });
+
+  it("keeps the bill's rows with no amounts while the line was never priced", () => {
+    const summary = lineSummary(dish("ITEM", extras), line(["D/ADD", "CEBOLA"]), null, true);
+    expect(summary.bill).toEqual({ base: { key: "D", label: "Parmegiana de carne", amount: null }, charged: [], total: null });
+  });
+
+  // itodev since 11 Dec 2026: the extras of a pastel and of the caldo hang from each size.
+  const under = (size: string, ...groups: unknown[]) => option(size, size, groups);
+  const atSize = group("D/SIZE/GRANDE/ADD", "INGM", [option("QUEIJO", "Mussarela"), option("BACON", "Bacon")]);
+  const sized = (...groups: unknown[]) =>
+    dish("SIZED_ITEM", group("D/SIZE", "SIZE", [under("GRANDE", atSize)]), ...groups);
+  const grande = (total: number, sizeTotal: number, rows: [string, number][], ...others: CheckItem[]): CheckItem => ({
+    id: "D",
+    quantity: 1,
+    price: 0,
+    total,
+    modifiers: [
+      { id: "GRANDE", quantity: 1, price: 22, total: sizeTotal, modifiers: rows.map(([id, amount]) => ({ id, quantity: 1, total: amount })) },
+      ...others,
+    ],
+  });
+  const onGrande = line(["D/SIZE", "GRANDE"], ["D/SIZE/GRANDE/ADD", "QUEIJO"]);
+
+  it("bills the extras under a size as the product's, from the size's own price", () => {
+    const summary = lineSummary(sized(), onGrande, grande(30, 30, [["QUEIJO", 8]]), true);
+    expect(summary).toEqual({
+      choices: [],
+      removed: [],
+      extras: [{ key: "D/SIZE/GRANDE/ADD/QUEIJO", label: "Mussarela", amount: 8 }],
+      bill: { base: { key: "D/SIZE/GRANDE", label: "GRANDE", amount: 22 }, charged: [], total: 30 },
+    });
+  });
+
+  it("keeps a free choice of the product beside the extras under the size", () => {
+    const ice = group("D/GELO", "MODI", [option("COM", "Com gelo")]);
+    const summary = lineSummary(
+      sized(ice),
+      line(["D/SIZE", "GRANDE"], ["D/SIZE/GRANDE/ADD", "QUEIJO"], ["D/GELO", "COM"]),
+      grande(30, 30, [["QUEIJO", 8]], { id: "COM", quantity: 1, total: 0 }),
+      true,
+    );
+    expect([summary.choices, summary.extras.map((e) => e.amount), summary.bill?.charged]).toEqual([["Com gelo"], [8], []]);
+  });
+
+  it("names a sized line that cannot be billed by its size, with the extras under it", () => {
+    const summary = lineSummary(sized(), onGrande, null, false);
+    expect([summary.choices, summary.extras.map((e) => e.label)]).toEqual([["GRANDE"], ["Mussarela"]]);
+  });
+
+  it("gives an option picked in two groups a row each, with its own amount", () => {
+    const drinks = [1, 2].map((n) => group(`D/DRINK-${n}`, "MODI", [option("COCA", "Coca")]));
+    const summary = lineSummary(
+      dish("ITEM", ...drinks),
+      line(["D/DRINK-1", "COCA"], ["D/DRINK-2", "COCA", 2]),
+      priced(20, 29, ["COCA", 3], ["COCA", 6]),
+      true,
+    );
+    expect(summary.bill?.charged).toEqual([
+      { key: "D/DRINK-1/COCA", label: "Coca", amount: 3 },
+      { key: "D/DRINK-2/COCA", label: "2× Coca", amount: 6 },
+    ]);
   });
 });
