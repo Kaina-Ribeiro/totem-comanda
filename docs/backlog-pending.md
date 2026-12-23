@@ -3,6 +3,16 @@
 O backlog do projeto (sem Linear desde 13 nov 2026; regra em CLAUDE.md § Task tracking).
 Tire a entrada quando a correção entrar.
 
+## Tech Debt: adicional gêmeo por tamanho tem disponibilidade separada
+
+São dois itens "Mussarela" (um por preço): quando acaba, a dona precisa desligar os dois em
+"Disponibilidade". Relacionado: COM-214. Não corrigido.
+
+## Tech Debt: trocar o tamanho no totem limpa os adicionais escolhidos
+
+Os adicionais ficam dentro do tamanho, e a troca os descarta (`dropNested`). Relacionado: COM-214.
+Não corrigido.
+
 ## Bug: deploy automático no itodev falha em todo rc (DEPLOY_TOKEN vazio)
 
 O job `release / deploy-test / deploy` para com "no deploy adapter is configured": o secret

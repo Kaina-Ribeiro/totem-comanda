@@ -30,6 +30,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: spies.refresh }
 
 const settings: KioskSettings = {
   brand: "Padaria Teste",
+  logo: null,
+  tagline: { "pt-BR": "Pães e café", en: "Bread and coffee" },
   defaultLanguage: "pt-BR",
   languages: ["pt-BR", "en"],
   idleMs: 0, // no idle warning: these tests do not wait for it
@@ -165,6 +167,29 @@ describe("KioskJourney (v2)", () => {
     expect(screen.getByRole("heading", { name: strings["crossSell.title"] })).toBeTruthy();
   });
 
+  it("choosing on the cross-sell sheet saves the item with no second sheet", async () => {
+    // The soda offered after the burger has a cross-sell of its own (the pint).
+    const menu = guestMenu(now(), "pt-BR")!;
+    const entities = menu.entities.map((e) =>
+      e.id === "2001" && e.type === "SIZED_ITEM" ? { ...e, crossSellIds: ["2010"] } : e,
+    );
+    spies.beginJourney.mockResolvedValue({
+      ok: true,
+      data: { orderNonce: "n", journeyStartedTimestamp: null, menu: { ...menu, entities }, menuEtag: null, strings },
+    });
+    render(<KioskJourney settings={settings} attract={attract} takeOut={false} removedNote />);
+    await user().click(button(strings["attract.cta"]));
+    await user().click(await screen.findByRole("button", { name: "Adicionar Hambúrguer clássico" }));
+    await user().click(button(new RegExp(`^${strings["item.addToOrder"]}`)));
+    await user().click(button("Manter Hambúrguer clássico"));
+    await user().click(button(new RegExp(strings["crossSell.choose"])));
+    await user().click(button(/Grande/));
+    await user().click(button(new RegExp(`^${strings["item.addToOrder"]}`)));
+
+    expect(screen.queryByRole("heading", { name: strings["crossSell.title"] })).toBeNull();
+    expect(within(button(/Ver meu pedido/)).getByText("2 itens")).toBeTruthy();
+  });
+
   it("tells the kitchen in pt-BR what a guest in English took out", async () => {
     const menu = guestMenu(now(), "en")!;
     const burger = menu.entities.find((e) => e.id === "1001" && e.type === "ITEM")!;
@@ -249,13 +274,12 @@ describe("KioskJourney: take-out (COM-204)", () => {
     expect(pill("menu.takeOut")).toBeTruthy();
   });
 
-  it("'Início' on the choice goes back to the attract screen and records nothing", async () => {
+  it("heads the choice with the store's name and the subtitle in the guest's language", async () => {
     render(<KioskJourney settings={settings} attract={attract} takeOut removedNote />);
     await user().click(button(strings["attract.cta"]));
-    await user().click(button(strings["nav.home"]));
-    expect(button(strings["attract.cta"])).toBeTruthy();
-    expect(spies.beginJourney).not.toHaveBeenCalled();
-    expect(spies.recordJourneyEvent).not.toHaveBeenCalled();
+    expect(screen.getByText(settings.brand)).toBeTruthy();
+    expect(screen.getByText(settings.tagline["pt-BR"])).toBeTruthy();
+    expect(screen.queryByText(settings.tagline.en)).toBeNull();
   });
 
   it("a guest who walks away from the choice is sent back to the attract screen", async () => {
@@ -264,6 +288,17 @@ describe("KioskJourney: take-out (COM-204)", () => {
     await flush(3_000);
     expect(screen.getByText(strings["idle.title"])).toBeTruthy();
     await flush(3_000);
+    expect(button(strings["attract.cta"])).toBeTruthy();
+    expect(spies.recordJourneyEvent).not.toHaveBeenCalled();
+  });
+
+  // The choice has no way back on screen, and no screen may wait forever.
+  it("leaves an abandoned choice even with the store's idle warning off", async () => {
+    render(<KioskJourney settings={{ ...settings, idleMs: 0 }} attract={attract} takeOut removedNote />);
+    await user().click(button(strings["attract.cta"]));
+    await flush(61_000);
+    expect(screen.getByText(strings["idle.title"])).toBeTruthy();
+    await flush(61_000);
     expect(button(strings["attract.cta"])).toBeTruthy();
     expect(spies.recordJourneyEvent).not.toHaveBeenCalled();
   });

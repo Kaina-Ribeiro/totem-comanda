@@ -51,6 +51,18 @@ describe("journeyReducer (v2)", () => {
     expect(swapped.offer).toBeNull(); // 1003 has no cross-sells
   });
 
+  it("a product picked on the cross-sell sheet brings no sheet of its own; the next menu add does again", () => {
+    const offered = journeyAt({ type: "addLine", line: burger }, { type: "swapDone" });
+    // 1001 has a swap and a cross-sell of its own: opened from the sheet, it offers neither.
+    const chosen = journeyReducer(offered, { type: "openItem", productId: "1001", fromOffer: true });
+    const saved = journeyReducer(chosen, { type: "saveItem", line: { ...burger, guid: "offered" } });
+    expect([saved.phase, saved.offer]).toEqual(["menu", null]);
+
+    const next = journeyReducer(saved, { type: "openItem", productId: "1001" });
+    const picked = journeyReducer(next, { type: "saveItem", line: { ...burger, guid: "from-menu" } });
+    expect(picked.offer?.kind).toBe("swap");
+  });
+
   it("suggests a cross-sell already in the basket again, and taking it adds one more", () => {
     const first = journeyAt({ type: "addLine", line: burger }, { type: "swapDone" }, { type: "crossSellAccepted", lines: [line("2001")] });
     const second = journeyReducer(journeyReducer(first, { type: "addLine", line: { ...burger, guid: "b2" } }), { type: "swapDone" });

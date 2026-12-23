@@ -21,15 +21,17 @@ language.
 The prototype rules the kiosk's **layout** only. Its colours, fonts and text sizes come from
 `docs/pastelaria/SPEC.md` (COM-176, Kai and Bruno, 28 Nov 2026): white and light grey, yellow
 buttons with dark text, red details, text about 15% larger than the prototype's. The tokens are
-overridden on `.kiosk-stage` in `src/app/globals.css`, so the back office keeps the tokens of
-`@theme`. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
+overridden on `.kiosk-theme` in `src/app/globals.css` (the kiosk stage and Loja's preview), so the
+rest of the back office keeps the tokens of `@theme`. `.kiosk-stage` only scales the stage to the
+window. In kiosk code: yellow (`accent`) is a fill, never a text colour; text on
 it is `on-accent` (dark); text over a photo or a dark area (`night`, `ink`, `danger`) is `on-dark`;
 no italics (Baloo 2 has none). The opening screen (COM-198, contract 2.2.0) shows the store's
 `attract` when the owner set it in Loja → "Tela de abertura" (cover photo, subtítulo, título, frase,
 PT and EN); `attractContent()` (`src/lib/kiosk/attract.ts`) falls back field by field to the
 kiosk's own: `public/kiosk/hero.jpg` (still the bakery's) and `attract.*` in `strings.ts`. The
 cover and the logo are stored as their `MediaAsset.url` (`uploadImageUrl`), so a new photo has a new
-address and no cache keeps the old one.
+address and no cache keeps the old one. Loja previews that screen (COM-214): the same
+`AttractScreen` and language pill, scaled, drawn from the unsaved form (`openingAsTyped`).
 
 ## Menu screen (COM-202, design `docs/specs/2026-12-09-casa-do-pastel-totem-comanda-design.md` 5.3–5.6)
 
@@ -53,14 +55,19 @@ address and no cache keeps the old one.
 - The add button's second line is `draftPrice` (`src/lib/kiosk/display-price.ts`, display only,
   SPEC 4.2): "A partir de" until the required choices are made, then the price times the quantity.
   Disabled, it is `wheat`, not half opacity, so the price stays readable.
-- "Seu pedido": no coupon row (`COUPON_ON_BASKET` in `kiosk-journey.tsx` brings it back; sheet and
+- "Seu pedido": one round of cross-sell (COM-214): an item picked on the cross-sell sheet
+  (`Journey.item.fromOffer`) offers nothing when saved. No coupon row (`COUPON_ON_BASKET` in `kiosk-journey.tsx` brings it back; sheet and
   state stay), "Selecionar mais itens" next to paying. The cross-sell sheet takes any quantity of a
   product with no choice.
-- Under each line (COM-208, design `docs/specs/2026-12-10-com-sem-modifiers-totem-design.md` 5.1):
-  the choices on one line, "Com:" with one row per extra (`INGM`) and its price, and "Sem:" with the
-  ingredients taken out; kept ingredients never show. `pickNames` reads the menu and the picks, so it
-  does not need contract 2.4.0; each extra's price is its option line's `total` in the priced unit
-  (`extraPrice`, by its path of option ids), hidden while re-pricing like the line price.
+- Under each line (COM-214, design `docs/specs/2026-12-11-kiosk-adjustments-totem-design.md` 5.4):
+  the free choices on one line, "Sem:" on one line, and the line's bill: the dish (a sized item: its
+  size), one "+" row per priced choice and, under "Com:", per extra (`INGM`), then "Total do item"
+  ("Total de cada" and "n × price" from 2 up). A line with nothing besides the dish has one price at
+  the top right. Kept ingredients never show. `lineSummary` reads the menu and the picks; every
+  amount is the priced unit's, never computed, and hidden until the line is first priced: the base is
+  the product line's `price`, each row an option line's `total`. On a sized item the base is the size
+  line's `price` and the option lines under the size count as the product's (itodev hangs the extras
+  from each size).
 
 ## The menu changes mid-order (COM-209, design `docs/specs/2026-12-10-kiosk-menu-change-mid-order-design.md`)
 
@@ -85,9 +92,10 @@ address and no cache keeps the old one.
 
 - `Journey.orderType` (`DINEIN` by default and after every reset). With `take-out` served (the gate
   reads `isServed("take-out")` and passes `takeOut` to `KioskJourney`), the tap opens
-  `OrderTypeScreen` ("Onde você vai comer?", phase `orderType`, prototype 02-OrderType's layout);
-  unserved, the tap starts dine-in as before. Every call that loads the menu or sends the basket
-  carries the journey's type, and `totalsKey` includes it. The cards fill the screen under the tap,
+  `OrderTypeScreen` ("Como você quer seu pedido hoje?", phase `orderType`; COM-214: the store's logo
+  or name and subtítulo on top, two cards side by side, no button back: the idle guard ends an
+  abandoned choice, after `ORDER_TYPE_IDLE_MS` when the store has the idle warning off); unserved, the tap starts dine-in as before. Every call that loads the menu or sends the basket
+  carries the journey's type, and `totalsKey` includes it. The cards sit where the guest may have just tapped,
   so the choice ignores taps for its first 400 ms (`ORDER_TYPE_TAP_GUARD_MS`): a double tap on the
   attract screen does not pick a type.
 - The pill (`OrderTypeSwitch`) on the menu and basket screens switches the type in one tap: the menu

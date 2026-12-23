@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { BasketScreen } from "./basket-screen";
@@ -125,12 +125,11 @@ describe("BasketScreen: the shop's feedback (9 Dec 2026)", () => {
     expect(on.onBack).toHaveBeenCalled();
   });
 
-  it("lists the picks on one line and the ingredients taken out under 'Sem:'", () => {
+  const texts = () => [...summary().querySelectorAll("p")].map((el) => el.textContent);
+
+  it("lists the picks on one line and the ingredients taken out on one 'Sem:' line", () => {
     renderBasket(atBasket(withPicks([{ groupKey: "1001/M-EXTRAS", optionId: "X-CHEESE", quantity: 2 }])));
-    const row = summary();
-    expect(row.textContent).toContain("2× Queijo extra");
-    expect(row.textContent).toContain("Sem:");
-    expect([...row.querySelectorAll("ul li")].map((li) => li.textContent)).toEqual(["- Alface", "- Tomate"]);
+    expect(texts()).toEqual(["2× Queijo extra", "Sem: Alface, Tomate"]);
   });
 
   it("shows only the picks when nothing was taken out", () => {
@@ -143,19 +142,16 @@ describe("BasketScreen: the shop's feedback (9 Dec 2026)", () => {
         ]),
       ),
     );
-    expect(summary().textContent).toContain("Queijo extra");
-    expect(summary().textContent).not.toContain("Sem:");
+    expect(texts()).toEqual(["Queijo extra"]);
   });
 
   it("shows only 'Sem:' when there are no picks", () => {
     renderBasket(atBasket(withPicks([{ groupKey: "1001/M-ING-1001", optionId: "I-TOMATO", quantity: 1 }])));
-    const lines = [...summary().querySelectorAll("span")].map((el) => el.textContent);
-    expect(lines).toContain("Sem:");
-    expect([...summary().querySelectorAll("ul li")].map((li) => li.textContent)).toEqual(["- Alface"]);
+    expect(texts()).toEqual(["Sem: Alface"]);
   });
 });
 
-describe("BasketScreen: Com: and Sem: (design 2026-12-10-com-sem-modifiers, 5.1)", () => {
+describe("BasketScreen: the line's bill (design 2026-12-11-kiosk-adjustments, 5.4)", () => {
   /** The reference burger with its extras group marked INGM, as Casa do Pastel's "Adicionais" on itodev. */
   function withExtrasAsIngm(journey: Journey): Journey {
     const menu = journey.menu!;
@@ -171,44 +167,59 @@ describe("BasketScreen: Com: and Sem: (design 2026-12-10-com-sem-modifiers, 5.1)
       { groupKey: "1001/M-EXTRAS/X-SAUCE/M-SAUCE", optionId: "S-BBQ", quantity: 1 },
     ],
   };
-  const atBasket = () => withExtrasAsIngm(journeyAt({ type: "addLine", line: extras }, { type: "openBasket" }));
-  const summary = () => screen.getByText("Hambúrguer clássico").closest("li")!;
-  const extraRows = () =>
-    [...summary().querySelectorAll("ul.grid li")].map((li) => [...li.children].map((c) => c.textContent));
+  const atBasket = (quantity = 1) =>
+    withExtrasAsIngm(journeyAt({ type: "addLine", line: { ...extras, quantity } }, { type: "openBasket" }));
+  const priced = (journey: Journey) => {
+    const unit = {
+      id: "1001",
+      quantity: 1,
+      price: 8.5,
+      total: 11.5,
+      modifiers: [
+        { id: "X-CHEESE", quantity: 2, total: 3 },
+        { id: "X-SAUCE", quantity: 1, total: 0, modifiers: [{ id: "S-BBQ", quantity: 1, total: 0 }] },
+      ],
+    };
+    const orderItems = journey.basket.flatMap((l) => Array.from({ length: l.quantity }, () => unit));
+    return journeyReducer(journey, pricedAt(journey, 11.5, { orderItems }));
+  };
+  // The name is on the line itself and again as the bill's base row: the first is the line's.
+  const summary = () => screen.getAllByText("Hambúrguer clássico")[0].closest("li")!;
+  const rows = () =>
+    [...summary().querySelectorAll("ul li")].map((li) => [...li.children].map((c) => c.textContent).join(" | ") || li.textContent);
 
-  it("lists each extra with the Core's price for one unit, R$ 0,00 included", () => {
-    const journey = atBasket();
-    const priced = journeyReducer(
-      journey,
-      pricedAt(journey, 11.5, {
-        orderItems: [
-          {
-            id: "1001",
-            quantity: 1,
-            total: 11.5,
-            modifiers: [
-              { id: "X-CHEESE", quantity: 2, total: 3 },
-              { id: "X-SAUCE", quantity: 1, total: 0, modifiers: [{ id: "S-BBQ", quantity: 1, total: 0 }] },
-            ],
-          },
-        ],
-      }),
-    );
-    renderBasket(priced);
-    const text = summary().textContent!;
-    expect(text).toContain("Molho barbecue");
-    expect(text).toContain("Com:");
-    expect(text).toContain("Sem:");
-    expect(extraRows()).toEqual([
-      ["+ 2× Queijo extra", "R$\u00a03,00"],
-      ["+ Adicionar molho", "R$\u00a00,00"],
+  it("writes the dish, each extra with the Core's amount, R$ 0,00 included, and the item's total", () => {
+    renderBasket(priced(atBasket()));
+    expect(rows()).toEqual([
+      "Hambúrguer clássico | R$\u00a08,50",
+      "Com:",
+      "+ 2× Queijo extra | R$\u00a03,00",
+      "+ Adicionar molho (Molho barbecue) | R$\u00a00,00",
+      "Total do item | R$\u00a011,50",
     ]);
+    // The name row has no price of its own: the bill's total is the line's.
+    expect(within(summary()).getAllByText(/11,50/)).toHaveLength(1);
+    expect(summary().textContent).toContain("Sem: Alface, Tomate");
   });
 
-  it("keeps the extras' prices hidden until the Core prices the basket", () => {
+  it("totals each unit of a line of two, and says how many", () => {
+    renderBasket(priced(atBasket(2)));
+    expect(rows().slice(-2)).toEqual(["Total de cada | R$\u00a011,50", "2 × R$\u00a011,50"]);
+  });
+
+  it("keeps the amounts hidden, in their space, until the Core prices the basket", () => {
     renderBasket(atBasket());
-    const prices = [...summary().querySelectorAll("ul.grid li > span:last-child")];
-    expect(prices.map((el) => el.className.includes("opacity-0"))).toEqual([true, true]);
+    const amounts = [...summary().querySelectorAll("ul li > span:last-child")].filter((el) => el.textContent === "—");
+    expect(amounts).toHaveLength(4);
+    expect(amounts.every((el) => el.className.includes("opacity-0"))).toBe(true);
+  });
+
+  it("shows one price at the top, and no bill, for a line with nothing to add up", () => {
+    const journey = journeyAt({ type: "addLine", line: line("2010") }, { type: "openBasket" });
+    renderBasket(journeyReducer(journey, pricedAt(journey, 5.2, { orderItems: [{ id: "2010", quantity: 1, price: 5.2, total: 5.2 }] })));
+    const row = screen.getByText("Chope (pint)").closest("li")!;
+    expect(row.querySelector("ul")).toBeNull();
+    expect(within(row).getByText(/^R\$\s5,20$/)).toBeTruthy();
   });
 });
 
@@ -277,5 +288,67 @@ describe("BasketScreen: the menu changed mid-order (COM-209)", () => {
     renderBasket(refusedAt(opened()));
     expect(screen.queryByText(strings["basket.error"])).toBeNull();
     expect(screen.getByText(strings["basket.updating"])).toBeTruthy();
+  });
+});
+
+describe("BasketScreen: extras that hang from a size (itodev, design 2026-12-11 5.4)", () => {
+  type Group = Journey["menu"] extends infer M ? (M extends { products: Record<string, { groups: (infer G)[] }> } ? G : never) : never;
+  const option = (id: string, name: string, groups: Group[] = []) => ({
+    ...menu.products["1001"].groups[0].options[0],
+    id,
+    name,
+    defaultQuantity: 0,
+    groups,
+  });
+  const group = (key: string, modifierType: "INGM" | "MODI", ...options: ReturnType<typeof option>[]): Group => ({
+    key,
+    id: key,
+    kind: "MODIFIERS",
+    name: key,
+    modifierType,
+    min: 0,
+    max: 0,
+    options,
+  });
+  /** The reference soda (a sized item) with `extra` under its large size, and `more` on the product. */
+  function sodaWith(journey: Journey, extra: string, ...more: Group[]): Journey {
+    const soda = journey.menu!.products["2001"];
+    const [sizes, ...rest] = soda.groups;
+    const under = group("2001/2001-SIZE/2001-L/ADD", "INGM", option("EXTRA", extra));
+    const options = sizes.options.map((o) => (o.id === "2001-L" ? { ...o, groups: [under] } : o));
+    const groups = [{ ...sizes, options }, ...rest, ...more];
+    return { ...journey, menu: { ...journey.menu!, products: { ...journey.menu!.products, "2001": { ...soda, groups } } } };
+  }
+  const large = { groupKey: "2001/2001-SIZE", optionId: "2001-L", quantity: 1 };
+  const extraPick = { groupKey: "2001/2001-SIZE/2001-L/ADD", optionId: "EXTRA", quantity: 1 };
+  const atBasket = (picks: (typeof large)[]) =>
+    journeyAt({ type: "addLine", line: { ...line("2001"), picks } }, { type: "openBasket" });
+  const sized = (...others: { id: string; quantity: number; total: number }[]) => ({
+    id: "2001",
+    quantity: 1,
+    price: 0,
+    total: 30,
+    modifiers: [
+      { id: "2001-L", quantity: 1, price: 22, total: 30, modifiers: [{ id: "EXTRA", quantity: 1, price: 8, total: 8 }] },
+      ...others,
+    ],
+  });
+  const rows = () =>
+    [...document.querySelectorAll("ul li ul li")].map((li) => [...li.children].map((c) => c.textContent).join(" | ") || li.textContent);
+  function renderPriced(journey: Journey, unit: ReturnType<typeof sized>) {
+    renderBasket(journeyReducer(journey, pricedAt(journey, 30, { orderItems: [unit] })));
+  }
+
+  it("reads the size's own price as the base and the extra under it as a row", () => {
+    renderPriced(sodaWith(atBasket([large, extraPick]), "Mussarela"), sized());
+    expect(rows()).toEqual(["Grande | R$\u00a022,00", "Com:", "+ Mussarela | R$\u00a08,00", "Total do item | R$\u00a030,00"]);
+  });
+
+  it("keeps the free choice on the product under the name, beside the bill", () => {
+    const ice = group("2001/ICE", "MODI", option("WITH-ICE", "Com gelo"));
+    const picks = [large, extraPick, { groupKey: "2001/ICE", optionId: "WITH-ICE", quantity: 1 }];
+    renderPriced(sodaWith(atBasket(picks), "Limão", ice), sized({ id: "WITH-ICE", quantity: 1, total: 0 }));
+    expect([...document.querySelectorAll("p")].map((p) => p.textContent)).toContain("Com gelo");
+    expect(rows()).toEqual(["Grande | R$\u00a022,00", "Com:", "+ Limão | R$\u00a08,00", "Total do item | R$\u00a030,00"]);
   });
 });

@@ -7,6 +7,7 @@ import { isServed } from "@/lib/core/served";
 import { gateState } from "@/lib/device/gate";
 import { DeviceAuthError } from "@/lib/device/session";
 import { formatNextOpening } from "@/lib/format/next-opening";
+import { attractContent } from "@/lib/kiosk/attract";
 import { getKioskConfig, type KioskConfig, warmMenuPhotos } from "@/lib/kiosk/core";
 
 import { AttractScreen } from "./attract-screen";
@@ -95,6 +96,11 @@ export function kioskSettings(config: KioskConfig): KioskSettings {
   const notice = store.invoiceNotice;
   return {
     brand: store.locationName,
+    logo: store.logo ?? null,
+    tagline: {
+      "pt-BR": attractContent(store.attract, "pt-BR").tagline,
+      en: attractContent(store.attract, "en").tagline,
+    },
     defaultLanguage: store.defaultLanguage,
     languages: store.languages,
     idleMs: config.idleTimerIntervalMilliseconds,

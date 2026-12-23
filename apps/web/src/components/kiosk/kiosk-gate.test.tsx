@@ -1,7 +1,9 @@
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { KioskDeviceGate, KioskGate } from "./kiosk-gate";
+import type { KioskConfig } from "@/lib/kiosk/core";
+
+import { KioskDeviceGate, KioskGate, kioskSettings } from "./kiosk-gate";
 
 vi.mock("@/lib/kiosk/core", () => ({
   getKioskConfig: vi.fn(async () => ({ kind: "KIOSK", store: { pace: null, defaultLanguage: "pt-BR" } })),
@@ -50,5 +52,20 @@ describe("KioskDeviceGate: the \"sem X\" note (contract 2.4.0)", () => {
   it("stops once the Core API serves option kinds", async () => {
     vi.stubEnv("CORE_UNSERVED", "pace,tables");
     expect(await removedNoteProp()).toBe(false);
+  });
+});
+
+describe("kioskSettings: the order-type screen's header (COM-214)", () => {
+  const config = (store: object) =>
+    ({ kind: "KIOSK", store: { languages: ["pt-BR"], invoiceNotice: { "pt-BR": "x" }, ...store } }) as unknown as KioskConfig;
+
+  it("takes the logo and the opening screen's subtitle, the kiosk's own where the owner set none", () => {
+    const settings = kioskSettings(config({ logo: "/media/logo.png", attract: { tagline: { "pt-BR": "Desde 1998" } } }));
+    expect(settings.logo).toBe("/media/logo.png");
+    expect(settings.tagline).toEqual({ "pt-BR": "Desde 1998", en: "Pastéis, sandwiches and snacks" });
+  });
+
+  it("has no logo when the store has none", () => {
+    expect(kioskSettings(config({})).logo).toBeNull();
   });
 });

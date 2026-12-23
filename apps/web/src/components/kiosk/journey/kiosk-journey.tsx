@@ -17,7 +17,7 @@ import { swapTo } from "@/lib/kiosk/builder";
 import { findProduct, type KioskOrderType, readMenu } from "@/lib/kiosk/menu-graph";
 import { BUNDLED, type Language } from "@/lib/kiosk/strings";
 
-import { Globe } from "../icons";
+import { AttractLanguagePill } from "../attract-language-pill";
 import { BasketScreen, CancelDialog } from "./basket-screen";
 import { CheckoutFlow } from "./checkout-flow";
 import { CouponRow, CouponSheet } from "./coupon-sheet";
@@ -28,6 +28,7 @@ import {
   basketNeedsChoice,
   currentTotals,
   initialJourney,
+  type Journey,
   journeyReducer,
   lastTotal,
   totalsKey,
@@ -40,6 +41,9 @@ import { SwapSellSheet } from "./swap-sell-sheet";
 
 export type KioskSettings = {
   brand: string;
+  logo: string | null;
+  /** The opening screen's subtitle per language, under the name on the order-type screen. */
+  tagline: Record<Language, string>;
   defaultLanguage: Language;
   languages: Language[];
   /** idleTimerIntervalMilliseconds; 0 turns the idle warning off. */
@@ -70,10 +74,20 @@ const GATE_RECHECK_MS = 45_000;
 /** A language changed on the attract screen reverts after 30 s. */
 const LANGUAGE_RESET_MS = 30_000;
 /**
- * The choice's two cards fill the screen right where the guest tapped: a double tap on the
+ * The choice's two cards sit where the guest may have just tapped: a double tap on the
  * attract screen would pick a type with its second tap, so the choice ignores taps this soon.
  */
 const ORDER_TYPE_TAP_GUARD_MS = 400;
+/**
+ * The choice has no way back on screen: with the store's idle warning off, it
+ * still asks "Ainda está aí?" after this, so no guest finds it left open.
+ */
+const ORDER_TYPE_IDLE_MS = 60_000;
+
+function idleTimeoutFor(phase: Journey["phase"], idleMs: number) {
+  if (phase !== "orderType") return idleMs;
+  return idleMs || ORDER_TYPE_IDLE_MS;
+}
 
 /**
  * The guest journey on Core v2, from the tap on the attract screen on. Every
@@ -83,7 +97,7 @@ const ORDER_TYPE_TAP_GUARD_MS = 400;
  * amount on screen comes back from `POST /v2/totals`. `attract` holds the
  * attract screen (a Server Component) rendered once per language. `takeOut`
  * says the Core API serves take-out (`isServed("take-out")`): only then the tap
- * asks "Onde você vai comer?" and the pill switches the type (COM-204).
+ * asks eat in or take away and the pill switches the type (COM-204).
  */
 /**
  * The coupon row on "Seu pedido" is hidden (the shop's feedback, 9 Dec 2026). The
@@ -326,8 +340,8 @@ export function KioskJourney({
 
   const otherLanguage = settings.languages.find((code) => code !== language);
   const strings = journey.strings ?? BUNDLED[language];
-  const languageButton = otherLanguage ? (
-    <LanguageButton label={BUNDLED[language]["language.button"]} onPress={() => changeLanguage(otherLanguage)} />
+  const languagePill = otherLanguage ? (
+    <AttractLanguagePill label={BUNDLED[language]["language.button"]} onPress={() => changeLanguage(otherLanguage)} />
   ) : null;
   const totals = currentTotals(journey);
   const couponLine = journey.coupon ? totals?.discounts?.find((d) => d.id === journey.coupon) : undefined;
@@ -348,7 +362,7 @@ export function KioskJourney({
       )}
       <IdleGuard
         active={IDLE_PHASES.has(phase) && !(phase === "checkout" && paying)}
-        timeoutMs={settings.idleMs}
+        timeoutMs={idleTimeoutFor(phase, settings.idleMs)}
         strings={strings}
         onTimeout={() => endJourney("IDLE_TIMEOUT")}
         onCancel={() => endJourney("CANCELLED_BY_GUEST")}
@@ -384,7 +398,7 @@ export function KioskJourney({
           productId={journey.offer.productId}
           strings={strings}
           onAccept={(lines) => dispatch({ type: "crossSellAccepted", lines })}
-          onChoose={(product) => dispatch({ type: "openItem", productId: product.id })}
+          onChoose={(product) => dispatch({ type: "openItem", productId: product.id, fromOffer: true })}
           onDismiss={() => dispatch({ type: "crossSellDismissed" })}
         />
       )}
@@ -410,9 +424,8 @@ export function KioskJourney({
     const choice = (
       <OrderTypeScreen
         strings={strings}
+        store={{ name: settings.brand, logo: settings.logo, tagline: settings.tagline[language] }}
         onPick={pickOrderType}
-        // No journey started yet: nothing to record, just the attract screen again.
-        onCancel={() => dispatch({ type: "reset", language })}
       />
     );
     switch (phase) {
@@ -440,11 +453,7 @@ export function KioskJourney({
               aria-label={strings["attract.cta"]}
             >
               {attract[language]}
-              {languageButton && (
-                <div className="absolute top-[72px] right-[84px]" onClick={(e) => e.stopPropagation()}>
-                  {languageButton}
-                </div>
-              )}
+              {languagePill}
             </div>
             {phase === "starting" && <LoadingOverlay label={strings.starting} />}
             {phase === "attract" && <AutoRefresh everyMs={GATE_RECHECK_MS} />}
@@ -564,18 +573,6 @@ export function KioskJourney({
         ) : null;
     }
   }
-}
-
-function LanguageButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <button
-      onClick={onPress}
-      className="flex h-[84px] items-center gap-4 rounded-full bg-surface/90 pr-9 pl-6 text-[32px] font-bold text-ink"
-    >
-      <Globe size={36} />
-      {label}
-    </button>
-  );
 }
 
 /**

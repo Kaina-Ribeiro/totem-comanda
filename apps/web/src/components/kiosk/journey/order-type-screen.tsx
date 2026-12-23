@@ -1,84 +1,78 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 import type { KioskOrderType } from "@/lib/kiosk/menu-graph";
 import type { Strings } from "@/lib/kiosk/strings";
 
-import { ArrowUpRight, Bag, ChevronLeft, Cup, Swap } from "../icons";
+import { Bag, Cup, Swap } from "../icons";
+
+/** Who the guest is ordering from: the header of the order-type screen. */
+export type StoreHeader = {
+  name: string;
+  logo: string | null;
+  /** The opening screen's subtitle, in the guest's language. */
+  tagline: string;
+};
 
 /**
- * "Onde você vai comer?" (COM-204), between the tap and the menu when the Core
- * API serves take-out: the layout of prototype 02-OrderType in A Casa do
- * Pastel's look. No journey has started yet, so "Início" just goes back to the
- * attract screen.
+ * "Como você quer seu pedido hoje?" (COM-204, layout of COM-214), between the tap
+ * and the menu when the Core API serves take-out. There is no way back on screen:
+ * the idle guard takes an abandoned choice to the attract screen.
  */
 export function OrderTypeScreen({
   strings,
+  store,
   onPick,
-  onCancel,
 }: {
   strings: Strings;
+  store: StoreHeader;
   onPick: (orderType: KioskOrderType) => void;
-  onCancel: () => void;
 }) {
   return (
-    <div className="flex h-full flex-col bg-ground px-12 pt-[72px] pb-12 text-ink">
-      <button
-        onClick={onCancel}
-        className="ml-9 flex h-[84px] shrink-0 items-center gap-3 self-start rounded-full bg-surface pr-[33px] pl-[21px] text-[33px] font-bold"
-      >
-        <ChevronLeft size={36} />
-        {strings["nav.home"]}
-      </button>
-      <h1 className="mx-9 mt-[42px] font-display text-[84px] leading-[1.1] font-semibold tracking-[-0.03em] text-balance">
-        {strings["orderType.title"]}
-      </h1>
-      <div className="mt-[84px] flex min-h-0 flex-1 flex-col gap-6">
-        <Choice
-          label={strings["orderType.dineIn"]}
-          icon={<Cup size={108} strokeWidth={1.7} />}
-          primary
-          onPress={() => onPick("DINEIN")}
-        />
-        <Choice
-          label={strings["orderType.takeOut"]}
-          icon={<Bag size={108} strokeWidth={1.7} />}
-          onPress={() => onPick("TAKE_OUT")}
-        />
+    <div className="flex h-full flex-col bg-ground text-ink">
+      <header className="flex shrink-0 flex-col items-center gap-[6px] px-[84px] pt-[150px] text-center">
+        {store.logo ? (
+          <div className="relative h-[108px] w-[360px]">
+            <Image src={store.logo} alt={store.name} fill sizes="360px" className="object-contain" />
+          </div>
+        ) : (
+          <p className="font-display text-[72px] leading-none font-semibold tracking-[-0.02em]">{store.name}</p>
+        )}
+        <p className="text-[32px] font-semibold text-muted">{store.tagline}</p>
+        <span aria-hidden className="mt-[22px] h-[12px] w-[120px] rounded-full bg-accent" />
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col justify-center gap-[96px] px-[84px] pb-[120px]">
+        <h1 className="text-center font-display text-[56px] leading-[1.15] font-semibold tracking-[-0.01em] text-balance">
+          {strings["orderType.title"]}
+        </h1>
+        <div className="flex gap-[80px]">
+          <Choice
+            label={strings["orderType.dineIn"]}
+            icon={<Cup size={170} strokeWidth={1.6} />}
+            onPress={() => onPick("DINEIN")}
+          />
+          <Choice
+            label={strings["orderType.takeOut"]}
+            icon={<Bag size={170} strokeWidth={1.6} />}
+            onPress={() => onPick("TAKE_OUT")}
+          />
+        </div>
       </div>
     </div>
   );
 }
 
-/** One half of the screen: the whole card is the button. Yellow is a fill; text on it is dark. */
-function Choice({
-  label,
-  icon,
-  primary,
-  onPress,
-}: {
-  label: string;
-  icon: ReactNode;
-  primary?: boolean;
-  onPress: () => void;
-}) {
+/** One of the two cards side by side: the whole card is the button. */
+function Choice({ label, icon, onPress }: { label: string; icon: ReactNode; onPress: () => void }) {
   return (
     <button
       onClick={onPress}
-      className={`flex min-h-0 flex-1 flex-col justify-between rounded-card p-[72px] text-left transition-transform duration-150 active:scale-[0.98] ${
-        primary ? "bg-accent text-on-accent" : "bg-surface text-ink"
-      }`}
+      className="flex flex-1 flex-col items-center gap-[36px] rounded-[40px] bg-surface pt-[56px] pb-[52px] shadow-[0_14px_40px_rgb(0_0_0/10%)] transition-transform duration-150 active:scale-[0.98]"
     >
-      <span aria-hidden className="flex items-start justify-between">
-        <span className={primary ? "text-on-accent" : "text-detail"}>{icon}</span>
-        <span
-          className={`flex size-[96px] items-center justify-center rounded-full ${
-            primary ? "bg-surface text-ink" : "bg-accent text-on-accent"
-          }`}
-        >
-          <ArrowUpRight size={42} strokeWidth={2.6} />
-        </span>
+      <span aria-hidden className="flex size-[280px] items-center justify-center rounded-full bg-wheat text-detail">
+        {icon}
       </span>
-      <span className="font-display text-[132px] leading-none font-semibold tracking-[-0.03em]">{label}</span>
+      <span className="font-display text-[44px] font-extrabold">{label}</span>
     </button>
   );
 }
