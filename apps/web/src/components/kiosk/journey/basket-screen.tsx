@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { formatMoney } from "@/lib/format/money";
-import { type BasketLine, type CheckItem, lineSummary, lineUnits } from "@/lib/kiosk/basket";
+import { type BasketLine, type CheckItem, type LineSummary, lineSummary, lineUnits } from "@/lib/kiosk/basket";
 import { lineMissingChoice } from "@/lib/kiosk/menu-change";
 import { findProduct, type KioskMenu, type MenuGroup, nameOf } from "@/lib/kiosk/menu-graph";
 import { format, type Strings } from "@/lib/kiosk/strings";
@@ -250,12 +250,6 @@ function LineRow({
   if (!product) return <GoneLineRow strings={strings} onRemove={onRemove} />;
   const summary = lineSummary(product, line, unit, tag?.kind !== "choice");
   const editable = product.groups.length > 0;
-  const price =
-    unit?.total == null
-      ? null
-      : line.quantity === 1
-        ? formatMoney(unit.total)
-        : format(strings["basket.unit"], { n: line.quantity, price: formatMoney(unit.total) });
   return (
     <li className="flex gap-[30px] border-b border-line py-[42px] last:border-0">
       <div className="relative size-[132px] shrink-0 overflow-hidden rounded-[24px] bg-wheat">
@@ -279,11 +273,7 @@ function LineRow({
               </span>
             )}
           </span>
-          {!summary.bill && (
-            <span className={`shrink-0 text-[36px] font-bold transition-opacity ${price ? "" : "opacity-0"}`}>
-              {price ?? "—"}
-            </span>
-          )}
+          <LineHeaderPrice summary={summary} unit={unit} quantity={line.quantity} strings={strings} />
         </div>
         <LineBreakdown summary={summary} quantity={line.quantity} strings={strings} />
         <div className="mt-[9px] flex items-center justify-between">
@@ -318,6 +308,40 @@ function LineRow({
         </div>
       </div>
     </li>
+  );
+}
+
+/** Top-right price on a basket line: the whole price without a bill, the product's own price on a non-sized bill, or nothing when a size row holds the base. */
+function LineHeaderPrice({
+  summary,
+  unit,
+  quantity,
+  strings,
+}: {
+  summary: LineSummary;
+  unit: CheckItem | null;
+  quantity: number;
+  strings: Strings;
+}) {
+  if (summary.bill?.base.label != null) return null;
+  if (summary.bill) {
+    const text = summary.bill.base.amount === null ? null : formatMoney(summary.bill.base.amount);
+    return (
+      <span className={`shrink-0 text-[29.5px] font-semibold tabular-nums transition-opacity ${text ? "" : "opacity-0"}`}>
+        {text ?? "—"}
+      </span>
+    );
+  }
+  const price =
+    unit?.total == null
+      ? null
+      : quantity === 1
+        ? formatMoney(unit.total)
+        : format(strings["basket.unit"], { n: quantity, price: formatMoney(unit.total) });
+  return (
+    <span className={`shrink-0 text-[36px] font-bold transition-opacity ${price ? "" : "opacity-0"}`}>
+      {price ?? "—"}
+    </span>
   );
 }
 

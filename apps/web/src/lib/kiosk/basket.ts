@@ -186,17 +186,19 @@ export type LineSummary = {
   removed: string[];
   /** `INGM` options, for "Com:". */
   extras: BillRow[];
-  /** Base plus rows that add up to the total; null when the line shows one price, as a whole. */
-  bill: { base: BillRow; charged: BillRow[]; total: number | null } | null;
+  /** Base plus rows that add up to the total; null when the line shows one price, as a whole.
+   * `base.label` is the size name on a sized item; null when the product's own header row holds the base. */
+  bill: { base: { label: string | null; amount: number | null }; charged: BillRow[]; total: number | null } | null;
 };
 
 /**
  * The summary and bill of a basket line (design 2026-12-11-kiosk-adjustments 5.4).
  * Every amount is copied from the Core's priced `unit`, never computed. The base
- * is the product's own `price`; a sized item's is its size's `price` (its `total`
- * also holds the options under it, which count as the product's). Each row is an
- * option line's `total`, with what is nested under it. A line has a bill when
- * `billable` and something besides the base has an amount to show.
+ * is the product's own `price` (shown on the line's header row, `label: null`); a
+ * sized item's is its size's `price` (shown as a row under the name, because its
+ * `total` also holds the options under it, which count as the product's). Each row
+ * is an option line's `total`, with what is nested under it. A line has a bill
+ * when `billable` and something besides the base has an amount to show.
  */
 export function lineSummary(product: Product, line: BasketLine, unit: CheckItem | null, billable: boolean): LineSummary {
   const picked = readOptions(product.groups, line, unit?.modifiers);
@@ -214,7 +216,7 @@ export function lineSummary(product: Product, line: BasketLine, unit: CheckItem 
   if (!hasBill) return { choices: size ? [size.name, ...choices] : choices, removed, extras, bill: null };
 
   const base = size
-    ? { key: size.key, label: size.name, amount: size.priced?.price ?? null }
-    : { key: product.id, label: product.name, amount: unit?.price ?? null };
+    ? { label: size.name, amount: size.priced?.price ?? null }
+    : { label: null, amount: unit?.price ?? null };
   return { choices, removed, extras, bill: { base, charged: charged.map(billRow), total: unit?.total ?? null } };
 }

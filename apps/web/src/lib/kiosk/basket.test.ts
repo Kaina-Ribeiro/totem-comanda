@@ -169,7 +169,7 @@ describe("lineSummary", () => {
         // Its nested pick is named inside its row, with no amount of its own.
         { key: "D/ADD/OVO", label: "2× Ovo (Gema mole)", amount: 5 },
       ],
-      bill: { base: { key: "D", label: "Parmegiana de carne", amount: 36.9 }, charged: [], total: 41.9 },
+      bill: { base: { label: null, amount: 36.9 }, charged: [], total: 41.9 },
     });
   });
 
@@ -181,7 +181,7 @@ describe("lineSummary", () => {
       { ...priced(0, 13, ["TRAD", 10], ["CEBOLA", 3]), modifiers: [{ id: "TRAD", quantity: 1, price: 10, total: 10 }, { id: "CEBOLA", quantity: 1, total: 3 }] },
       true,
     );
-    expect(summary.bill).toEqual({ base: { key: "D/SIZE/TRAD", label: "Tradicional (22x9cm)", amount: 10 }, charged: [], total: 13 });
+    expect(summary.bill).toEqual({ base: { label: "Tradicional (22x9cm)", amount: 10 }, charged: [], total: 13 });
     expect(summary.choices).toEqual([]);
   });
 
@@ -214,7 +214,7 @@ describe("lineSummary", () => {
 
   it("keeps the bill's rows with no amounts while the line was never priced", () => {
     const summary = lineSummary(dish("ITEM", extras), line(["D/ADD", "CEBOLA"]), null, true);
-    expect(summary.bill).toEqual({ base: { key: "D", label: "Parmegiana de carne", amount: null }, charged: [], total: null });
+    expect(summary.bill).toEqual({ base: { label: null, amount: null }, charged: [], total: null });
   });
 
   // itodev since 11 Dec 2026: the extras of a pastel and of the caldo hang from each size.
@@ -240,7 +240,7 @@ describe("lineSummary", () => {
       choices: [],
       removed: [],
       extras: [{ key: "D/SIZE/GRANDE/ADD/QUEIJO", label: "Mussarela", amount: 8 }],
-      bill: { base: { key: "D/SIZE/GRANDE", label: "GRANDE", amount: 22 }, charged: [], total: 30 },
+      bill: { base: { label: "GRANDE", amount: 22 }, charged: [], total: 30 },
     });
   });
 

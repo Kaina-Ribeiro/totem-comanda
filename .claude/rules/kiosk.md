@@ -60,14 +60,15 @@ address and no cache keeps the old one. Loja previews that screen (COM-214): the
   state stay), "Selecionar mais itens" next to paying. The cross-sell sheet takes any quantity of a
   product with no choice.
 - Under each line (COM-214, design `docs/specs/2026-12-11-kiosk-adjustments-totem-design.md` 5.4):
-  the free choices on one line, "Sem:" on one line, and the line's bill: the dish (a sized item: its
-  size), one "+" row per priced choice and, under "Com:", per extra (`INGM`), then "Total do item"
-  ("Total de cada" and "n × price" from 2 up). A line with nothing besides the dish has one price at
-  the top right. Kept ingredients never show. `lineSummary` reads the menu and the picks; every
-  amount is the priced unit's, never computed, and hidden until the line is first priced: the base is
-  the product line's `price`, each row an option line's `total`. On a sized item the base is the size
-  line's `price` and the option lines under the size count as the product's (itodev hangs the extras
-  from each size).
+  the free choices on one line, "Sem:" on one line, and the line's bill: a non-sized dish puts its
+  own base price beside its name on the header row (without repeating its name), a sized item keeps
+  its size as the base row under the name, followed by one "+" row per priced choice and, under
+  "Com:", per extra (`INGM`), then "Total do item" ("Total de cada" and "n × price" from 2 up). A
+  line with nothing besides the dish has one price at the top right. Kept ingredients never show.
+  `lineSummary` reads the menu and the picks; every amount is the priced unit's, never computed, and
+  hidden until the line is first priced: the base is the product line's `price`, each row an option
+  line's `total`. On a sized item the base is the size line's `price` and the option lines under the
+  size count as the product's (itodev hangs the extras from each size).
 
 ## The menu changes mid-order (COM-209, design `docs/specs/2026-12-10-kiosk-menu-change-mid-order-design.md`)
 
