@@ -6,6 +6,7 @@
 import { state as base } from "../state.ts";
 import type { Entity, S } from "./http.ts";
 import { key } from "./http.ts";
+import type { ReceiptEntry } from "./receipt.ts";
 import {
   seedBadges,
   seedDiscountRules,
@@ -73,6 +74,8 @@ function seed() {
     tables: Array.from({ length: 20 }, (_, i) => String(i + 1)),
     /** Mock only: a table has an open check from its first table order until the scenario resets. */
     openChecks: new Set<string>(),
+    /** Guest papers for the board's print program, oldest first (receipt.ts). */
+    receipts: [] as ReceiptEntry[],
   };
 }
 

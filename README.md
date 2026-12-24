@@ -107,6 +107,15 @@ All three need the mock running.
 - **Payments** are simulated. A Pix or card payment is approved by itself after 3 seconds. Start
   the mock with `MOCK_PAYMENT_OUTCOME=DECLINED`, `EXPIRED` or `NONE` to see the other screens; with
   `NONE` the payment waits until you decide it on `/dev/mock`.
+- **The guest paper** (contract 2.5.0): every new kiosk order, from the kiosk or from
+  `npm run mock:orders`, queues its paper for the kiosk device that placed it, and the mock serves it at
+  `GET /v2/receipts/next` for 10 minutes. The mock knows nothing about printers and the screens do
+  not change: with no print program asking, the paper just ages out. To print on a bench board (a
+  kiosk board with its print program running, on the same network), start the mock with
+  `PRISM_HOST=0.0.0.0 npm run mock` and point the program at this machine's address, port 4010. The
+  program signs in as `KIOSK-TBT-001` with the secret above; the browser paired as the same device
+  stays signed in. Bench only: nothing here is authenticated beyond the device secret, and the mock's
+  own port, 4020, already listens on every interface with its control routes.
 - **The mock keeps everything in memory.** Restarting it brings back the seeded bakery and clears
   orders and edits.
 - **Prism** sits in front of the mock on port 4010 and checks every request and response against
@@ -147,7 +156,8 @@ Set in `apps/web/.env.local`. `.env.example` has every one with a comment.
 through. With the mock they point past Prism, at the mock's own port.
 
 The mock reads its own variables when it starts: `MOCK_PORT` (4020), `PRISM_PORT` (4010),
-`MOCK_PAYMENT_OUTCOME` (`APPROVED`), `MOCK_PAYMENT_DELAY_MS` (3000).
+`MOCK_PAYMENT_OUTCOME` (`APPROVED`), `MOCK_PAYMENT_DELAY_MS` (3000), `PRISM_HOST` (`127.0.0.1`;
+`0.0.0.0` lets another machine reach Prism, bench only).
 Its menu starts with A Casa do Pastel's (16 items with photos, invented prices) in front of the
 MODELS 5.20 reference menu; `MOCK_MENU=abigail` puts Abigail Coffee's menu there instead, and
 `MOCK_MENU=reference` leaves only the reference menu (the tests run so).

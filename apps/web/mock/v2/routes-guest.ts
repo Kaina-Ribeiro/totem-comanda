@@ -1,5 +1,5 @@
 // v2 device and guest routes: auth, config, heartbeat, status, active menu,
-// language pack, journeys, totals, coupons, payments and orders.
+// language pack, journeys, totals, coupons, payments, orders and the guest paper.
 
 import { createHash, randomBytes } from "node:crypto";
 
@@ -10,6 +10,7 @@ import { isKioskOrderType, notFound, orderTypeUnavailable, problem, type S } fro
 import { activeMenuV2, guestMenu, nextOpeningV2 } from "./menu.ts";
 import { applyDiscount, cancelDiscount, createTotals, publicOrder, submitOrder } from "./orders.ts";
 import { cancelPayment, createPayment, forceOutcome, getPayment, ownSession, sweep } from "./payments.ts";
+import { confirmReceipt, nextReceipt } from "./receipt.ts";
 import { paymentTerminalId, v2 } from "./state.ts";
 
 const TOKEN_TTL_S = Number(process.env.MOCK_TOKEN_TTL ?? 900);
@@ -196,5 +197,11 @@ export const guestRoutes: Route[] = [
       const order = v2().orders.get(decodeURIComponent(number));
       return order && order.deviceId === id ? ok(publicOrder(order)) : notFound();
     }),
+  ],
+  ["GET", /^\/v2\/receipts\/next$/, device((_req, id) => nextReceipt(id))],
+  [
+    "POST",
+    /^\/v2\/receipts\/([^/]+)\/printed$/,
+    device((_req, id, [number]) => confirmReceipt(decodeURIComponent(number), id)),
   ],
 ];

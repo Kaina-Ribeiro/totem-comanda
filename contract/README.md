@@ -199,7 +199,8 @@ What the contract expects from the implementation:
 
 The mock in `apps/web/mock/v2` is a working example of every operation (TypeScript, in memory):
 when the contract's words leave a doubt, it shows the behaviour the front end was built against.
-`apps/web/mock/smoke.ts` calls all 66 operations in order.
+`apps/web/mock/smoke.ts` calls all 68 operations in order. The mock queues a guest paper for each new
+kiosk order and builds it on `GET /v2/receipts/next` (`apps/web/mock/v2/receipt.ts`).
 
 ## Checking the Core API against the contract
 

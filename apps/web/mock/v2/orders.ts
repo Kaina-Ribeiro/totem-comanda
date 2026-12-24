@@ -1,6 +1,7 @@
 // Baskets, coupons, placed orders and the kitchen lifecycle of the v2 mock.
 // A paid basket becomes exactly one order: submitOrder is idempotent on basketId,
 // whether the kiosk calls it or the simulated webhook does (payments.ts).
+// A new kiosk order queues its guest paper for the board's printer (receipt.ts).
 // A table order (waiter app support) has no basket: placeTableOrder, called by the
 // mock's control route, places it PLACED, to be paid when its check closes.
 
@@ -11,6 +12,7 @@ import { businessDate } from "../schedule.ts";
 import { now } from "../state.ts";
 import { isItem, isKioskOrderType, key, notFound, orderTypeUnavailable, problem, toBrl, toCents, type S } from "./http.ts";
 import { checkCoupon, priceBasket } from "./pricing.ts";
+import { queueReceipt } from "./receipt.ts";
 import { v2, type Basket, type StoredOrder } from "./state.ts";
 
 const basketMissing = () => problem(404, "NOT_FOUND", "Basket not found");
@@ -195,6 +197,7 @@ export function submitOrder(
     couponCode: basket.couponCode,
   };
   v2().orders.set(order.number, order);
+  queueReceipt(order, basket.deviceId, session.method);
   if (basket.couponCode) {
     const rule = v2().discountRules.find((r) => r.code === basket.couponCode);
     if (rule) rule.usesCount = (rule.usesCount ?? 0) + 1;
