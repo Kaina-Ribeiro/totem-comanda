@@ -19,6 +19,12 @@
 #   DISPLAY_SERVER=cage|xorg
 #                         default: keep the current one, else cage; gpu-orangepi-bxm.sh
 #                         sets xorg on the Orange Pi 4 Pro
+#   INSTALL_RECEIPT_PRINTER=1
+#                         also install the print service that prints the guest's order
+#                         paper on a USB thermal printer. It writes a settings template to
+#                         /etc/default/comanda-receipt-printer only when that file does not
+#                         exist; fill it in by hand and restart the service. Without this
+#                         option nothing about the printer is touched.
 #
 # Re-running is safe: it rewrites the same files.
 set -euo pipefail
@@ -29,6 +35,7 @@ ROTATE="${ROTATE:-0}"
 TOUCH_MATRIX="${TOUCH_MATRIX:-}"
 INSECURE_ORIGIN="${INSECURE_ORIGIN:-}"
 DEBUG="${DEBUG:-0}"
+INSTALL_RECEIPT_PRINTER="${INSTALL_RECEIPT_PRINTER:-0}"
 # Keep the display server gpu-orangepi-bxm.sh may have chosen, unless given.
 if [ -z "${DISPLAY_SERVER:-}" ] && [ -f /etc/default/comanda-kiosk ]; then
   DISPLAY_SERVER="$(sed -n 's/^DISPLAY_SERVER="\{0,1\}\([a-z]*\)"\{0,1\}$/\1/p' /etc/default/comanda-kiosk)"
@@ -202,5 +209,53 @@ for name in default arrow top_left_arrow pointer hand1 hand2 text xterm wait wat
   ln -sf left_ptr "$cursor_dir/$name"
 done
 chown -R "${KIOSK_USER}:" "/home/${KIOSK_USER}/.icons"
+
+if [ "$INSTALL_RECEIPT_PRINTER" = "1" ]; then
+  echo "==> Receipt printer service"
+  # The printer is driven through usbfs (this kernel has no usblp), so the service
+  # user only needs the group lp, which owns the USB device nodes.
+  printer_conf="/etc/default/comanda-receipt-printer"
+  if ! id -u comanda-printer >/dev/null 2>&1; then
+    useradd --system --no-create-home --shell /usr/sbin/nologin comanda-printer
+  fi
+  usermod -aG lp comanda-printer
+  install -m 755 "$HERE/receipt-printer.py" /usr/local/bin/comanda-receipt-printer
+  install -m 644 "$HERE/comanda-receipt-printer.service" \
+    /etc/systemd/system/comanda-receipt-printer.service
+  # Never overwrite settings someone filled in. The secret is typed into this file by
+  # hand, so it never passes through a command line or the shell history.
+  if [ ! -e "$printer_conf" ]; then
+    (
+      umask 077
+      cat >"$printer_conf" <<'EOF'
+# Settings of comanda-receipt-printer. Mode 0600, owned by root: systemd reads this file
+# before the service drops to its own user.
+# Fill in the three lines below with an editor, then:
+#   systemctl restart comanda-receipt-printer
+
+# Address of the Core API, http or https (plain http only for a bench test).
+COMANDA_PRINT_API_URL=
+# The kiosk device this board is paired with.
+COMANDA_PRINT_DEVICE_ID=
+# Its secret.
+COMANDA_PRINT_DEVICE_SECRET=
+
+# Optional. The values shown are the defaults.
+# COMANDA_PRINT_CODE_PAGE=2
+# COMANDA_PRINT_CODEC=cp850
+# COMANDA_PRINT_FEED_LINES=4
+# Needed only when more than one USB printer is plugged in: vendor:product from lsusb.
+# COMANDA_PRINT_USB_ID=
+EOF
+    )
+    chown root:root "$printer_conf"
+    chmod 600 "$printer_conf"
+  else
+    echo "Keeping the existing $printer_conf"
+  fi
+  systemctl daemon-reload
+  systemctl enable comanda-receipt-printer.service
+  systemctl restart comanda-receipt-printer.service
+fi
 
 echo "==> Done. Reboot to start the kiosk: systemctl reboot"

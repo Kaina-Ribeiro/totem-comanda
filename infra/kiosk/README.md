@@ -1,10 +1,12 @@
-# Kiosk board setup, step by step (COM-11, COM-200)
+# Kiosk board setup, step by step (COM-11, COM-200, COM-219)
 
 Turns an ARM board (Orange Pi or Raspberry Pi) with Debian into the Comanda kiosk: it boots
 straight into Chromium in kiosk mode, inside Cage (a compositor that shows one app and nothing
-else) or a bare Xorg, with no desktop. Nothing else of Comanda runs on the board: it is a thin
-client that opens the Next.js app's address (see `docs/plan.md`), so updating the app never means
-re-flashing a card.
+else) or a bare Xorg, with no desktop. The board is a thin client that opens the Next.js app's
+address (see `docs/plan.md`), so updating the app never means re-flashing a card. Two small
+services run beside Chromium: the touch bridge, an input shim that has nothing to do with the app
+(section 4), and the optional print service (section 4), which prints the guest's order paper on a
+USB thermal printer; a board without a printer does not install the latter.
 
 This guide is for whoever has the board on the desk. It goes from an empty SD card to an order
 placed on the board against the `itodev` stage.
@@ -92,6 +94,7 @@ What each setting does (they are saved in `/etc/default/comanda-kiosk`):
 | `DISPLAY_SERVER` | `cage` (default) or `xorg` | `gpu-orangepi-bxm.sh` sets `xorg`. Re-runs of the setup keep the current value |
 | `DEBUG` | `1` opens Chromium remote debugging on port 9222, for section 9 | Only while testing. `0` in the shop |
 | `INSECURE_ORIGIN` | `http://<dev-machine-ip>:3000` | Only when `KIOSK_URL` is plain HTTP on the LAN (below) |
+| `INSTALL_RECEIPT_PRINTER` | `1` | Only on a board that has the thermal printer: also installs the print service (below). Not saved in `/etc/default/comanda-kiosk`; leave it out and nothing about the printer changes |
 
 To change one later: edit `/etc/default/comanda-kiosk` and `sudo systemctl restart getty@tty1`.
 `ROTATE` and `TOUCH_MATRIX` are the exception: re-run the setup with the new value (the touch
@@ -114,6 +117,7 @@ computer of the same network (root `README.md`), use
 | Touch bridge | `/usr/local/bin/comanda-touch-bridge`, `comanda-touch-bridge.service` | Below |
 | `uinput` module, built if the kernel lacks it | `/lib/modules/<kver>/extra/uinput.ko`, `/etc/modules-load.d/comanda-uinput.conf` | The bridge needs it. Tied to the running kernel: re-run the setup after a kernel update |
 | Invisible cursor theme for `kiosk` | `~kiosk/.icons/default` | Panels that report as a mouse make Cage draw a pointer |
+| Print service, only with `INSTALL_RECEIPT_PRINTER=1` | `/usr/local/bin/comanda-receipt-printer`, `comanda-receipt-printer.service`, user `comanda-printer`, settings in `/etc/default/comanda-receipt-printer` | Below |
 
 ### Touch panels stuck in mouse mode
 
@@ -129,6 +133,70 @@ there is no pointer. It is an input shim of the operating system, not a Comanda 
 not talk to the network or the app. With no such panel plugged in it only rescans every 5 s.
 Prefer a production monitor whose touch works as a standard multitouch device; then the bridge
 finds nothing to do.
+
+### The print service (optional)
+
+`receipt-printer.py` prints the guest's order paper. The Core API keeps a queue of papers for each
+kiosk device; the service signs in as the kiosk device the board is paired with, fetches the oldest
+waiting paper, checks the printer, prints it, and only then tells the API it is printed. A paper
+that was not confirmed is offered again, so a printer that is off or out of paper loses nothing
+while the paper is younger than 10 minutes (older ones are dropped on purpose: the guest has left).
+
+- **Standard library only.** Nothing is installed with `apt`. It runs as its own user
+  `comanda-printer`, in the group `lp`, never as root.
+- **Why usbfs.** The Orange Pi 4 Pro's vendor kernel has no `usblp` (`CONFIG_USB_PRINTER` is not
+  set): there is no `/dev/usb/lp0`. The service finds the printer in sysfs (the USB interface of
+  class 07, its number and its endpoints are read, never fixed), claims the interface and writes
+  through `/dev/bus/usb/BBB/DDD`, which is `root:lp 0664`.
+- **Printers.** USB only. The POS-58 (`0416:5011`) answers the status commands, so the service
+  holds a paper back when the roll is out or the cover is open. The BT58 (`0483:5720`) prints over
+  USB too, but its status answers are noise, so it prints even with no paper. The paper is 32
+  columns wide.
+- **What it prints, and when.** One paper per new kiosk order, as soon as the API queues it. The API
+  only queues papers when its destination is set to the local printer; until then nothing arrives
+  and the service only polls.
+
+**Install.** Plug the printer into a USB port, then run the setup with the option (re-running is
+safe; the settings file is never overwritten):
+
+```bash
+sudo env KIOSK_URL=https://comanda-itodev.13-140-33-41.sslip.io/kiosk ROTATE=90 INSTALL_RECEIPT_PRINTER=1 bash ./setup-kiosk.sh
+```
+
+**Configure.** The setup writes `/etc/default/comanda-receipt-printer` (mode `0600`, owner root,
+empty) only if it does not exist. systemd reads it as root before the service drops to its own user,
+so the service user cannot read it. Edit it with an editor (`sudo nano`): never put the secret on a
+command line. Then `sudo systemctl restart comanda-receipt-printer`; the settings are read once, at
+start.
+
+| Key | Needed | Meaning |
+|:--|:--|:--|
+| `COMANDA_PRINT_API_URL` | yes | Base address of the Core API, `http` or `https` (plain `http` for a bench test only). Redirects are not followed |
+| `COMANDA_PRINT_DEVICE_ID` | yes | The kiosk device the board is paired with (section 6) |
+| `COMANDA_PRINT_DEVICE_SECRET` | yes | Its secret. Several tokens per device are allowed, so the kiosk page and the service do not disturb each other |
+| `COMANDA_PRINT_CODE_PAGE` | no, `2` | The ESC/POS code page number (`ESC t n`) |
+| `COMANDA_PRINT_CODEC` | no, `cp850` | The Python codec that matches the code page; characters it cannot encode print as `?` |
+| `COMANDA_PRINT_FEED_LINES` | no, `4` | Lines fed after the paper (there is no cutter) |
+| `COMANDA_PRINT_USB_ID` | only with two printers | `vendor:product` from `lsusb` |
+
+**Check.** Everything goes to the journal, one line per event, `order=<number> outcome=<word>`
+(`-` when no order is involved). Never the paper's text, the token or the secret. A state that
+repeats (printer absent, API unreachable, paper held back) is logged once, when it starts and when it
+ends; an idle poll logs nothing. A line that needs attention may end in `detail=<cause>`: an errno
+name (`EACCES`, `EBUSY`, `ENODEV`, `ETIMEDOUT`), `partial <sent>/<total>` for a short write, the
+exception class for an unreachable API, or the function and line (`step:123`) of an unexpected
+error. Never a message, address, token, secret or paper text. Failures are written at the journal's
+error priority and holds, an absent printer and lost papers at warning priority, so
+`sudo journalctl -u comanda-receipt-printer -p warning` shows only what needs attention.
+
+```bash
+systemctl status comanda-receipt-printer
+sudo journalctl -u comanda-receipt-printer -b      # add -f to follow it live
+lsusb                                              # the printer must be listed
+```
+
+A healthy start reads `printer_ready detail=<vendor:product>`, then `api_ok`. For an order:
+`printed`, then `confirmed`. The other words are in the troubleshooting table of section 8.
 
 ## 5. Turn on the GPU (Orange Pi 4 Pro)
 
@@ -209,7 +277,11 @@ What the screen says when pairing fails:
 On the Orange Pi 4 Pro (9 Dec 2026): boot, portrait, touch, scroll, no pointer and reboot checked;
 the order, the kitchen and the offline screen not yet.
 
-The payment terminal and the printers are not in this kit yet (phase 4, after the board).
+- [ ] Only with the print service and a printer, and the API's destination set to the local
+      printer: an order placed on the board prints its paper (accents right, 32 columns), and the
+      journal shows `printed` then `confirmed`. Not checked on the board yet (COM-219).
+
+The payment terminal is not in this kit yet (phase 4, after the board).
 
 ## 8. Day to day, and when something breaks
 
@@ -242,6 +314,22 @@ cat /etc/default/comanda-kiosk           # the settings in use
 | A certificate or privacy error page | The board's clock is wrong (no battery) | `timedatectl` must say the clock is synchronized |
 | The kiosk asks to pair again after a reboot | The profile folder is not being kept | Check that `/home/kiosk/.config/comanda-chromium` exists and belongs to `kiosk` |
 | An old opening photo or app version | Chromium's caches | `sudo comanda-kiosk-clear-cache` |
+| No `/dev/usb/lp0` for the printer | Expected: this kernel has no `usblp`. The print service uses usbfs (`/dev/bus/usb`) instead | Nothing to fix; read the service's journal instead |
+| `configuration_incomplete detail=<keys>` | The settings file still has an empty key (the template is empty on purpose) or a wrong value | Fill in the keys named, then `sudo systemctl restart comanda-receipt-printer` |
+| `printer_absent` | The printer is off, unplugged, or not a USB printer interface | `lsusb`; `grep -l 07 /sys/bus/usb/devices/*:*/bInterfaceClass` must list an interface |
+| `printer_ambiguous` | Two printers plugged in and no `COMANDA_PRINT_USB_ID` | Set it to one of the ids in the log line, restart the service |
+| `printer_unavailable` | The interface cannot be opened or claimed | `id comanda-printer` must list `lp`; `ls -l /dev/bus/usb/*/*` must show `root lp`; unplug and plug the printer, and restart the service |
+| `invalid_credentials`, `device_disabled` | The device id or secret is wrong, or the device was disabled in the back office | Check the file against the device (section 6); it retries once a minute |
+| `unauthorized` | The API refuses a token it just issued: the device is read-only, or it is not a kiosk device (for example a kitchen screen's credentials) | Use the kiosk device the board is paired with and make sure it is not read-only; it retries once a minute, and a paper already printed is never printed again |
+| `unreachable detail=<Class>`, `http_<code>`, `redirect_refused`, `bad_response` | The Core API did not answer, or answered something that is not what the contract says (`detail` names the exception class) | `curl -s -o /dev/null -w '%{http_code}\n' "<COMANDA_PRINT_API_URL>/v2/receipts/next"` should print 401 (no token); use the final `https` address, as redirects are not followed |
+| `held_no_paper`, `held_printer_error` | The printer says the roll is out, the cover is open or it has an error (only a clear answer holds a paper back) | Fix the printer: the same paper prints by itself while it is under 10 minutes old; later it shows `no_longer_offered` |
+| `write_failed`, `status_failed` | The printer stopped answering mid-job | It tries again every few seconds while the paper is young. A torn paper may come out before a whole one |
+| `unreadable_paper detail=<part>` | The API sent a paper that does not have the contract's shape (`detail` names the part: `paper`, `row`, `span`, `order number`) | Nothing prints. Compare the API and the program versions; report it with the order number if the log has one |
+| `error_<Type> detail=<function>:<line>` | A bug or something unforeseen in the program | It waits 5 s and goes on. Send the line to whoever maintains the program |
+| `confirm_failed detail=<cause>` | Printed, but the API did not confirm (`detail` is the API outcome of the last try) | It confirms on the next poll without printing again; a restart before that prints one duplicate |
+| `confirm_not_found` | The API does not know the order (another device's, or deleted) | Nothing: it stops retrying and goes on |
+| Paper prints with the roll out | The printer gives no clear status (BT58) | Expected for that model; use the POS-58 |
+| Accents come out wrong | Code page and codec do not match the printer | Try `COMANDA_PRINT_CODE_PAGE=3` with `COMANDA_PRINT_CODEC=cp860`, or `16` with `cp1252`, then restart the service |
 
 To get the normal login prompt back on the board's screen, remove
 `/etc/systemd/system/getty@tty1.service.d/zz-comanda-kiosk.conf` and reboot. Running
