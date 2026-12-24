@@ -101,6 +101,7 @@ class FakeApiServer:
 
     def __init__(self):
         self.requests = []  # (method, path, authorization, body)
+        self.accepts = []  # (method, path, accept header)
         self.routes = {}  # (method, path) -> list of (status, body_obj, headers)
         self.tokens_issued = 0
         outer = self
@@ -115,8 +116,14 @@ class FakeApiServer:
                 outer.requests.append(
                     (self.command, self.path, self.headers.get("Authorization"), body)
                 )
+                accept = self.headers.get("Accept")
+                outer.accepts.append((self.command, self.path, accept))
                 scripted = outer.routes.get((self.command, self.path))
                 status, payload, headers = outer.next_answer(self.command, self.path, scripted)
+                if outer.is_confirm(self.command, self.path) and not accepts_problem(accept):
+                    # The real API can only answer this call as application/problem+json
+                    # (its 204 has no body), so any other Accept is a 500.
+                    status, payload, headers = 500, None, {}
                 if isinstance(payload, bytes):
                     data = payload
                 else:
@@ -138,6 +145,10 @@ class FakeApiServer:
         self.thread.start()
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
 
+    @staticmethod
+    def is_confirm(method, path):
+        return method == "POST" and path.startswith("/v2/receipts/") and path.endswith("/printed")
+
     def next_answer(self, method, path, scripted):
         if (method, path) == ("POST", "/v2/devices/auth") and scripted is None:
             self.tokens_issued += 1
@@ -157,6 +168,12 @@ class FakeApiServer:
     def close(self):
         self.server.shutdown()
         self.server.server_close()
+
+
+def accepts_problem(accept):
+    """Whether an Accept header allows application/problem+json."""
+    ranges = [part.split(";")[0].strip() for part in (accept or "*/*").split(",")]
+    return any(r in ("application/problem+json", "application/*", "*/*") for r in ranges)
 
 
 PAPER = {

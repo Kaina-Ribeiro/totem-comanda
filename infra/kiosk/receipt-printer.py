@@ -100,6 +100,9 @@ HTTP_TIMEOUT = 10
 MAX_BODY_BYTES = 262144
 RENEW_AFTER_SECONDS = 600
 AUTH_PATH = "/v2/devices/auth"
+# The contract's answers are JSON or problem+json. The confirm call has only problem+json
+# (its 204 has no body), so an Accept without it is answered 500 by the real API.
+ACCEPT = "application/json, application/problem+json"
 ORDER_NUMBER = re.compile(r"[A-Za-z0-9._-]{1,40}")
 USB_ID = re.compile(r"[0-9a-fA-F]{4}:[0-9a-fA-F]{4}")
 REMEMBERED_ORDERS = 200
@@ -591,7 +594,7 @@ class ApiClient:
         self._renew_at = self.clock() + min(RENEW_AFTER_SECONDS, expires * 2 / 3)
 
     def send(self, method, path, token=None, payload=None):
-        headers = {"Accept": "application/json", "User-Agent": "comanda-receipt-printer"}
+        headers = {"Accept": ACCEPT, "User-Agent": "comanda-receipt-printer"}
         data = b"" if method == "POST" else None
         if payload is not None:
             data = json.dumps(payload).encode()
@@ -602,8 +605,9 @@ class ApiClient:
         try:
             status, body = self.exchange(req)
         except (OSError, HTTPException) as exc:
-            reason = getattr(exc, "reason", exc)
-            raise ApiError("unreachable", type(reason).__name__) from None
+            reason = getattr(exc, "reason", None)
+            cause = reason if isinstance(reason, BaseException) else exc
+            raise ApiError("unreachable", type(cause).__name__) from None
         if len(body) > MAX_BODY_BYTES:
             raise ApiError("bad_response")
         return status, body
