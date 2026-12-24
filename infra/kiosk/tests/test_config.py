@@ -65,6 +65,10 @@ class ConfigTest(unittest.TestCase):
                 _, problems = program.read_config({**FULL, "COMANDA_PRINT_API_URL": url})
                 self.assertEqual(problems, ["COMANDA_PRINT_API_URL"])
 
+    def test_the_usb_id_pattern_refuses_a_trailing_newline(self):
+        self.assertIsNone(program.USB_ID.fullmatch("0416:5011\n"))
+        self.assertIsNotNone(program.USB_ID.fullmatch("0416:5011"))
+
     def test_https_is_accepted(self):
         env = {**FULL, "COMANDA_PRINT_API_URL": "https://api.example.test"}
         self.assertEqual(program.read_config(env)[1], [])

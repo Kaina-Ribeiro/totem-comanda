@@ -3,9 +3,10 @@
 Turns an ARM board (Orange Pi or Raspberry Pi) with Debian into the Comanda kiosk: it boots
 straight into Chromium in kiosk mode, inside Cage (a compositor that shows one app and nothing
 else) or a bare Xorg, with no desktop. The board is a thin client that opens the Next.js app's
-address (see `docs/plan.md`), so updating the app never means re-flashing a card. The only other
-Comanda program on it is the optional print service (section 4), which prints the guest's order
-paper on a USB thermal printer; a board without a printer does not install it.
+address (see `docs/plan.md`), so updating the app never means re-flashing a card. Two small
+services run beside Chromium: the touch bridge, an input shim that has nothing to do with the app
+(section 4), and the optional print service (section 4), which prints the guest's order paper on a
+USB thermal printer; a board without a printer does not install the latter.
 
 This guide is for whoever has the board on the desk. It goes from an empty SD card to an order
 placed on the board against the `itodev` stage.
@@ -181,7 +182,12 @@ start.
 **Check.** Everything goes to the journal, one line per event, `order=<number> outcome=<word>`
 (`-` when no order is involved). Never the paper's text, the token or the secret. A state that
 repeats (printer absent, API unreachable, paper held back) is logged once, when it starts and when it
-ends; an idle poll logs nothing.
+ends; an idle poll logs nothing. A line that needs attention may end in `detail=<cause>`: an errno
+name (`EACCES`, `EBUSY`, `ENODEV`, `ETIMEDOUT`), `partial <sent>/<total>` for a short write, the
+exception class for an unreachable API, or the function and line (`step:123`) of an unexpected
+error. Never a message, address, token, secret or paper text. Failures are written at the journal's
+error priority and holds, an absent printer and lost papers at warning priority, so
+`sudo journalctl -u comanda-receipt-printer -p warning` shows only what needs attention.
 
 ```bash
 systemctl status comanda-receipt-printer
@@ -314,10 +320,13 @@ cat /etc/default/comanda-kiosk           # the settings in use
 | `printer_ambiguous` | Two printers plugged in and no `COMANDA_PRINT_USB_ID` | Set it to one of the ids in the log line, restart the service |
 | `printer_unavailable` | The interface cannot be opened or claimed | `id comanda-printer` must list `lp`; `ls -l /dev/bus/usb/*/*` must show `root lp`; unplug and plug the printer, and restart the service |
 | `invalid_credentials`, `device_disabled` | The device id or secret is wrong, or the device was disabled in the back office | Check the file against the device (section 6); it retries once a minute |
-| `unreachable`, `http_<code>`, `redirect_refused`, `unauthorized` | The Core API did not answer well | `curl -s -o /dev/null -w '%{http_code}\n' "<COMANDA_PRINT_API_URL>/v2/receipts/next"` should print 401 (no token); use the final `https` address, as redirects are not followed |
+| `unauthorized` | The API refuses a token it just issued: the device is read-only, or it is not a kiosk device (for example a kitchen screen's credentials) | Use the kiosk device the board is paired with and make sure it is not read-only; it retries once a minute, and a paper already printed is never printed again |
+| `unreachable detail=<Class>`, `http_<code>`, `redirect_refused`, `bad_response` | The Core API did not answer, or answered something that is not what the contract says (`detail` names the exception class) | `curl -s -o /dev/null -w '%{http_code}\n' "<COMANDA_PRINT_API_URL>/v2/receipts/next"` should print 401 (no token); use the final `https` address, as redirects are not followed |
 | `held_no_paper`, `held_printer_error` | The printer says the roll is out, the cover is open or it has an error (only a clear answer holds a paper back) | Fix the printer: the same paper prints by itself while it is under 10 minutes old; later it shows `no_longer_offered` |
 | `write_failed`, `status_failed` | The printer stopped answering mid-job | It tries again every few seconds while the paper is young. A torn paper may come out before a whole one |
-| `confirm_failed` | Printed, but the API did not confirm | It confirms on the next poll without printing again; a restart before that prints one duplicate |
+| `unreadable_paper detail=<part>` | The API sent a paper that does not have the contract's shape (`detail` names the part: `paper`, `row`, `span`, `order number`) | Nothing prints. Compare the API and the program versions; report it with the order number if the log has one |
+| `error_<Type> detail=<function>:<line>` | A bug or something unforeseen in the program | It waits 5 s and goes on. Send the line to whoever maintains the program |
+| `confirm_failed detail=<cause>` | Printed, but the API did not confirm (`detail` is the API outcome of the last try) | It confirms on the next poll without printing again; a restart before that prints one duplicate |
 | `confirm_not_found` | The API does not know the order (another device's, or deleted) | Nothing: it stops retrying and goes on |
 | Paper prints with the roll out | The printer gives no clear status (BT58) | Expected for that model; use the POS-58 |
 | Accents come out wrong | Code page and codec do not match the printer | Try `COMANDA_PRINT_CODE_PAGE=3` with `COMANDA_PRINT_CODEC=cp860`, or `16` with `cp1252`, then restart the service |

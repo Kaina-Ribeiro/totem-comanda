@@ -117,7 +117,10 @@ class FakeApiServer:
                 )
                 scripted = outer.routes.get((self.command, self.path))
                 status, payload, headers = outer.next_answer(self.command, self.path, scripted)
-                data = b"" if payload is None else json.dumps(payload).encode()
+                if isinstance(payload, bytes):
+                    data = payload
+                else:
+                    data = b"" if payload is None else json.dumps(payload).encode()
                 self.send_response(status)
                 for key, value in headers.items():
                     self.send_header(key, value)

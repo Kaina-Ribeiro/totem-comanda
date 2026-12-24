@@ -72,7 +72,8 @@ Next.js app (server)  ── BFF: Route Handlers, Server Actions, Server Compone
 Core API (Java, Bruno) ── PostgreSQL       all in Docker on one server
 ```
 
-- Nothing is installed on the kiosk except Chromium and, optionally, one small print service
+- Nothing is installed on the kiosk except Chromium, the touch bridge (`infra/kiosk/touch-bridge.py`,
+  an input shim for touch panels that report as a mouse) and, optionally, one small print service
   (`infra/kiosk/receipt-printer.py`: standard-library Python that prints the guest's order paper
   from the Core API's queue; Bruno decided on 24 Dec 2026 that the board also runs it). No
   Electron, no other local service.

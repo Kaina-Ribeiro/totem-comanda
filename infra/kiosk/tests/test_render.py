@@ -102,6 +102,8 @@ class ParsePaperTest(unittest.TestCase):
             {"rows": []},
             {"orderNumber": 42, "rows": []},
             {"orderNumber": "4 2", "rows": []},
+            {"orderNumber": "42\n", "rows": []},
+            {"orderNumber": "", "rows": []},
             {"orderNumber": "../x", "rows": []},
             {"orderNumber": "42", "rows": "x"},
             {"orderNumber": "42", "rows": [{"align": "RIGHT", "large": False, "spans": []}]},

@@ -9,7 +9,7 @@ program = load_program()
 SECRET = "not-a-real-secret"
 NEXT = ("GET", "/v2/receipts/next")
 PRINTED = ("POST", "/v2/receipts/42/printed")
-LOG_LINE = re.compile(r"^order=\S+ outcome=\S+( detail=.*)?$")
+LOG_LINE = re.compile(r"^(<[34]>)?order=\S+ outcome=\S+( detail=.*)?$")
 PORT = program.Port("0416", "5011", 1, 5, 0, 0x01, 0x81, "/dev/bus/usb/001/005")
 NO_PAPER = {1: b"\x16", 2: b"\x12", 4: b"\x72"}
 COVER_OPEN = {1: b"\x16", 2: b"\x16", 4: b"\x12"}
@@ -47,7 +47,7 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(delays, [program.CONFIG_WAIT] * 3)
         self.assertEqual(self.server.requests, [])
         self.assert_lines(
-            "order=- outcome=configuration_incomplete detail=COMANDA_PRINT_DEVICE_SECRET"
+            "<4>order=- outcome=configuration_incomplete detail=COMANDA_PRINT_DEVICE_SECRET"
         )
 
     def test_absent_printer_does_not_fetch_and_logs_once(self):
@@ -56,7 +56,7 @@ class LoopTest(unittest.TestCase):
         delays = [service.step() for _ in range(3)]
         self.assertEqual(delays, [program.RETRY_DELAY] * 3)
         self.assertEqual(self.server.requests, [])
-        self.assert_lines("order=- outcome=printer_absent")
+        self.assert_lines("<4>order=- outcome=printer_absent")
 
     def test_the_printer_arriving_is_logged_and_the_fetch_starts(self):
         self.ports = []
@@ -66,7 +66,7 @@ class LoopTest(unittest.TestCase):
         self.ports = [PORT]
         self.assertEqual(service.step(), program.POLL_IDLE)
         self.assert_lines(
-            "order=- outcome=printer_absent",
+            "<4>order=- outcome=printer_absent",
             "order=- outcome=printer_ready detail=0416:5011",
             "order=- outcome=api_ok",
         )
@@ -118,7 +118,7 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(self.printer.jobs, [])
         self.assertEqual(self.server.calls(*PRINTED), [])
         self.assertEqual(self.printer.opened, self.printer.closed)
-        self.assertEqual(self.lines.count("order=42 outcome=held_no_paper"), 1)
+        self.assertEqual(self.lines.count("<4>order=42 outcome=held_no_paper"), 1)
 
     def test_cover_open_holds_back_and_the_paper_prints_when_it_clears(self):
         self.printer = FakePrinter(answers=COVER_OPEN)
@@ -129,7 +129,7 @@ class LoopTest(unittest.TestCase):
         self.printer.answers = {1: b"\x16", 2: b"\x12", 4: b"\x12"}
         service.step()
         self.assertEqual(len(self.printer.jobs), 1)
-        self.assertIn("order=42 outcome=held_printer_error", self.lines)
+        self.assertIn("<4>order=42 outcome=held_printer_error", self.lines)
         self.assertEqual(self.lines[-1], "order=42 outcome=confirmed")
 
     def test_a_paper_that_aged_out_while_held_is_logged_when_it_stops_coming(self):
@@ -139,7 +139,7 @@ class LoopTest(unittest.TestCase):
         service.step()
         self.server.script(*NEXT, (204, None))
         service.step()
-        self.assertIn("order=42 outcome=no_longer_offered", self.lines)
+        self.assertIn("<4>order=42 outcome=no_longer_offered", self.lines)
 
     def test_no_clear_status_answer_prints_the_bt58_case(self):
         self.printer = FakePrinter(answers=BT58_NOISE)
@@ -159,7 +159,7 @@ class LoopTest(unittest.TestCase):
         self.printer.fail_write = None
         service.step()
         self.assertEqual(len(self.server.calls(*PRINTED)), 1)
-        self.assertEqual(self.lines.count("order=42 outcome=write_failed"), 1)
+        self.assertEqual(self.lines.count("<3>order=42 outcome=write_failed"), 1)
 
     def test_a_partial_write_is_not_confirmed(self):
         self.printer = FakePrinter(fail_write=program.PrinterError("write_failed"), part_fail=True)
@@ -174,7 +174,7 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(self.service().step(), program.RETRY_DELAY)
         self.assertEqual(self.server.calls(*PRINTED), [])
         self.assertEqual(self.printer.closed, 1)
-        self.assertIn("order=42 outcome=printer_unavailable", self.lines)
+        self.assertIn("<3>order=42 outcome=printer_unavailable", self.lines)
 
     def test_a_failed_confirm_is_retried_without_printing_again(self):
         self.server.script(*NEXT, (200, PAPER))
@@ -195,7 +195,7 @@ class LoopTest(unittest.TestCase):
         service.step()  # the API offers the same paper again
         self.assertEqual(len(self.printer.jobs), 1)
         self.assertEqual(self.lines[-1], "order=42 outcome=confirmed")
-        self.assertEqual(self.lines.count("order=42 outcome=confirm_failed"), 1)
+        self.assertEqual(self.lines.count("<3>order=42 outcome=confirm_failed detail=http_500"), 1)
 
     def test_confirm_404_stops_retrying_logs_and_goes_on(self):
         self.server.script(*NEXT, (200, PAPER))
@@ -203,7 +203,7 @@ class LoopTest(unittest.TestCase):
         service = self.service()
         self.assertEqual(service.step(), program.POLL_IDLE)
         self.assertEqual(len(self.server.calls(*PRINTED)), 1)
-        self.assertEqual(self.lines[-1], "order=42 outcome=confirm_not_found")
+        self.assertEqual(self.lines[-1], "<4>order=42 outcome=confirm_not_found")
         service.step()  # offered again anyway: still not printed twice
         self.assertEqual(len(self.printer.jobs), 1)
 
@@ -228,13 +228,13 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(service.step(), program.RETRY_DELAY)
         service.step()
         self.assertEqual(self.printer.opened, 0)
-        self.assertEqual(self.lines.count("order=- outcome=unreadable_paper detail=paper"), 1)
+        self.assertEqual(self.lines.count("<3>order=- outcome=unreadable_paper detail=paper"), 1)
 
     def test_api_down_is_logged_once_and_its_recovery_too(self):
         self.server.script(*NEXT, (503, None))
         service = self.service()
         self.assertEqual([service.step() for _ in range(3)], [program.RETRY_DELAY] * 3)
-        self.assertEqual(self.lines.count("order=- outcome=http_503"), 1)
+        self.assertEqual(self.lines.count("<3>order=- outcome=http_503"), 1)
         self.server.script(*NEXT, (204, None))
         service.step()
         self.assertEqual(self.lines[-1], "order=- outcome=api_ok")
@@ -244,7 +244,7 @@ class LoopTest(unittest.TestCase):
         service = self.service()
         self.assertEqual(service.step(), program.AUTH_RETRY_DELAY)
         service.step()
-        self.assertEqual(self.lines.count("order=- outcome=device_disabled"), 1)
+        self.assertEqual(self.lines.count("<3>order=- outcome=device_disabled"), 1)
 
     def test_an_unexpected_error_waits_instead_of_spinning_and_the_loop_goes_on(self):
         calls = []
@@ -259,7 +259,8 @@ class LoopTest(unittest.TestCase):
         service.run()
         self.assertEqual(len(calls), 3)
         self.assertEqual(self.stop.waits, [program.ERROR_DELAY] * 3)
-        self.assertEqual(self.lines, ["order=- outcome=error_RuntimeError"])
+        self.assertEqual(len(self.lines), 1)
+        self.assertRegex(self.lines[0], r"^<3>order=- outcome=error_RuntimeError detail=broken:\d+$")
 
     def test_run_waits_the_delay_each_step_returns_and_ends_when_stopped(self):
         self.server.script(*NEXT, (204, None))
@@ -283,6 +284,113 @@ class LoopTest(unittest.TestCase):
             self.assertNotIn(forbidden, text)
         for line in self.lines:
             self.assertRegex(line, LOG_LINE)
+
+    def sign_ins(self):
+        return len(self.server.calls("POST", "/v2/devices/auth"))
+
+    def test_a_401_that_survives_a_fresh_sign_in_waits_the_slow_delay(self):
+        self.server.script(*NEXT, (401, None))
+        service = self.service()
+        delays = [service.step() for _ in range(3)]
+        self.assertEqual(delays, [program.AUTH_RETRY_DELAY] * 3)
+        self.assertEqual(self.sign_ins(), 3)  # one per pass, not two
+        self.assertEqual(self.printer.opened, 0)
+        self.assertEqual(self.lines.count("<3>order=- outcome=unauthorized"), 1)
+
+    def test_a_401_on_confirm_does_not_multiply_sign_ins_and_never_reprints(self):
+        self.server.script(*NEXT, (200, PAPER))
+        self.server.script(*PRINTED, (401, None))
+        service = self.service()
+        self.assertEqual(service.step(), program.AUTH_RETRY_DELAY)
+        self.assertEqual(len(self.server.calls(*PRINTED)), 2)  # stale token, then fresh one
+        self.assertEqual(self.sign_ins(), 2)
+        self.assertEqual(service.step(), program.AUTH_RETRY_DELAY)
+        self.assertEqual(len(self.printer.jobs), 1)
+        self.assertEqual(self.sign_ins(), 4)
+        self.assertEqual(self.lines.count("<3>order=42 outcome=confirm_failed detail=unauthorized"), 1)
+
+    def test_the_paper_is_confirmed_once_the_401_goes_away(self):
+        self.server.script(*NEXT, (200, PAPER))
+        self.server.script(*PRINTED, (401, None))
+        service = self.service()
+        service.step()
+        self.server.script(*PRINTED, (204, None))
+        service.step()
+        self.assertEqual(len(self.printer.jobs), 1)
+        self.assertEqual(self.lines[-1], "order=42 outcome=confirmed")
+
+    def test_a_refused_sign_in_during_confirm_waits_the_slow_delay(self):
+        self.server.script(*NEXT, (200, PAPER))
+        self.server.script(*PRINTED, (401, None))
+        token = {"accessToken": "t1", "tokenType": "Bearer", "expiresIn": 900}
+        self.server.script(
+            "POST", "/v2/devices/auth", (200, token), (403, {"code": "DEVICE_DISABLED"})
+        )
+        service = self.service()
+        self.assertEqual(service.step(), program.AUTH_RETRY_DELAY)
+        self.assertEqual(len(self.server.calls(*PRINTED)), 1)
+        self.assertEqual(len(self.printer.jobs), 1)
+
+    def test_the_printer_open_error_names_its_errno(self):
+        error = program.PrinterError("printer_unavailable", "EBUSY")
+        self.printer = FakePrinter(fail_open=error)
+        self.server.script(*NEXT, (200, PAPER))
+        self.service().step()
+        self.assertIn("<3>order=42 outcome=printer_unavailable detail=EBUSY", self.lines)
+
+    def test_a_write_failure_names_its_cause_and_a_new_cause_is_a_new_line(self):
+        self.printer = FakePrinter(fail_write=program.PrinterError("write_failed", "partial 10/100"))
+        self.server.script(*NEXT, (200, PAPER))
+        service = self.service()
+        service.step()
+        service.step()
+        self.printer.fail_write = program.PrinterError("write_failed", "ENODEV")
+        service.step()
+        self.assertEqual(
+            self.lines[2:],
+            [
+                "<3>order=42 outcome=write_failed detail=partial 10/100",
+                "<3>order=42 outcome=write_failed detail=ENODEV",
+            ],
+        )
+
+    def test_an_unreachable_api_names_the_exception_class(self):
+        port = self.server.server.server_address[1]
+        self.server.close()
+        self.api = program.ApiClient(f"http://127.0.0.1:{port}", "KIOSK-TEST", SECRET, timeout=2)
+        self.service().step()
+        self.assertEqual(
+            self.lines[1:], ["<3>order=- outcome=unreachable detail=ConnectionRefusedError"]
+        )
+
+    def test_the_held_order_is_kept_on_the_service_not_read_from_the_log(self):
+        self.printer = FakePrinter(answers=NO_PAPER)
+        self.server.script(*NEXT, (200, PAPER))
+        service = self.service()
+        service.step()
+        self.assertEqual(service.held_number, "42")
+        self.printer.answers = {1: b"\x16", 2: b"\x12", 4: b"\x12"}
+        self.server.script(*PRINTED, (204, None))
+        service.step()
+        self.assertIsNone(service.held_number)
+        self.assertNotIn("<4>order=42 outcome=no_longer_offered", self.lines)
+
+    def test_failures_and_holds_are_prefixed_for_journalctl_priority_and_normal_states_are_not(self):
+        warn = ["printer_absent", "held_no_paper", "held_printer_error", "no_longer_offered",
+                "configuration_incomplete", "confirm_not_found"]
+        normal = ["printer_ready", "api_ok", "printed", "confirmed"]
+        failing = ["write_failed", "status_failed", "printer_unavailable", "confirm_failed",
+                   "unreachable", "http_500", "unauthorized", "invalid_credentials",
+                   "device_disabled", "unreadable_paper", "bad_response", "error_ValueError",
+                   "printer_ambiguous"]
+        lines = []
+        log = program.StateLog(lines.append)
+        for outcome in warn + normal + failing:
+            log.event("-", outcome)
+        self.assertEqual(lines[: len(warn)], [f"<4>order=- outcome={o}" for o in warn])
+        mid = len(warn) + len(normal)
+        self.assertEqual(lines[len(warn) : mid], [f"order=- outcome={o}" for o in normal])
+        self.assertEqual(lines[mid:], [f"<3>order=- outcome={o}" for o in failing])
 
     def test_sigterm_and_sigint_set_the_stop_flag(self):
         stop = FakeStop()

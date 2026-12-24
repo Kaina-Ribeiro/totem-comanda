@@ -95,6 +95,7 @@ class UsbPrinterTest(unittest.TestCase):
         with self.assertRaises(program.PrinterError) as ctx:
             printer.open()
         self.assertEqual(ctx.exception.outcome, "printer_unavailable")
+        self.assertEqual(ctx.exception.detail, "EBUSY")
         self.assertIn(("close", 77), kernel.calls)
         self.assertNotIn("release", [c[0] for c in kernel.calls])
 
@@ -117,6 +118,26 @@ class UsbPrinterTest(unittest.TestCase):
         with self.assertRaises(program.PrinterError) as ctx:
             printer.write(b"x" * 100)
         self.assertEqual(ctx.exception.outcome, "write_failed")
+        self.assertEqual(ctx.exception.detail, "partial 10/100")
+
+    def test_partial_transfer_in_a_later_chunk_counts_the_bytes_already_sent(self):
+        kernel = FakeKernel()
+        kernel.out_results = [program.CHUNK_SIZE, 5]
+        printer = make(kernel)
+        printer.open()
+        total = program.CHUNK_SIZE * 2
+        with self.assertRaises(program.PrinterError) as ctx:
+            printer.write(b"x" * total)
+        self.assertEqual(ctx.exception.detail, f"partial {program.CHUNK_SIZE + 5}/{total}")
+
+    def test_unknown_errno_is_still_named(self):
+        kernel = FakeKernel()
+        kernel.out_results = [OSError(9999, "weird")]
+        printer = make(kernel)
+        printer.open()
+        with self.assertRaises(program.PrinterError) as ctx:
+            printer.write(b"x")
+        self.assertEqual(ctx.exception.detail, "OSError")
 
     def test_ioctl_error_on_write_is_a_failed_write(self):
         kernel = FakeKernel()
@@ -126,6 +147,7 @@ class UsbPrinterTest(unittest.TestCase):
         with self.assertRaises(program.PrinterError) as ctx:
             printer.write(b"x")
         self.assertEqual(ctx.exception.outcome, "write_failed")
+        self.assertEqual(ctx.exception.detail, "ENODEV")
 
     def test_read_returns_the_transferred_bytes_only(self):
         kernel = FakeKernel()
@@ -156,6 +178,7 @@ class UsbPrinterTest(unittest.TestCase):
         with self.assertRaises(program.PrinterError) as ctx:
             printer.read(64, 50)
         self.assertEqual(ctx.exception.outcome, "status_failed")
+        self.assertEqual(ctx.exception.detail, "ENODEV")
 
     def test_no_in_endpoint_means_no_answer(self):
         kernel = FakeKernel()

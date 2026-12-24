@@ -48,18 +48,44 @@ class ApiClientTest(unittest.TestCase):
         self.assertEqual(self.server.tokens_issued, 2)
         self.assertEqual(self.server.calls(*NEXT)[-1][2], "Bearer tok2")
 
-    def test_a_401_signs_in_again_and_retries_once(self):
-        self.server.script(*NEXT, (401, None), (204, None))
-        self.assertIsNone(self.client().next_receipt())
+    def test_a_401_on_a_cached_token_signs_in_again_and_retries_once(self):
+        self.server.script(*NEXT, (204, None), (401, None), (204, None))
+        client = self.client()
+        client.next_receipt()
+        self.assertIsNone(client.next_receipt())
         self.assertEqual(self.server.tokens_issued, 2)
-        self.assertEqual([c[2] for c in self.server.calls(*NEXT)], ["Bearer tok1", "Bearer tok2"])
+        tokens = [c[2] for c in self.server.calls(*NEXT)]
+        self.assertEqual(tokens, ["Bearer tok1", "Bearer tok1", "Bearer tok2"])
 
-    def test_two_401_in_a_row_is_an_error_not_a_loop(self):
+    def test_a_401_right_after_a_fresh_sign_in_is_a_refusal_with_one_sign_in(self):
         self.server.script(*NEXT, (401, None))
-        with self.assertRaises(program.ApiError) as ctx:
+        with self.assertRaises(program.AuthRefused) as ctx:
             self.client().next_receipt()
         self.assertEqual(ctx.exception.outcome, "unauthorized")
-        self.assertEqual(len(self.server.calls(*NEXT)), 2)
+        self.assertEqual(len(self.server.calls(*NEXT)), 1)
+        self.assertEqual(self.server.tokens_issued, 1)
+
+    def test_a_401_that_survives_the_retry_is_a_refusal(self):
+        self.server.script(*NEXT, (204, None), (401, None))
+        client = self.client()
+        client.next_receipt()
+        with self.assertRaises(program.AuthRefused) as ctx:
+            client.next_receipt()
+        self.assertEqual(ctx.exception.outcome, "unauthorized")
+        self.assertEqual(self.server.tokens_issued, 2)
+
+    def test_a_refused_confirm_is_a_refusal_too(self):
+        self.server.script("POST", "/v2/receipts/42/printed", (401, None))
+        with self.assertRaises(program.AuthRefused):
+            self.client().confirm("42")
+
+    def test_the_next_call_signs_in_again_after_a_refusal(self):
+        self.server.script(*NEXT, (401, None), (204, None))
+        client = self.client()
+        with self.assertRaises(program.AuthRefused):
+            client.next_receipt()
+        self.assertIsNone(client.next_receipt())
+        self.assertEqual(self.server.tokens_issued, 2)
 
     def test_204_means_nothing_waits(self):
         self.server.script(*NEXT, (204, None))
@@ -76,9 +102,44 @@ class ApiClientTest(unittest.TestCase):
         with self.assertRaises(program.PaperError):
             self.client().next_receipt()
 
-    def test_a_non_json_body_is_a_bad_response(self):
-        self.server.script(*NEXT, (200, "just text"))  # a JSON string, not an object
+    def test_a_json_string_instead_of_a_paper_is_a_paper_error(self):
+        self.server.script(*NEXT, (200, "just text"))
         with self.assertRaises(program.PaperError):
+            self.client().next_receipt()
+
+    def test_a_body_that_is_not_json_is_a_bad_response(self):
+        self.server.script(*NEXT, (200, b"<html>not json</html>"))
+        with self.assertRaises(program.ApiError) as ctx:
+            self.client().next_receipt()
+        self.assertEqual(ctx.exception.outcome, "bad_response")
+        self.assertNotIsInstance(ctx.exception, program.PaperError)
+
+    def test_a_malformed_sign_in_answer_is_a_bad_response(self):
+        bodies = [
+            b"not json",
+            [],
+            {"tokenType": "Bearer", "expiresIn": 900},
+            {"accessToken": 5, "expiresIn": 900},
+            {"accessToken": "t", "expiresIn": "900"},
+            {"accessToken": "t", "expiresIn": 0},
+        ]
+        for body in bodies:
+            self.server.script("POST", "/v2/devices/auth", (200, body))
+            with self.subTest(body=body):
+                with self.assertRaises(program.ApiError) as ctx:
+                    self.client().next_receipt()
+                self.assertEqual(ctx.exception.outcome, "bad_response")
+
+    def test_a_body_over_the_size_limit_is_a_bad_response(self):
+        self.server.script(*NEXT, (200, b" " * (program.MAX_BODY_BYTES + 1)))
+        with self.assertRaises(program.ApiError) as ctx:
+            self.client().next_receipt()
+        self.assertEqual(ctx.exception.outcome, "bad_response")
+
+    def test_a_body_at_the_size_limit_is_read(self):
+        padding = b" " * (program.MAX_BODY_BYTES - len(b"null"))
+        self.server.script(*NEXT, (200, b"null" + padding))
+        with self.assertRaises(program.PaperError):  # readable, just not a paper
             self.client().next_receipt()
 
     def test_confirm_204(self):
@@ -117,6 +178,7 @@ class ApiClientTest(unittest.TestCase):
         with self.assertRaises(program.ApiError) as ctx:
             self.client(f"http://127.0.0.1:{port}").next_receipt()
         self.assertEqual(ctx.exception.outcome, "unreachable")
+        self.assertEqual(ctx.exception.detail, "ConnectionRefusedError")
 
     def test_a_server_that_never_answers_times_out(self):
         silent = socket.socket()
@@ -126,6 +188,7 @@ class ApiClientTest(unittest.TestCase):
         with self.assertRaises(program.ApiError) as ctx:
             self.client(f"http://127.0.0.1:{silent.getsockname()[1]}", timeout=0.3).next_receipt()
         self.assertEqual(ctx.exception.outcome, "unreachable")
+        self.assertEqual(ctx.exception.detail, "TimeoutError")
 
     def test_a_redirect_is_not_followed_and_the_token_goes_nowhere_else(self):
         other = FakeApiServer()
@@ -153,7 +216,7 @@ class ApiClientTest(unittest.TestCase):
             with self.subTest(status=status):
                 with self.assertRaises(program.ApiError) as ctx:
                     self.client().next_receipt()
-                text = f"{ctx.exception!s} {ctx.exception!r}"
+                text = f"{ctx.exception!s} {ctx.exception!r} {ctx.exception.detail}"
                 self.assertNotIn(SECRET, text)
                 self.assertNotIn("tok", text)
 

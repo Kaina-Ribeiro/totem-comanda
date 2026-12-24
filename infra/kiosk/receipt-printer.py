@@ -35,6 +35,7 @@ import struct
 import sys
 import threading
 import time
+import traceback
 from collections import deque
 from dataclasses import dataclass, field
 from http.client import HTTPException
@@ -99,8 +100,8 @@ HTTP_TIMEOUT = 10
 MAX_BODY_BYTES = 262144
 RENEW_AFTER_SECONDS = 600
 AUTH_PATH = "/v2/devices/auth"
-ORDER_NUMBER = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
-USB_ID = re.compile(r"^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$")
+ORDER_NUMBER = re.compile(r"[A-Za-z0-9._-]{1,40}")
+USB_ID = re.compile(r"[0-9a-fA-F]{4}:[0-9a-fA-F]{4}")
 REMEMBERED_ORDERS = 200
 
 
@@ -269,7 +270,7 @@ def parse_paper(value):
     if not isinstance(value, dict) or not isinstance(value.get("rows"), list):
         raise PaperError("paper")
     number = value.get("orderNumber")
-    if not isinstance(number, str) or not ORDER_NUMBER.match(number):
+    if not isinstance(number, str) or not ORDER_NUMBER.fullmatch(number):
         raise PaperError("order number")
     return Paper(number, tuple(parse_row(r) for r in value["rows"]))
 
@@ -297,9 +298,15 @@ def render(rows, code_page=2, codec="cp850", feed_lines=4):
 class PrinterError(Exception):
     """A printer operation failed. `outcome` is the word that goes in the log."""
 
-    def __init__(self, outcome):
+    def __init__(self, outcome, detail=""):
         super().__init__(outcome)
         self.outcome = outcome
+        self.detail = detail
+
+
+def errno_name(exc):
+    """The errno of an OSError by name (EBUSY, ENODEV...), never its message."""
+    return errno.errorcode.get(exc.errno, "OSError")
 
 
 class UsbPrinter:
@@ -317,9 +324,9 @@ class UsbPrinter:
         try:
             self.fd = self.open_fn(self.port.node, os.O_RDWR)
             self.ioctl(self.fd, USBDEVFS_CLAIMINTERFACE, struct.pack("I", self.port.interface))
-        except OSError:
+        except OSError as exc:
             self.close()
-            raise PrinterError("printer_unavailable") from None
+            raise PrinterError("printer_unavailable", errno_name(exc)) from None
         self.claimed = True
 
     def close(self):
@@ -353,10 +360,10 @@ class UsbPrinter:
             buffer = ctypes.create_string_buffer(chunk, len(chunk))
             try:
                 moved = self.bulk(self.port.out_endpoint, buffer, len(chunk), WRITE_TIMEOUT_MS)
-            except OSError:
-                raise PrinterError("write_failed") from None
+            except OSError as exc:
+                raise PrinterError("write_failed", errno_name(exc)) from None
             if moved != len(chunk):
-                raise PrinterError("write_failed")
+                raise PrinterError("write_failed", f"partial {start + moved}/{len(data)}")
 
     def read(self, size, timeout_ms):
         """What the printer sent, or b"" when it said nothing (or has no IN endpoint)."""
@@ -368,7 +375,7 @@ class UsbPrinter:
         except OSError as exc:
             if exc.errno in NO_ANSWER_ERRNOS:
                 return b""
-            raise PrinterError("status_failed") from None
+            raise PrinterError("status_failed", errno_name(exc)) from None
         return buffer.raw[:moved]
 
 
@@ -489,7 +496,7 @@ def read_config(env):
     code_page = byte_setting(env, KEY_CODE_PAGE, 2, problems)
     feed_lines = byte_setting(env, KEY_FEED, 4, problems)
     usb_id = env.get(KEY_USB_ID, "").strip() or None
-    if usb_id and not USB_ID.match(usb_id):
+    if usb_id and not USB_ID.fullmatch(usb_id):
         problems.append(KEY_USB_ID)
     if problems:
         return None, problems
@@ -548,12 +555,18 @@ class ApiClient:
         raise unexpected(status)
 
     def authed(self, method, path):
+        """A call with the token. A 401 on a cached token means it expired or was revoked:
+        sign in again and retry once. A 401 on a token just issued is a refusal (a read-only
+        or wrong-kind device): retrying would only pile up sign-ins."""
         for _ in range(2):
+            fresh = self._token is None
             status, body = self.send(method, path, token=self.token())
             if status != 401:
                 return status, body
             self._token = None
-        raise ApiError("unauthorized")
+            if fresh:
+                break
+        raise AuthRefused("unauthorized")
 
     def token(self):
         if self._token is None or self.clock() >= self._renew_at:
@@ -588,8 +601,9 @@ class ApiClient:
         req = request.Request(self.base_url + path, data=data, headers=headers, method=method)
         try:
             status, body = self.exchange(req)
-        except (OSError, HTTPException):
-            raise ApiError("unreachable") from None
+        except (OSError, HTTPException) as exc:
+            reason = getattr(exc, "reason", exc)
+            raise ApiError("unreachable", type(reason).__name__) from None
         if len(body) > MAX_BODY_BYTES:
             raise ApiError("bad_response")
         return status, body
@@ -618,6 +632,25 @@ def print_line(line):
     print(line, flush=True)
 
 
+# sd-daemon priority prefixes, which journald turns into the entry's priority, so
+# `journalctl -p warning` finds what needs attention. Normal states carry none.
+NORMAL_OUTCOMES = ("printer_ready", "api_ok", "printed", "confirmed")
+WARNING_OUTCOMES = (
+    "printer_absent",
+    "configuration_incomplete",
+    "no_longer_offered",
+    "confirm_not_found",
+)
+
+
+def priority_prefix(outcome):
+    if outcome in NORMAL_OUTCOMES:
+        return ""
+    if outcome in WARNING_OUTCOMES or outcome.startswith("held_"):
+        return "<4>"
+    return "<3>"
+
+
 class StateLog:
     """One line per event: the order number and what happened to it."""
 
@@ -627,7 +660,7 @@ class StateLog:
 
     def event(self, order, outcome, detail=""):
         suffix = f" detail={detail}" if detail else ""
-        self.out(f"order={order} outcome={outcome}{suffix}")
+        self.out(f"{priority_prefix(outcome)}order={order} outcome={outcome}{suffix}")
 
     def change(self, channel, order, outcome, detail=""):
         """Logs only when this channel's state differs from the one logged last."""
@@ -652,6 +685,7 @@ class Service:
         self.stop = stop
         self.log = log
         self.printed = deque(maxlen=REMEMBERED_ORDERS)
+        self.held_number = None  # the order whose paper is held back or failing now
 
     def run(self):
         while not self.stop.is_set():
@@ -659,7 +693,7 @@ class Service:
                 delay = self.step()
                 self.log.reset("loop")
             except Exception as exc:  # the loop must outlive any one bad step
-                self.log.change("loop", "-", f"error_{type(exc).__name__}")
+                self.log.change("loop", "-", f"error_{type(exc).__name__}", crash_site(exc))
                 delay = ERROR_DELAY
             self.stop.wait(delay)
 
@@ -695,58 +729,73 @@ class Service:
 
     def drop_stale(self, current):
         """A paper that was held or failing and is not offered any more has aged out."""
-        last = self.log.last.get("paper")
-        if last and last[0] != current:
-            self.log.event(last[0], "no_longer_offered")
+        held = self.held_number
+        if held is not None and held != current:
+            self.log.event(held, "no_longer_offered")
+            self.held_number = None
             self.log.reset("paper")
 
     def handle_paper(self, port, paper):
         number = paper.number
         if number not in self.printed:
-            outcome = self.print_paper(port, paper)
+            outcome, detail = self.print_paper(port, paper)
             if outcome != "printed":
-                self.log.change("paper", number, outcome)
+                self.held_number = number
+                self.log.change("paper", number, outcome, detail)
                 return RETRY_DELAY
+            self.held_number = None
             self.log.reset("paper")
             self.log.event(number, "printed")
             self.printed.append(number)
         return self.confirm(number)
 
     def print_paper(self, port, paper):
-        """Prints one paper. Returns "printed" or the word for why it was not."""
+        """Prints one paper. Returns (outcome, detail): "printed", or why it was not."""
         printer = self.make_printer(port)
         try:
             printer.open()
             reason = hold_reason(printer)
             if reason:
-                return reason
+                return reason, ""
             config = self.config
             printer.write(render(paper.rows, config.code_page, config.codec, config.feed_lines))
-            return "printed"
+            return "printed", ""
         except PrinterError as exc:
-            return exc.outcome
+            return exc.outcome, exc.detail
         finally:
             printer.close()
 
     def confirm(self, number):
+        """Confirms a printed paper: 3 tries, except that a refusal is not worth retrying."""
+        failure = None
         for attempt in range(CONFIRM_ATTEMPTS):
-            outcome = self.try_confirm(number)
-            if outcome:
-                self.log.reset("confirm")
-                self.log.event(number, outcome)
-                return POLL_IDLE
-            last_attempt = attempt == CONFIRM_ATTEMPTS - 1
-            if not last_attempt and self.stop.wait(CONFIRM_PAUSE):
+            try:
+                result = self.api.confirm(number)
+            except AuthRefused as exc:
+                return self.confirm_failed(number, exc, AUTH_RETRY_DELAY)
+            except ApiError as exc:
+                failure = exc
+            else:
+                return self.confirmed(number, result)
+            if attempt < CONFIRM_ATTEMPTS - 1 and self.stop.wait(CONFIRM_PAUSE):
                 break
-        self.log.change("confirm", number, "confirm_failed")
-        return ERROR_DELAY
+        return self.confirm_failed(number, failure, ERROR_DELAY)
 
-    def try_confirm(self, number):
-        try:
-            result = self.api.confirm(number)
-        except ApiError:
-            return None
-        return "confirmed" if result == "confirmed" else "confirm_not_found"
+    def confirmed(self, number, result):
+        self.log.reset("confirm")
+        self.log.event(number, "confirmed" if result == "confirmed" else "confirm_not_found")
+        return POLL_IDLE
+
+    def confirm_failed(self, number, exc, delay):
+        cause = f"{exc.outcome}:{exc.detail}" if exc.detail else exc.outcome
+        self.log.change("confirm", number, "confirm_failed", cause)
+        return delay
+
+
+def crash_site(exc):
+    """Where an unexpected error was raised: function and line, never its message."""
+    frame = traceback.extract_tb(exc.__traceback__)[-1]
+    return f"{frame.name}:{frame.lineno}"
 
 
 def install_signal_handlers(stop):
