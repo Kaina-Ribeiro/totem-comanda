@@ -1,5 +1,7 @@
 import socket
+import ssl
 import unittest
+from urllib import error as urllib_error
 
 from .support import PAPER, Clock, FakeApiServer, load_program
 
@@ -7,6 +9,14 @@ program = load_program()
 
 SECRET = "not-a-real-secret"
 NEXT = ("GET", "/v2/receipts/next")
+
+
+class RaisingOpener:
+    def __init__(self, exc):
+        self.exc = exc
+
+    def open(self, req, timeout=None):
+        raise self.exc
 
 
 class ApiClientTest(unittest.TestCase):
@@ -142,6 +152,21 @@ class ApiClientTest(unittest.TestCase):
         with self.assertRaises(program.PaperError):  # readable, just not a paper
             self.client().next_receipt()
 
+    def test_every_call_accepts_json_and_problem_json(self):
+        self.server.script(*NEXT, (204, None))
+        self.server.script("POST", "/v2/receipts/42/printed", (204, None))
+        client = self.client()
+        client.next_receipt()
+        client.confirm("42")
+        calls = {(m, p): accept for m, p, accept in self.server.accepts}
+        for key in (("POST", "/v2/devices/auth"), NEXT, ("POST", "/v2/receipts/42/printed")):
+            with self.subTest(call=key):
+                self.assertEqual(calls[key], "application/json, application/problem+json")
+
+    def test_confirm_works_against_an_api_that_can_only_answer_with_problem_json(self):
+        self.server.script("POST", "/v2/receipts/42/printed", (204, None))
+        self.assertEqual(self.client().confirm("42"), "confirmed")
+
     def test_confirm_204(self):
         self.server.script("POST", "/v2/receipts/42/printed", (204, None))
         self.assertEqual(self.client().confirm("42"), "confirmed")
@@ -179,6 +204,26 @@ class ApiClientTest(unittest.TestCase):
             self.client(f"http://127.0.0.1:{port}").next_receipt()
         self.assertEqual(ctx.exception.outcome, "unreachable")
         self.assertEqual(ctx.exception.detail, "ConnectionRefusedError")
+
+    def test_the_unreachable_detail_is_the_reason_class_when_the_reason_is_an_exception(self):
+        client = self.client()
+        client.opener = RaisingOpener(urllib_error.URLError(ConnectionResetError()))
+        with self.assertRaises(program.ApiError) as ctx:
+            client.next_receipt()
+        self.assertEqual(ctx.exception.detail, "ConnectionResetError")
+
+    def test_the_unreachable_detail_is_the_exception_class_when_the_reason_is_text(self):
+        for exc, expected in (
+            (urllib_error.URLError("[SSL: CERTIFICATE_VERIFY_FAILED] text"), "URLError"),
+            (ssl.SSLError("handshake text"), "SSLError"),
+        ):
+            with self.subTest(exc=expected):
+                client = self.client()
+                client.opener = RaisingOpener(exc)
+                with self.assertRaises(program.ApiError) as ctx:
+                    client.next_receipt()
+                self.assertEqual(ctx.exception.detail, expected)
+                self.assertNotIn("text", f"{ctx.exception.detail}{ctx.exception!s}")
 
     def test_a_server_that_never_answers_times_out(self):
         silent = socket.socket()
