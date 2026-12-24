@@ -152,7 +152,7 @@ describe("the guest paper queue", () => {
     const good = placed();
     v2().orders.get(broken)!.placedAt = "not a date";
     expect((nextReceipt(KIOSK).body as S["ReceiptPaper"]).orderNumber).toBe(good);
-    expect(error).toHaveBeenCalledWith(expect.stringContaining(broken));
+    expect(error).toHaveBeenCalledWith(expect.stringContaining(broken), expect.any(RangeError));
     confirmReceipt(good, KIOSK);
     expect(nextReceipt(KIOSK)).toEqual({ status: 204 });
   });
@@ -221,6 +221,12 @@ describe("the receipt routes", () => {
   it("needs the device's token", () => {
     expect(call("GET", "/v2/receipts/next")).toMatchObject({ status: 401, body: { code: "UNAUTHORIZED" } });
     expect(call("POST", "/v2/receipts/20261224-0001/printed")).toMatchObject({ status: 401 });
+  });
+
+  it("refuses a kitchen device: the paper is the kiosk's", () => {
+    const token = signIn("KITCHEN-TBT-001", "kitchen-s3cr3t");
+    expect(call("GET", "/v2/receipts/next", token)).toMatchObject({ status: 401, body: { code: "UNAUTHORIZED" } });
+    expect(call("POST", "/v2/receipts/20261224-0001/printed", token)).toMatchObject({ status: 401, body: { code: "UNAUTHORIZED" } });
   });
 
   it("serves the signed-in kiosk its paper and takes the confirmation", () => {

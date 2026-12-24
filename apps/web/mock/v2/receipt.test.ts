@@ -179,6 +179,33 @@ describe("one product line (rules 1 to 8)", () => {
     expect(items(paper(order([refri], 22)))).toEqual(["1x Refrigerante de cola R$ 22,00", "   Grande, Com gelo"]);
   });
 
+  it("names a counted choice and the counted choice nested under it, with and without a bill", () => {
+    const free = line("Hambúrguer", 9, 9, {
+      modifiers: [option("Molho", "MODI", 0, 0, { quantity: 2, modifiers: [option("Pimenta", "MODI", 0, 0, { quantity: 2 })] })],
+    });
+    expect(items(paper(order([free], 9)))).toEqual([row("1x Hambúrguer", "R$ 9,00"), "   2x Molho, 2x Pimenta"]);
+    const charged = line("Hambúrguer", 9, 12, {
+      modifiers: [option("Borda", "MODI", 1, 3, { quantity: 2, modifiers: [option("Mel", "MODI", 0, 1, { quantity: 2 })] })],
+    });
+    expect(items(paper(order([charged], 12)))).toEqual([
+      row("1x Hambúrguer", "R$ 9,00"),
+      row("   + 2x Borda (2x Mel)", "R$ 3,00"),
+      row("   Total do item", "R$ 12,00"),
+    ]);
+  });
+
+  it("bills a charged option under the size after the size row", () => {
+    const pizza = line("Pizza", 0, 46, {
+      modifiers: [option("Grande", "SIZE", 40, 46, { modifiers: [option("Borda de catupiry", "MODI", 6, 6)] })],
+    });
+    expect(items(paper(order([pizza], 46)))).toEqual([
+      "1x Pizza",
+      row("   Grande", "R$ 40,00"),
+      row("   + Borda de catupiry", "R$ 6,00"),
+      row("   Total do item", "R$ 46,00"),
+    ]);
+  });
+
   it("lists an extra nested in a choice under 'Com:' with no amount, after the extras that have one", () => {
     const combo = line("Combo X-Burger", 15, 17.5, {
       removed: without("Picles"),
@@ -283,14 +310,15 @@ describe("identical lines fold into one block (rules 10 and 11)", () => {
   it("keeps lines apart that differ in price, removed ingredients, notes or a nested option", () => {
     const base = () => line("Pão na chapa", 5.2, 5.2, { removed: without("Manteiga") });
     const variants: Line[] = [
-      { ...base(), price: 5, total: 5 },
+      { ...base(), price: 5 },
+      { ...base(), total: 5.3 },
       { ...base(), removed: without("Queijo") },
       { ...base(), specialNotes: "bem passado" },
       { ...base(), total: 6.2, modifiers: [option("Ovo", "MODI", 1, 1, { modifiers: [option("Mole", "MODI", 0, 0)] })] },
       { ...base(), total: 6.2, modifiers: [option("Ovo", "MODI", 1, 1, { modifiers: [option("Duro", "MODI", 0, 0)] })] },
     ];
     const p = paper(order([base(), ...variants], 30));
-    expect(text(p).filter((t) => t.startsWith("1x Pão") || t.startsWith("2x Pão"))).toHaveLength(6);
+    expect(text(p).filter((t) => t.startsWith("1x Pão") || t.startsWith("2x Pão"))).toHaveLength(7);
   });
 
   it("does not fold a line of quantity above 1", () => {

@@ -49,7 +49,7 @@ export function nextReceipt(deviceId: string, at: Date = now()): Reply {
       const order = v2().orders.get(entry.orderNumber)!;
       return ok(buildReceiptPaper(order, entry.method, v2().store.locationName, v2().store.timezone));
     } catch (error) {
-      console.error(`[mock] receipt of order ${entry.orderNumber} skipped, it could not be built: ${error}`);
+      console.error(`[mock] receipt of order ${entry.orderNumber} skipped, it could not be built`, error);
       entry.printedAt = at.getTime();
     }
   }
@@ -126,50 +126,73 @@ const removedBy = (line: Line): string[] => [
   ...options(line).flatMap(removedBy),
 ];
 
-/** What the guest chose and what was added, as the kiosk's "Seu pedido" reads a line (rules 2 to 6). */
-function read(line: Line) {
+/** The parts of a product line the paper shows: size, options, extras and whether it has a bill (rules 2 to 6). */
+function partsOf(line: Line) {
   const size = options(line).find((o) => o.modifierType === "SIZE");
   // The options under a size count as options of the line.
   const direct = [...(size ? options(size) : []), ...options(line).filter((o) => o !== size)];
   const extras = direct.filter(isExtra);
   const charged = direct.filter((o) => !isExtra(o) && charges(o));
   const nested = direct.flatMap((o) => below(o).filter(isExtra));
-  const inside = (o: Line) => below(o).filter(isShown).map(counted);
-  const named = (o: Line) => [counted(o), ...inside(o)];
-  const label = (o: Line) => (inside(o).length > 0 ? `${counted(o)} (${inside(o).join(", ")})` : counted(o));
   const billed = line.quantity === 1 && line.price != null && (extras.length > 0 || charged.length > 0);
-  return { size, direct, extras, charged, nested, inside, named, label, billed };
+  return { size, direct, extras, charged, nested, billed };
 }
 
+type LineParts = ReturnType<typeof partsOf>;
+
+const inside = (o: Line) => below(o).filter(isShown).map(counted);
+const named = (o: Line) => [counted(o), ...inside(o)];
+const label = (o: Line) => (inside(o).length > 0 ? `${counted(o)} (${inside(o).join(", ")})` : counted(o));
 const heading = (line: Line, count: number) => `${count > 1 ? count : line.quantity}x ${nameOf(line)}`;
+const plainRows = (strings: string[], bold = false) => strings.map((s) => plain(s, bold));
+const withAmount = (o: Line) => plainRows(amountRows(INDENT, `+ ${label(o)}`, o.total ?? 0));
+const byName = (o: Line) => plainRows(textRows(INDENT, `+ ${counted(o)}`));
 
-function structuredBlock(line: Line, count: number): Row[] {
-  const { size, direct, extras, charged, nested, named, label, billed } = read(line);
-  const rows: Row[] = [];
-  const add = (strings: string[], bold = false) => rows.push(...strings.map((s) => plain(s, bold)));
+/** `Nx name`: the product's own price when there is a bill, else the line's total (none on a folded block). */
+function nameRows(line: Line, count: number, { size, billed }: LineParts): Row[] {
+  if (billed && !size) return plainRows(amountRows(0, heading(line, count), line.price!));
+  if (billed || count > 1) return plainRows(textRows(0, heading(line, count)));
+  return plainRows(amountRows(0, heading(line, count), line.total ?? 0));
+}
 
-  if (billed && !size) add(amountRows(0, heading(line, count), line.price!));
-  else if (count > 1 || billed) add(textRows(0, heading(line, count)));
-  else add(amountRows(0, heading(line, count), line.total ?? 0));
-
+/** The choices on one line under the name; with no bill the size leads them. */
+function choiceRows({ size, direct, charged, billed }: LineParts): Row[] {
   const choices = direct.filter((o) => isShown(o) && !(billed && charged.includes(o))).flatMap(named);
-  const listed = billed || !size ? choices : [nameOf(size), ...choices];
-  if (listed.length > 0) add(textRows(INDENT, listed.join(", ")));
-  const removed = removedBy(line);
-  if (removed.length > 0) rows.push(...labelRows("Sem:", removed.join(", ")));
+  const listed = size && !billed ? [nameOf(size), ...choices] : choices;
+  return listed.length > 0 ? plainRows(textRows(INDENT, listed.join(", "))) : [];
+}
 
-  if (billed) {
-    if (size) add(amountRows(INDENT, nameOf(size), size.price ?? 0));
-    for (const o of charged) add(amountRows(INDENT, `+ ${label(o)}`, o.total ?? 0));
-    if (extras.length + nested.length > 0) rows.push(...labelRows("Com:"));
-    for (const o of extras) add(amountRows(INDENT, `+ ${label(o)}`, o.total ?? 0));
-    for (const o of nested) add(textRows(INDENT, `+ ${counted(o)}`));
-    add(amountRows(INDENT, count > 1 ? "Total de cada" : "Total do item", line.total ?? 0), true);
-  } else if (extras.length + nested.length > 0) {
-    rows.push(...labelRows("Com:"));
-    for (const o of [...extras, ...nested]) add(textRows(INDENT, `+ ${counted(o)}`));
-  }
-  return rows;
+const removedRows = (line: Line): Row[] => {
+  const removed = removedBy(line);
+  return removed.length > 0 ? labelRows("Sem:", removed.join(", ")) : [];
+};
+
+/** The bill's base and charged rows: the size and its price, then each charged option. */
+const billRows = ({ size, charged }: LineParts): Row[] => [
+  ...(size ? plainRows(amountRows(INDENT, nameOf(size), size.price ?? 0)) : []),
+  ...charged.flatMap(withAmount),
+];
+
+/** "Com:" and its extras: with amounts on a bill, by name otherwise; nested extras are always by name. */
+function extraRows({ extras, nested, billed }: LineParts): Row[] {
+  if (extras.length + nested.length === 0) return [];
+  return [...labelRows("Com:"), ...extras.flatMap(billed ? withAmount : byName), ...nested.flatMap(byName)];
+}
+
+const totalRows = (line: Line, count: number): Row[] =>
+  plainRows(amountRows(INDENT, count > 1 ? "Total de cada" : "Total do item", line.total ?? 0), true);
+
+/** The steps of a product line that has option kinds, in the order they print. */
+function structuredBlock(line: Line, count: number): Row[] {
+  const parts = partsOf(line);
+  return [
+    ...nameRows(line, count, parts),
+    ...choiceRows(parts),
+    ...removedRows(line),
+    ...(parts.billed ? billRows(parts) : []),
+    ...extraRows(parts),
+    ...(parts.billed ? totalRows(line, count) : []),
+  ];
 }
 
 /** A line priced before option kinds keeps its option rows and notes (rule 9). */

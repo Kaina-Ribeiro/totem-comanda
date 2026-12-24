@@ -181,8 +181,9 @@ What the contract expects from the implementation:
     including an order it places itself (`by: SYSTEM`). A replay, an "existing order" answer, table
     orders and counter orders queue none. Whether it queues at all is a Core API setting; with the
     paper still going to the Point nothing is queued and `next` always answers `204`;
-  - offers a device only its own papers, oldest first, and only while younger than 10 minutes. The
-    same paper comes back until it is confirmed. `204` when none waits;
+  - offers a kiosk device only its own papers (any other token is `401`), oldest first, and only
+    while younger than 10 minutes. The same paper comes back until it is confirmed. `204` when none
+    waits;
   - confirms in a second step so that a paper is never lost: the program confirms only after the
     printer took it, and a crash in between prints one paper twice. The confirm is idempotent
     (`204` again), accepted after 10 minutes too, and `404 NOT_FOUND` for an unknown order or

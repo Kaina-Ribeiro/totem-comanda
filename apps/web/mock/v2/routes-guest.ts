@@ -37,6 +37,15 @@ const device =
     return error ?? handler(req, d.id, params);
   };
 
+/** Like `device`, for a kiosk only: the guest paper is the kiosk's, so any other device is a 401. */
+const kioskOnly =
+  (handler: (req: Request, deviceId: string, params: string[]) => ReturnType<Route[2]>) =>
+  (req: Request, params: string[]) => {
+    const { device: d, error } = authDevice(req);
+    if (error) return error;
+    return d.kind === "KIOSK" ? handler(req, d.id, params) : problem(401, "UNAUTHORIZED", "Unauthorized");
+  };
+
 export function storeNow(): S["StoreConfigurationResponse"] {
   const pace = currentPace();
   return { ...v2().store, pace, waitMinutes: pace.waitMinutes };
@@ -198,10 +207,10 @@ export const guestRoutes: Route[] = [
       return order && order.deviceId === id ? ok(publicOrder(order)) : notFound();
     }),
   ],
-  ["GET", /^\/v2\/receipts\/next$/, device((_req, id) => nextReceipt(id))],
+  ["GET", /^\/v2\/receipts\/next$/, kioskOnly((_req, id) => nextReceipt(id))],
   [
     "POST",
     /^\/v2\/receipts\/([^/]+)\/printed$/,
-    device((_req, id, [number]) => confirmReceipt(decodeURIComponent(number), id)),
+    kioskOnly((_req, id, [number]) => confirmReceipt(decodeURIComponent(number), id)),
   ],
 ];
