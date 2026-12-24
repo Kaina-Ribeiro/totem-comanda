@@ -1,5 +1,5 @@
 // v2 device and guest routes: auth, config, heartbeat, status, active menu,
-// language pack, journeys, totals, coupons, payments and orders.
+// language pack, journeys, totals, coupons, payments, orders and the guest paper.
 
 import { createHash, randomBytes } from "node:crypto";
 
@@ -10,6 +10,7 @@ import { isKioskOrderType, notFound, orderTypeUnavailable, problem, type S } fro
 import { activeMenuV2, guestMenu, nextOpeningV2 } from "./menu.ts";
 import { applyDiscount, cancelDiscount, createTotals, publicOrder, submitOrder } from "./orders.ts";
 import { cancelPayment, createPayment, forceOutcome, getPayment, ownSession, sweep } from "./payments.ts";
+import { confirmReceipt, nextReceipt } from "./receipt.ts";
 import { paymentTerminalId, v2 } from "./state.ts";
 
 const TOKEN_TTL_S = Number(process.env.MOCK_TOKEN_TTL ?? 900);
@@ -34,6 +35,15 @@ const device =
   (req: Request, params: string[]) => {
     const { device: d, error } = authDevice(req);
     return error ?? handler(req, d.id, params);
+  };
+
+/** Like `device`, for a kiosk only: the guest paper is the kiosk's, so any other device is a 401. */
+const kioskOnly =
+  (handler: (req: Request, deviceId: string, params: string[]) => ReturnType<Route[2]>) =>
+  (req: Request, params: string[]) => {
+    const { device: d, error } = authDevice(req);
+    if (error) return error;
+    return d.kind === "KIOSK" ? handler(req, d.id, params) : problem(401, "UNAUTHORIZED", "Unauthorized");
   };
 
 export function storeNow(): S["StoreConfigurationResponse"] {
@@ -196,5 +206,11 @@ export const guestRoutes: Route[] = [
       const order = v2().orders.get(decodeURIComponent(number));
       return order && order.deviceId === id ? ok(publicOrder(order)) : notFound();
     }),
+  ],
+  ["GET", /^\/v2\/receipts\/next$/, kioskOnly((_req, id) => nextReceipt(id))],
+  [
+    "POST",
+    /^\/v2\/receipts\/([^/]+)\/printed$/,
+    kioskOnly((_req, id, [number]) => confirmReceipt(decodeURIComponent(number), id)),
   ],
 ];

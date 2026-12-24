@@ -168,6 +168,9 @@ npm run mock:orders -- 2 --take-out     # 2 paid take-out (TAKE_OUT) kiosk order
 # To see a Pix or card outcome, run the mock with MOCK_PAYMENT_OUTCOME=NONE and decide the waiting
 # session from /dev/mock (or POST /__mock/payments/{id}).
 npm run mock:smoke                      # with the mock running: every operation through Prism
+# Guest paper (contract 2.5.0): each new kiosk order queues a paper for its device, served at
+# GET /v2/receipts/next for 10 minutes (mock/v2/receipt.ts); with no print program asking it ages out.
+# To print on a bench board on the LAN: PRISM_HOST=0.0.0.0 npm run mock (default 127.0.0.1, bench only).
 # The kitchen reads order lines through src/lib/kitchen/order.ts (one line per unit merged). The
 # Core API prices the basket (POST /v2/totals) after every change; draftPrice is display only.
 # Ingredients kept are sent; one taken out comes back in CheckItem.removed (contract 2.4.0). While

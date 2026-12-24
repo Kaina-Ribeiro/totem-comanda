@@ -181,6 +181,23 @@ async function main() {
   await call("GET", `/v2/orders/${placed.number}`, 200, { token: device });
   await call("GET", "/v2/orders/nope", 404, { token: device });
 
+  // Guest paper (2.5.0): each new kiosk order queued one paper, oldest first, for its own device.
+  await call("GET", "/v2/receipts/next", 401);
+  const paper = (await call("GET", "/v2/receipts/next", 200, { token: device })).body;
+  if (paper.orderNumber !== placed.number) failures.push(`the first paper is ${paper.orderNumber}, not ${placed.number}`);
+  const again = (await call("GET", "/v2/receipts/next", 200, { token: device })).body;
+  if (again.orderNumber !== placed.number) failures.push("the same paper does not come back until it is confirmed");
+  await call("GET", "/v2/receipts/next", 401, { token: kitchen });
+  await call("POST", `/v2/receipts/${placed.number}/printed`, 401, { token: kitchen });
+  await call("POST", "/v2/receipts/nope/printed", 404, { token: device });
+  await call("POST", `/v2/receipts/${placed.number}/printed`, 401);
+  await call("POST", `/v2/receipts/${placed.number}/printed`, 204, { token: device });
+  await call("POST", `/v2/receipts/${placed.number}/printed`, 204, { token: device });
+  const second = (await call("GET", "/v2/receipts/next", 200, { token: device })).body;
+  if (second.orderNumber !== takeOutPlaced.number) failures.push(`the second paper is ${second.orderNumber}`);
+  await call("POST", `/v2/receipts/${takeOutPlaced.number}/printed`, 204, { token: device });
+  await call("GET", "/v2/receipts/next", 204, { token: device });
+
   // Kitchen
   await call("GET", "/v2/kitchen/orders", 200, { token: kitchen });
   await call("POST", `/v2/kitchen/orders/${placed.number}/status`, 200, { token: kitchen, body: { status: "PREPARING", expectedVersion: 1 } });

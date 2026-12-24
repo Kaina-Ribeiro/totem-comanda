@@ -15,7 +15,8 @@ export interface paths {
         put?: never;
         /**
          * Exchange device credentials for a short-lived token
-         * @description Called by the BFF with the `deviceId` and `deviceSecret` typed at `/setup`.
+         * @description Called by the BFF with the `deviceId` and `deviceSecret` typed at `/setup`, and by the
+         *     print program on the kiosk board (2.5.0) with the same kiosk device's credentials.
          *     A device disabled in the back office gets `403 DEVICE_DISABLED`.
          */
         post: operations["authenticateDevice"];
@@ -427,6 +428,78 @@ export interface paths {
         get: operations["getOrder"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/receipts/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The next guest paper to print on the printer next to the kiosk
+         * @description Called by the print program on the kiosk board, which signs in as the kiosk device
+         *     (`POST /v2/devices/auth`) and asks every few seconds. Answers the oldest guest paper of
+         *     the calling device that is not confirmed yet and is younger than 10 minutes, as rows
+         *     ready to print (`ReceiptPaper`), or `204` when none waits. Asking again returns the
+         *     same paper until `confirmReceiptPrinted` confirms it.
+         *
+         *     What the Core API does behind it:
+         *
+         *     - A paper is queued for every new kiosk order, card or Pix, including an order the
+         *       Core API places itself (history `by: SYSTEM`). An idempotent replay of
+         *       `POST /v2/orders`, an "existing order" answer, table orders and counter orders never
+         *       queue one.
+         *     - Whether papers are queued here at all is a Core API setting. With the guest paper
+         *       still going to the Mercado Pago Point, nothing is queued and this answers `204`
+         *       every time.
+         *     - Each kiosk device sees only its own papers (the device id of the token). Any other
+         *       token, and a kiosk device the Core API holds as read-only, is refused with `401`.
+         *     - A paper older than 10 minutes is not offered, so after an outage the printer does
+         *       not print for guests who already left.
+         *     - The paper is built when it is asked for, from the stored order. A paper that cannot
+         *       be built is logged and skipped, and never holds back the ones behind it. This call
+         *       changes nothing else.
+         */
+        get: operations["getNextReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/receipts/{orderNumber}/printed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm that a guest paper was printed
+         * @description Called by the print program after the printer took the paper. It takes the paper out
+         *     of the queue, so `GET /v2/receipts/next` moves on to the next one.
+         *
+         *     - It is **idempotent**: confirming a paper again is also `204`.
+         *     - `404 NOT_FOUND` for an order number that is unknown or that belongs to another
+         *       device's paper.
+         *     - It is accepted for a paper older than 10 minutes too (the program may have printed
+         *       it just before the window closed).
+         *
+         *     Why two steps: a paper is confirmed only after the printer took it. If the program
+         *     stops between printing and confirming, the paper prints once more, which is preferred
+         *     to a paper lost.
+         */
+        post: operations["confirmReceiptPrinted"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2131,6 +2204,42 @@ export interface components {
             history: components["schemas"]["OrderStatusChange"][];
         };
         /**
+         * @description The guest paper of one kiosk order, as rows for a 32-column thermal printer (2.5.0).
+         *     The Core API writes every word and every amount (pt-BR, copied from the priced order)
+         *     and finishes the layout, so the print program only maps rows to its printer:
+         *
+         *     - Rows are finished at 32 columns: the Core API does the wrapping and the right-aligned
+         *       amounts.
+         *     - A `LEFT` row is at most 32 characters and already padded. A `CENTER` row is not
+         *       padded: the printer centres it.
+         *     - A `large` row is `CENTER` and at most 16 characters, because it prints twice as wide.
+         *     - A row with an empty `spans` list is a blank row.
+         *     - There are no printer control codes. Text is plain text with no markup.
+         */
+        ReceiptPaper: {
+            /**
+             * @description The order's `SubmitOrderResponse.number`, the value of the `printed` path.
+             * @example 20261224-0042
+             */
+            orderNumber: string;
+            /** @description The paper from top to bottom. */
+            rows: components["schemas"]["ReceiptRow"][];
+        };
+        /** @description One printed row (see `ReceiptPaper` for the width rules). */
+        ReceiptRow: {
+            /** @enum {string} */
+            align: "LEFT" | "CENTER";
+            /** @description Prints twice as wide and tall. Only on a `CENTER` row of at most 16 characters. */
+            large: boolean;
+            /** @description The row's text in order, each span plain or bold. Empty for a blank row. */
+            spans: components["schemas"]["ReceiptSpan"][];
+        };
+        ReceiptSpan: {
+            /** @description Plain text. It holds no printer control code. */
+            text: string;
+            bold: boolean;
+        };
+        /**
          * @description A kiosk order exists only once paid and starts as PAID. A table order, sent by a
          *     waiter and paid when its check closes, starts as PLACED. NOT_COLLECTED: still open
          *     when the kitchen closed the day. CANCELLED: cancelled by the owner (refund in the
@@ -2539,6 +2648,8 @@ export interface components {
         OrderNonce: string;
         /** @description `SubmitOrderResponse.number`. */
         OrderNumber: string;
+        /** @description `ReceiptPaper.orderNumber`, the order's `SubmitOrderResponse.number`. */
+        ReceiptOrderNumber: string;
         PaymentId: string;
         DeviceId: string;
         MenuId: components["schemas"]["EntityId"];
@@ -3387,6 +3498,353 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SubmitOrderResponse"];
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getNextReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The paper to print. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "orderNumber": "20261224-0042",
+                     *       "rows": [
+                     *         {
+                     *           "align": "CENTER",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "Padaria Exemplo",
+                     *               "bold": true
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "CENTER",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "24/12/2026 14:32",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "CENTER",
+                     *           "large": false,
+                     *           "spans": []
+                     *         },
+                     *         {
+                     *           "align": "CENTER",
+                     *           "large": true,
+                     *           "spans": [
+                     *             {
+                     *               "text": "PEDIDO",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "CENTER",
+                     *           "large": true,
+                     *           "spans": [
+                     *             {
+                     *               "text": "42",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "--------------------------------",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "1x Hambúrguer clássico   R$ 8,50",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   ",
+                     *               "bold": false
+                     *             },
+                     *             {
+                     *               "text": "Sem:",
+                     *               "bold": true
+                     *             },
+                     *             {
+                     *               "text": " Alface, Tomate",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   ",
+                     *               "bold": false
+                     *             },
+                     *             {
+                     *               "text": "Com:",
+                     *               "bold": true
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   + 2x Queijo extra     R$ 3,00",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   + Molho barbecue      R$ 0,00",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   Total do item        R$ 11,50",
+                     *               "bold": true
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": []
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "1x Refrigerante de cola",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   Grande               R$ 22,00",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   ",
+                     *               "bold": false
+                     *             },
+                     *             {
+                     *               "text": "Com:",
+                     *               "bold": true
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   + Limão               R$ 8,00",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   Total do item        R$ 30,00",
+                     *               "bold": true
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": []
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "2x Pão na chapa",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   ",
+                     *               "bold": false
+                     *             },
+                     *             {
+                     *               "text": "Sem:",
+                     *               "bold": true
+                     *             },
+                     *             {
+                     *               "text": " Manteiga",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "   2 x R$ 5,20          R$ 10,40",
+                     *               "bold": true
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "--------------------------------",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "Desconto (BEMVINDO)     -R$ 3,00",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "TOTAL                   R$ 48,90",
+                     *               "bold": true
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "Pago com cartão",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "LEFT",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "--------------------------------",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "align": "CENTER",
+                     *           "large": false,
+                     *           "spans": [
+                     *             {
+                     *               "text": "Não é documento fiscal",
+                     *               "bold": false
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ReceiptPaper"];
+                };
+            };
+            /** @description No paper waits for this device. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    confirmReceiptPrinted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `ReceiptPaper.orderNumber`, the order's `SubmitOrderResponse.number`. */
+                orderNumber: components["parameters"]["ReceiptOrderNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The paper is confirmed (also when it already was). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
