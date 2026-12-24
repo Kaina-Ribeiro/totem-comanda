@@ -5,7 +5,7 @@
 source of truth: the TypeScript types and the Java server interface are both generated from it, so
 neither side can drift without the build noticing.
 
-Version `2.4.1` · 66 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
+Version `2.5.0` · 68 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
 `docs/v2-research/MODELS.md` (the "v2" models of `lib-pos-integration`): same schema names without
 the Java `I` prefix, same JSON field names and types.
 
@@ -35,7 +35,7 @@ one of those schemas changes both contracts.
 | Order id | `number` (the id) + `customerCheckNumber` (the short daily number on the success screen). |
 | Availability | `available` on/off, kept until changed. No "sold out today". |
 | Fiscal | No NFC-e and no CPF step in the pilot; the success screen shows the store's `invoiceNotice`. |
-| Phases | `x-phase` on each operation = the pilot plan phase that moved the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report, 6 waiter app support (after the pilot). |
+| Phases | `x-phase` on each operation = the pilot plan phase that moved the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report, 6 waiter app support and the guest paper on the board's printer (after the pilot). |
 | Table orders | A kiosk order starts `PAID`; a table order, sent by a waiter, starts `PLACED`, with `tableNumber` and no `basketId`, and is paid when its check closes (in the waiter app). |
 
 ## Endpoints by area
@@ -43,7 +43,7 @@ one of those schemas changes both contracts.
 | Area | Operations | What |
 |:--|:--|:--|
 | Device | 4 | Auth, config (store, pace, terminal), heartbeat, status |
-| Kiosk | 13 | Active menu, language pack, journeys, totals, coupons, Mercado Pago payments (create, read, cancel, simulate), orders |
+| Kiosk | 15 | Active menu, language pack, journeys, totals, coupons, Mercado Pago payments (create, read, cancel, simulate), orders, the guest paper for the board's printer (next, confirm) |
 | Kitchen | 7 | Open or collected orders, stream (SSE), status forward and one step back, "Acabou", close the day, pace |
 | Back office | 42 | Login, store, media and images, devices, tables, menus and schedules, sections, items and availability, modifier groups, swap sells, badges, discount rules, owner cancel, pace, daily report |
 
@@ -119,7 +119,9 @@ What the BFF sends and expects, where a Java stack usually needs a setting:
 | First data | No operation creates the store or the owner, so the Core API starts with one store and one owner. Devices are created in the back office (`POST /v2/admin/devices`). |
 | Mercado Pago | The webhook Mercado Pago calls is the Core API's own endpoint and is not in this contract. |
 
-`GET /v2/orders/{number}` is in the contract but the app does not call it today.
+`GET /v2/orders/{number}` is in the contract but the app does not call it today. The two receipt
+operations (`getNextReceipt`, `confirmReceiptPrinted`) are called by the print program on the kiosk
+board, never by the web app.
 `POST /v2/payments/{id}/simulate` is called only in tests, never by the app.
 
 What the contract expects from the implementation:
@@ -170,6 +172,27 @@ What the contract expects from the implementation:
   sent was taken out. Screens and the order paper show choices (`SIZE`, `MODI`, `SURC`, no type),
   "Com:" (`INGM`) and "Sem:" (`removed`), and hide kept `INGR` lines; clients stop writing
   "sem X" in `specialNotes`. Orders priced before 2.4.0 keep their lines without the fields.
+- **Guest paper** (2.5.0, `getNextReceipt` and `confirmReceiptPrinted`): an order's paper can print
+  on a thermal printer next to the kiosk instead of on the Mercado Pago Point. A small program on
+  the kiosk board signs in with `POST /v2/devices/auth` as the kiosk device, asks
+  `GET /v2/receipts/next` every few seconds, prints what it gets and confirms it with
+  `POST /v2/receipts/{orderNumber}/printed`. The web app is not involved. Behind it, the Core API:
+  - queues one paper for each new kiosk order, card or Pix, in the order's own transaction,
+    including an order it places itself (`by: SYSTEM`). A replay, an "existing order" answer, table
+    orders and counter orders queue none. Whether it queues at all is a Core API setting; with the
+    paper still going to the Point nothing is queued and `next` always answers `204`;
+  - offers a device only its own papers, oldest first, and only while younger than 10 minutes. The
+    same paper comes back until it is confirmed. `204` when none waits;
+  - confirms in a second step so that a paper is never lost: the program confirms only after the
+    printer took it, and a crash in between prints one paper twice. The confirm is idempotent
+    (`204` again), accepted after 10 minutes too, and `404 NOT_FOUND` for an unknown order or
+    another device's paper;
+  - builds the paper when it is asked for, from the stored order, and sends rows finished at 32
+    columns (`ReceiptPaper`): a `LEFT` row is at most 32 characters and already padded, a `CENTER`
+    row is not padded, a `large` row is `CENTER` and at most 16 characters, an empty `spans` list
+    is a blank row, and there are no printer control codes. A paper it cannot build is logged and
+    skipped, and never blocks the next one. Every amount is copied from the priced order.
+  The program only turns rows into its printer's commands.
 - **Store pace**: one per store. PAUSED sets `atCapacityMode` on every kiosk until `pausedUntil`,
   then the Core API returns to NORMAL by itself and sends `store.pace_changed`. The wait time on the
   success screen is the owner's minutes for NORMAL or BUSY.

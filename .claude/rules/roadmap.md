@@ -30,4 +30,5 @@ simulates Mercado Pago (`POST /v2/payments/{id}/simulate` and `/__mock/payments/
 
 The `x-phase` field on each contract operation is **not** a phase of this table: it is the phase of
 the pilot plan (`docs/plans/pilot-v2.md`) that moved the app onto that operation (2 kiosk, 3 menu
-editor, 4 kitchen, store, devices, orders, report; 6 waiter app support). The Core API needs all 66.
+editor, 4 kitchen, store, devices, orders, report; 6 waiter app support and the guest paper on the
+board's printer). The Core API needs all 68.
