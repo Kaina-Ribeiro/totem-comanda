@@ -72,7 +72,10 @@ Next.js app (server)  ── BFF: Route Handlers, Server Actions, Server Compone
 Core API (Java, Bruno) ── PostgreSQL       all in Docker on one server
 ```
 
-- Nothing is installed on the kiosk except Chromium. No Electron, no local service.
+- Nothing is installed on the kiosk except Chromium and, optionally, one small print service
+  (`infra/kiosk/receipt-printer.py`: standard-library Python that prints the guest's order paper
+  from the Core API's queue; Bruno decided on 24 Dec 2026 that the board also runs it). No
+  Electron, no other local service.
 - One Next.js app serves three areas behind three logins: `/kiosk` (device), `/kitchen` (device),
   `/admin` (owner).
 - The BFF formats and combines. **Prices, discounts, menu availability and order numbers are
@@ -106,7 +109,7 @@ apps/web/                 the Next.js app: kiosk, kitchen, back office and the B
   src/lib/core-api.d.ts   generated, never edit by hand
   mock/                   the stateful mock Core API (routes in mock/v2)
 deploy/cubeship/          Dockerfiles of the `web` and `mock` apps
-infra/kiosk/              kiosk board setup kit (phase 4)
+infra/kiosk/              kiosk board setup kit, with the optional print service (phase 4)
 ```
 
 The Core API's code is not in this repository yet; where it will live is Bruno's call.

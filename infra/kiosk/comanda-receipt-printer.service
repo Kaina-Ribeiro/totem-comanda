@@ -1,0 +1,21 @@
+[Unit]
+Description=Comanda: guest order paper on the local thermal printer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# systemd reads the root-only settings file as root, then drops to this user.
+EnvironmentFile=/etc/default/comanda-receipt-printer
+User=comanda-printer
+SupplementaryGroups=lp
+ExecStart=/usr/bin/python3 /usr/local/bin/comanda-receipt-printer
+Restart=always
+RestartSec=5
+# Light hardening. No PrivateDevices: the program needs /dev/bus/usb and /sys.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
