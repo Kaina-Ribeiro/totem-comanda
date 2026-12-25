@@ -30,6 +30,7 @@ class FakeWinspool:
         self.get_job_error = None
         self.written_part = 1.0
         self.end_doc_ok = True
+        self.set_job_error = None
         self.calls = []
         self.alive = []  # the structures whose strings the buffers point at
 
@@ -89,7 +90,7 @@ class FakeWinspool:
 
     def SetJobW(self, handle, job, level, data, command):
         self.calls.append(("set_job", job, command))
-        return True
+        return self.fail(self.set_job_error) if self.set_job_error else True
 
 
 class WindowsSpoolTest(unittest.TestCase):
@@ -153,6 +154,36 @@ class StartTest(WindowsSpoolTest):
             self.spool.start("BT58", b"ticket")
         self.assertEqual(ctx.exception.winerror, RPC_UNAVAILABLE)
         self.assertIn(("set_job", 42, DELETE), self.winspool.calls)
+
+    def test_a_delete_that_fails_is_logged_and_the_first_error_is_kept(self):
+        for broken, first_error in (
+            ({"written_part": 0.5}, None),
+            ({"end_doc_ok": False}, RPC_UNAVAILABLE),
+        ):
+            with self.subTest(broken=broken):
+                vars(self.winspool).update(written_part=1.0, end_doc_ok=True, set_job_error=5)
+                vars(self.winspool).update(broken)
+                with self.assertLogs("comanda_impressao", "WARNING") as logs:
+                    with self.assertRaises(OSError) as ctx:
+                        self.spool.start("BT58", b"ticket")
+                self.assertEqual(getattr(ctx.exception, "winerror", None), first_error)
+                self.assertEqual(
+                    [record.getMessage() for record in logs.records],
+                    ["event=cancel outcome=failure printer=BT58 reason='OSError winerror=5'"],
+                )
+
+
+class CancelTest(WindowsSpoolTest):
+    def test_a_job_that_already_left_the_queue_is_not_an_error(self):
+        self.winspool.set_job_error = INVALID_PARAMETER
+        self.spool.cancel("BT58", 42)
+        self.assertEqual(self.winspool.calls, [("set_job", 42, DELETE)])
+
+    def test_any_other_failure_is_raised(self):
+        self.winspool.set_job_error = 5
+        with self.assertRaises(OSError) as ctx:
+            self.spool.cancel("BT58", 42)
+        self.assertEqual(ctx.exception.winerror, 5)
 
 
 if __name__ == "__main__":

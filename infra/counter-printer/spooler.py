@@ -7,9 +7,12 @@ with no error, and for a USB printer the device was there before and after.
 import contextlib
 import ctypes
 import functools
+import logging
 import time
 import uuid
 from ctypes import wintypes
+
+from settings import LOGGER, log_line
 
 # Jobs with this name are deleted when left over, so no other program may use it.
 DOCUMENT_NAME = "ComandaImpressao"
@@ -85,6 +88,15 @@ def send(spool, printer, data, clock=time.monotonic, sleep=time.sleep, drop_left
         raise PrintError(SPOOLER_ERROR, describe(exc)) from None
 
 
+def clear_leftovers(spool, printer, clock=time.monotonic, sleep=time.sleep):
+    """Deletes our jobs left in the queue, for the one thread that prints on this printer.
+    Raises PrintError when there was one (deleted, or stuck) or the queue cannot be read."""
+    try:
+        require_no_leftover(spool, printer, True, clock, sleep)
+    except OSError as exc:
+        raise PrintError(SPOOLER_ERROR, describe(exc)) from None
+
+
 def require_no_leftover(spool, printer, delete, clock, sleep):
     """A job of ours still queued was never confirmed, so its ticket is offered again: left
     there, it would print a second time by itself."""
@@ -100,8 +112,16 @@ def require_no_leftover(spool, printer, delete, clock, sleep):
 
 def abandon(spool, printer, job):
     """Best effort on the way out of a failure, so the job does not print by itself later."""
-    with contextlib.suppress(OSError, PrintError):
+    try:
         spool.cancel(printer, job)
+    except (OSError, PrintError) as exc:
+        log_cancel_failure(printer, exc)
+
+
+def log_cancel_failure(printer, failure):
+    reason = failure.reason if isinstance(failure, PrintError) else describe(failure)
+    line = log_line("cancel", outcome="failure", printer=printer, reason=reason)
+    logging.getLogger(LOGGER).warning(line)
 
 
 def require_device(spool, port):
@@ -344,12 +364,12 @@ class WindowsSpool:
                 self.write_page(handle, data)
             except OSError:
                 # Half a ticket must not come out later.
-                self.winspool.SetJobW(handle, job, 0, None, JOB_CONTROL_DELETE)
+                self.discard(handle, printer, job)
                 self.winspool.EndDocPrinter(handle)
                 raise
             if not self.winspool.EndDocPrinter(handle):
                 error = windows_error()
-                self.winspool.SetJobW(handle, job, 0, None, JOB_CONTROL_DELETE)
+                self.discard(handle, printer, job)
                 raise error
             return job
 
@@ -375,9 +395,20 @@ class WindowsSpool:
 
     def cancel(self, printer, job):
         with self.opened(printer) as handle:
-            if not self.winspool.SetJobW(handle, job, 0, None, JOB_CONTROL_DELETE):
-                if ctypes.get_last_error() != ERROR_INVALID_PARAMETER:
-                    raise windows_error()
+            self.delete(handle, job)
+
+    def delete(self, handle, job):
+        """Asks the spooler to delete the job; one that already left the queue is fine."""
+        if not self.winspool.SetJobW(handle, job, 0, None, JOB_CONTROL_DELETE):
+            if ctypes.get_last_error() != ERROR_INVALID_PARAMETER:
+                raise windows_error()
+
+    def discard(self, handle, printer, job):
+        """Deletes a job that must not print, on the way out of another failure."""
+        try:
+            self.delete(handle, job)
+        except OSError as exc:
+            log_cancel_failure(printer, exc)
 
     def usb_present(self, port):
         return port.upper() in self.usb_ports()

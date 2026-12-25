@@ -18,6 +18,16 @@ LOCAL_HOSTS = ("localhost", "127.0.0.1")
 CRYPTPROTECT_UI_FORBIDDEN = 0x1
 
 
+def log_line(name, **fields):
+    """A log line, `event=<name> key=value ...`; empty values are left out."""
+    words = [f"event={name}"]
+    for key, value in fields.items():
+        text = str(value)
+        if text:
+            words.append(f"{key}={text!r}" if " " in text else f"{key}={text}")
+    return " ".join(words)
+
+
 @dataclass(frozen=True)
 class Settings:
     api_url: str

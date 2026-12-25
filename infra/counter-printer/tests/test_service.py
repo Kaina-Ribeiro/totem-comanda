@@ -4,6 +4,7 @@ from unittest import mock
 
 import escpos
 import service
+import spooler
 from api_client import ApiError, AuthRefused, Environment, NotFound, Ticket
 from settings import Settings
 
@@ -332,6 +333,125 @@ class CloseTest(ServiceTestCase):
             closing.start()
             closing.join(5)
         self.assertFalse(closing.is_alive())
+
+
+class OrphanJobTest(ServiceTestCase):
+    """A job of ours left queued on a printer that nothing is sent to any more."""
+
+    def orphan_on(self, printer, job=9):
+        self.spool.queued = {job: None}
+        self.spool.owners = {job: printer}
+
+    def test_it_is_removed_after_the_environment_moved_to_another_printer(self):
+        made = self.service({"COZINHA": "BT-A"})
+        self.orphan_on("BT-A")
+        made.choose_printer("COZINHA", "BT-B")
+        made.worker("BT-A").step()
+        self.assertEqual((self.spool.cancelled, self.spool.queued), ([9], {}))
+        self.assertEqual(self.spool.jobs, [])
+
+    def test_it_is_removed_after_printing_was_switched_off(self):
+        self.api.environment_list = (Environment("COZINHA", "Cozinha", 32, False),)
+        made = self.service({"COZINHA": "BT-A"})
+        self.orphan_on("BT-A")
+        made.worker("BT-A").step()
+        self.assertEqual((self.spool.cancelled, self.api.next_calls), ([9], []))
+
+    def test_a_job_of_another_printer_is_left_alone(self):
+        made = self.service({"COZINHA": "BT-A"})
+        self.orphan_on("BT-B")
+        made.worker("BT-A").step()
+        self.assertEqual((self.spool.cancelled, self.spool.queued), ([], {9: None}))
+
+    def test_an_empty_queue_logs_nothing_and_adds_no_wait(self):
+        self.api.environment_list = (Environment("COZINHA", "Cozinha", 32, False),)
+        made = self.service({"COZINHA": "BT-A"})
+        self.log.lines.clear()
+        waits = [made.worker("BT-A").step() for _ in range(3)]
+        self.assertEqual(waits, [service.POLL_SECONDS] * 3)
+        self.assertEqual(self.log.lines, [])
+
+    def test_a_job_that_stays_is_one_log_line_and_the_error_goes_when_it_goes(self):
+        self.api.waiting = {"COZINHA": [FOOD]}
+        made = self.service({"COZINHA": "BT-A"})
+        self.orphan_on("BT-A")
+        self.spool.cancel_removes = False
+        with mock.patch.object(spooler, "CANCEL_TIMEOUT_SECONDS", 0):
+            waits = [made.worker("BT-A").step() for _ in range(3)]
+        self.assertEqual(waits, [service.FAILED_JOB_WAIT_SECONDS] * 3)
+        self.assertEqual(self.api.next_calls, [])
+        self.assertEqual(
+            self.lines_with("event=print "),
+            [
+                "event=print outcome=failure printer=BT-A reason=job_stuck"
+                " detail='after previous_job_waiting'"
+            ],
+        )
+        self.assertEqual(
+            self.states(made)["COZINHA"], "Erro: há uma impressão parada na fila do Windows"
+        )
+        self.spool.queued = {}
+        self.api.waiting = {}
+        made.worker("BT-A").step()
+        self.assertEqual(self.states(made)["COZINHA"], "Pronta")
+
+    def test_a_queue_that_cannot_be_listed_is_tried_again_on_the_next_pass(self):
+        self.api.waiting = {"COZINHA": [FOOD]}
+        made = self.service({"COZINHA": "BT-A"})
+        listing = self.spool.pending
+
+        def broken_once(printer):
+            self.spool.pending = listing
+            raise windows_failure(1722)
+
+        self.spool.pending = broken_once
+        self.assertEqual(made.worker("BT-A").step(), service.FAILED_JOB_WAIT_SECONDS)
+        self.assertEqual(
+            self.lines_with("event=print "),
+            [
+                "event=print outcome=failure printer=BT-A reason=spooler_error"
+                " detail='OSError winerror=1722'"
+            ],
+        )
+        made.worker("BT-A").step()
+        self.assertEqual(self.spool.jobs, [("BT-A", paper(FOOD))])
+
+    def test_a_test_page_is_still_answered_when_the_queue_cannot_be_cleared(self):
+        made = self.service({"COZINHA": "BT-A"})
+        self.orphan_on("BT-A")
+        self.spool.cancel_removes = False
+        made.request_test("COZINHA")
+        with mock.patch.object(spooler, "CANCEL_TIMEOUT_SECONDS", 0):
+            made.worker("BT-A").step()
+        self.assertTrue(made.worker("BT-A").test_requests.empty())
+
+    def test_at_start_it_is_removed_from_a_printer_nothing_is_mapped_to(self):
+        self.orphan_on("BT-B")
+        made = self.service({"COZINHA": "BT-A"}, stop=threading.Event())
+        self.addCleanup(made.close)
+        made.start()
+        self.assertTrue(wait_until(lambda: self.api.next_calls))
+        self.assertEqual((self.spool.cancelled, self.spool.queued), ([9], {}))
+        self.assertTrue(
+            self.lines_with("event=print outcome=failure printer=BT-B reason=previous_job_waiting")
+        )
+
+    def test_at_start_a_printer_that_fails_does_not_keep_the_others_or_the_program_back(self):
+        self.orphan_on("BT-B")
+        listing = self.spool.pending
+
+        def broken_for_one(printer):
+            if printer == "Office":
+                raise windows_failure(5)
+            return listing(printer)
+
+        self.spool.ports = {"Office": "PORTPROMPT:", **self.spool.ports}
+        self.spool.pending = broken_for_one
+        made = self.service({"COZINHA": "BT-A"}, stop=threading.Event())
+        self.addCleanup(made.close)
+        made.start()
+        self.assertTrue(wait_until(lambda: self.api.next_calls))
+        self.assertEqual(self.spool.cancelled, [9])
 
 
 class TestPageTest(ServiceTestCase):

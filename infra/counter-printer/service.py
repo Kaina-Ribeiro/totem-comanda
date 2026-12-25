@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 import escpos
 import spooler
 from api_client import ApiError, AuthRefused, NotFound
-from settings import LOGGER
+from settings import LOGGER, log_line
 
 POLL_SECONDS = 3
 TICK_SECONDS = 3
@@ -63,12 +63,7 @@ class EventLog:
         self.last = {}
 
     def event(self, name, level=logging.INFO, **fields):
-        words = [f"event={name}"]
-        for key, value in fields.items():
-            text = str(value)
-            if text:
-                words.append(f"{key}={text!r}" if " " in text else f"{key}={text}")
-        self.logger.log(level, " ".join(words))
+        self.logger.log(level, log_line(name, **fields))
 
     def change(self, channel, name, level=logging.INFO, **fields):
         """Logs only when this channel's state differs from the one logged last."""
@@ -135,7 +130,7 @@ class Status:
             environment=environment,
         )
 
-    def printed(self, printer):
+    def recovered(self, printer):
         self.failures.pop(printer, None)
         self.log.forget(("print", printer))
 
@@ -183,6 +178,7 @@ class PrinterWorker:
         self.log = service.log
         self.test_requests = queue.SimpleQueue()
         self.wake = threading.Event()
+        self.queue_failed = False  # the last look at the queue reported a failure
 
     def request_test(self, environment):
         self.test_requests.put(environment)
@@ -195,7 +191,10 @@ class PrinterWorker:
 
     def step(self):
         """One pass over the environments of this printer. Returns the seconds to wait."""
+        queue_clear = self.clear_leftovers()
         self.print_test_pages()
+        if not queue_clear:
+            return FAILED_JOB_WAIT_SECONDS
         wait = POLL_SECONDS
         for environment in self.service.environments_to_print(self.printer):
             if self.service.stop.is_set():
@@ -205,6 +204,20 @@ class PrinterWorker:
             except PrinterDown:
                 return max(wait, FAILED_JOB_WAIT_SECONDS)
         return wait
+
+    def clear_leftovers(self):
+        """A job left queued here would print by itself later, also when nothing is sent to
+        this printer any more. False when there was one, or the queue cannot be read."""
+        try:
+            spooler.clear_leftovers(self.service.spool, self.printer)
+        except spooler.PrintError as failure:
+            self.status.print_failed(self.printer, failure)
+            self.queue_failed = True
+            return False
+        if self.queue_failed:
+            self.queue_failed = False
+            self.status.recovered(self.printer)
+        return True
 
     def print_test_pages(self):
         while not self.test_requests.empty():
@@ -270,7 +283,7 @@ class PrinterWorker:
         except spooler.PrintError as failure:
             self.status.print_failed(self.printer, failure, **context)
             return False
-        self.status.printed(self.printer)
+        self.status.recovered(self.printer)
         return True
 
     def confirm(self, environment, ticket):
@@ -327,8 +340,29 @@ class Service:
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self):
+        # Before the first tick creates any printer thread: nothing else touches a queue yet.
+        self.guarded("restart", self.clear_unmapped_queues)
         while not self.stop.is_set():
             self.stop.wait(self.guarded("service", self.tick))
+
+    def clear_unmapped_queues(self):
+        """Once at start: a job left by the last run may sit on a printer that nothing is mapped
+        to any more, which gets no thread to clear it."""
+        mapped = set(self.settings.printers.values())
+        for printer in self.spool.printers():
+            if printer in mapped:
+                continue
+            try:
+                spooler.clear_leftovers(self.spool, printer)
+            except spooler.PrintError as failure:
+                self.log.event(
+                    "print",
+                    logging.ERROR,
+                    outcome="failure",
+                    printer=printer,
+                    reason=failure.reason,
+                    detail=failure.detail,
+                )
 
     def close(self):
         """Stops the loops, waiting a while for a job in flight to be followed and confirmed."""

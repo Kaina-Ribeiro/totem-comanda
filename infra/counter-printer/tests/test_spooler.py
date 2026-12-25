@@ -100,7 +100,12 @@ class SendTest(unittest.TestCase):
 
         self.spool.state = broken_state
         self.spool.cancel = broken_cancel
-        self.assertEqual(self.fails("spooler_error").detail, "PermissionError")
+        with self.assertLogs("comanda_impressao", "WARNING") as logs:
+            self.assertEqual(self.fails("spooler_error").detail, "PermissionError")
+        self.assertEqual(
+            [record.getMessage() for record in logs.records],
+            ["event=cancel outcome=failure printer=BT58 reason=ConnectionError"],
+        )
 
     def test_nothing_is_sent_to_a_usb_printer_that_is_off_or_unplugged(self):
         self.spool.absent = {"USB001"}

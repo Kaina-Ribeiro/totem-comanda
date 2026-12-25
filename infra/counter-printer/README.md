@@ -109,7 +109,13 @@ reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v ComandaImpressa
 | Erro: a impressora não respondeu | The job did not leave the queue in 15 s; it was cancelled |
 | Erro: o Windows recusou a impressão / falha no serviço de impressão | See the log |
 
-An error stays until a ticket or a test page prints on that printer. The top line says
+An error stays until a ticket or a test page prints on that printer; an error about the printer's
+queue goes away once the queue is clear.
+
+Each printer's queue is cleared of jobs left behind by the program before anything is sent, also
+after an environment moved to another printer or had printing turned off, and once at start for
+the printers nothing is mapped to. That
+last check runs only once: a job it cannot delete is only logged, so empty that queue in Windows. The top line says
 "Conectado", "Sem conexão", "Credenciais recusadas" or "Aparelho desativado".
 
 **No paper and an open cover are not detected.** Tested on the BT58: the job leaves the queue as
@@ -126,7 +132,8 @@ with order number, environment id and printer; never the secret or what a ticket
 | Did something fail? | `outcome=failure` |
 | Why? | the same line: `event=print ... reason=printer_off`, `event=api ... step=next reason=unreachable detail=...`, `event=program ... reason=<error> at=<function>:<line>`; a Windows failure adds `winerror=<code>` |
 
-An environment deleted in the back office shows once as `event=environment outcome=gone`.
+An environment deleted in the back office shows once as `event=environment outcome=gone`. A job
+that could not be deleted shows as `event=cancel outcome=failure`.
 
 ```powershell
 Select-String -Path $env:LOCALAPPDATA\ComandaImpressao\program.log -Pattern "outcome=failure"
