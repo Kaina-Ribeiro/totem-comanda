@@ -436,6 +436,20 @@ class OrphanJobTest(ServiceTestCase):
             self.lines_with("event=print outcome=failure printer=BT-B reason=previous_job_waiting")
         )
 
+    def test_at_start_a_printer_mapped_while_the_sweep_runs_is_left_to_its_own_thread(self):
+        made = self.service({})
+        self.orphan_on("BT-B")
+        listing = self.spool.pending
+
+        def mapped_meanwhile(printer):
+            if printer == "BT-A":
+                made.choose_printer("COZINHA", "BT-B")
+            return listing(printer)
+
+        self.spool.pending = mapped_meanwhile
+        made.clear_unmapped_queues()
+        self.assertEqual((self.spool.cancelled, self.spool.queued), ([], {9: None}))
+
     def test_at_start_a_printer_that_fails_does_not_keep_the_others_or_the_program_back(self):
         self.orphan_on("BT-B")
         listing = self.spool.pending

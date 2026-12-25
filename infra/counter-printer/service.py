@@ -340,7 +340,7 @@ class Service:
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self):
-        # Before the first tick creates any printer thread: nothing else touches a queue yet.
+        # Before the first tick, so no mapped printer's thread has started yet.
         self.guarded("restart", self.clear_unmapped_queues)
         while not self.stop.is_set():
             self.stop.wait(self.guarded("service", self.tick))
@@ -348,9 +348,10 @@ class Service:
     def clear_unmapped_queues(self):
         """Once at start: a job left by the last run may sit on a printer that nothing is mapped
         to any more, which gets no thread to clear it."""
-        mapped = set(self.settings.printers.values())
         for printer in self.spool.printers():
-            if printer in mapped:
+            # Read at each printer's turn: one mapped while the sweep runs has its own thread, and
+            # the sweep must not delete the job that thread is sending.
+            if printer in self.settings.printers.values():
                 continue
             try:
                 spooler.clear_leftovers(self.spool, printer)
