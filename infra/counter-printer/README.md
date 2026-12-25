@@ -110,13 +110,13 @@ reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v ComandaImpressa
 | Erro: o Windows recusou a impressão / falha no serviço de impressão | See the log |
 
 An error stays until a ticket or a test page prints on that printer; an error about the printer's
-queue goes away once the queue is clear.
+queue goes away once the queue is clear. The top line says "Conectado", "Sem conexão",
+"Credenciais recusadas" or "Aparelho desativado".
 
 Each printer's queue is cleared of jobs left behind by the program before anything is sent, also
 after an environment moved to another printer or had printing turned off, and once at start for
-the printers nothing is mapped to. That
-last check runs only once: a job it cannot delete is only logged, so empty that queue in Windows. The top line says
-"Conectado", "Sem conexão", "Credenciais recusadas" or "Aparelho desativado".
+the printers nothing is mapped to. That last check runs only once: a job it cannot delete is only
+logged, so empty that queue in Windows.
 
 **No paper and an open cover are not detected.** Tested on the BT58: the job leaves the queue as
 if printed, so the ticket counts as printed and is lost. Reprint it from the waiter app.
