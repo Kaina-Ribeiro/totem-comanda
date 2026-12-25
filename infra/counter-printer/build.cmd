@@ -11,7 +11,7 @@ exit /b %RESULT%
 :build
 py -3.13 -m venv .venv || exit /b 1
 .venv\Scripts\python -m pip install pyinstaller==6.22.3 || exit /b 1
-.venv\Scripts\pyinstaller --noconfirm --clean --onefile --noconsole --name ComandaImpressao comanda_impressao.py || exit /b 1
+.venv\Scripts\pyinstaller --noconfirm --clean --onefile --noconsole --icon icon.ico --add-data "icon.ico;." --name ComandaImpressao comanda_impressao.py || exit /b 1
 echo.
 echo Built %CD%\dist\ComandaImpressao.exe
 exit /b 0

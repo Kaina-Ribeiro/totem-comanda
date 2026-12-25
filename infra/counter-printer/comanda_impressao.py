@@ -128,6 +128,28 @@ def logged(step, root):
         raise
 
 
+def icon_path():
+    """Path to the bundled icon.ico (PyInstaller extraction dir when frozen)."""
+    base = Path(getattr(sys, "_MEIPASS", None) or Path(__file__).resolve().parent)
+    return base / "icon.ico"
+
+
+def apply_window_icon(root, path=None):
+    """Apply the Comanda window icon, logging instead of failing if unavailable."""
+    target = Path(path) if path is not None else icon_path()
+    logger = logging.getLogger(settings.LOGGER)
+    if not target.is_file():
+        logger.warning("event=window_icon outcome=skipped reason=missing")
+        return False
+    try:
+        root.iconbitmap(default=str(target))
+    except Exception as exc:
+        logger.warning("event=window_icon outcome=failure reason=%s", type(exc).__name__)
+        return False
+    logger.info("event=window_icon outcome=applied")
+    return True
+
+
 def main():
     import tkinter
     from tkinter import messagebox
@@ -139,6 +161,7 @@ def main():
         messagebox.showinfo(TITLE, "O programa já está aberto.")
         return 0
     configure_logging(data_folder("LOCALAPPDATA") / "program.log")
+    apply_window_icon(root)
     # A window callback that fails would otherwise say so only on a console that is not there.
     root.report_callback_exception = lambda kind, error, trace: log_crash(error)
     logged(run, root)

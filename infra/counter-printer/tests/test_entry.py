@@ -1,7 +1,9 @@
 import logging
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import comanda_impressao
 from api_client import ApiError, AuthRefused
@@ -88,6 +90,58 @@ class LoggingTest(unittest.TestCase):
         self.assertRegex(path.read_text(encoding="utf-8"), r"INFO event=program outcome=started\n$")
         self.assertGreater(handler.maxBytes, 0)
         self.assertGreater(handler.backupCount, 0)
+
+
+class WindowIconTest(unittest.TestCase):
+    def test_icon_path_uses_module_dir_when_not_frozen_and_file_exists(self):
+        with mock.patch.object(sys, "_MEIPASS", None, create=True):
+            path = comanda_impressao.icon_path()
+        self.assertEqual(path, Path(comanda_impressao.__file__).resolve().parent / "icon.ico")
+        self.assertTrue(path.is_file())
+
+    def test_icon_path_uses_meipass_when_frozen(self):
+        with mock.patch.object(sys, "_MEIPASS", "/tmp/frozen-bundle", create=True):
+            self.assertEqual(comanda_impressao.icon_path(), Path("/tmp/frozen-bundle/icon.ico"))
+
+    def test_apply_window_icon_sets_bitmap_and_logs_applied(self):
+        log = LogLines(self)
+        root = mock.Mock()
+        path = Path(comanda_impressao.__file__).resolve().parent / "icon.ico"
+
+        applied = comanda_impressao.apply_window_icon(root, path)
+
+        self.assertTrue(applied)
+        root.iconbitmap.assert_called_once_with(default=str(path))
+        self.assertEqual(log.lines, ["event=window_icon outcome=applied"])
+
+    def test_apply_window_icon_skips_when_file_is_missing(self):
+        log = LogLines(self)
+        root = mock.Mock()
+        missing = Path(comanda_impressao.__file__).resolve().parent / "does-not-exist.ico"
+
+        applied = comanda_impressao.apply_window_icon(root, missing)
+
+        self.assertFalse(applied)
+        root.iconbitmap.assert_not_called()
+        self.assertEqual(log.lines, ["event=window_icon outcome=skipped reason=missing"])
+
+    def test_apply_window_icon_logs_failure_type_when_tk_rejects_icon(self):
+        log = LogLines(self)
+        root = mock.Mock()
+        root.iconbitmap.side_effect = RuntimeError("bitmap not supported")
+        path = Path(comanda_impressao.__file__).resolve().parent / "icon.ico"
+
+        applied = comanda_impressao.apply_window_icon(root, path)
+
+        self.assertFalse(applied)
+        self.assertEqual(log.lines, ["event=window_icon outcome=failure reason=RuntimeError"])
+
+    def test_build_cmd_embeds_and_bundles_icon(self):
+        script = (Path(comanda_impressao.__file__).resolve().parent / "build.cmd").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("--icon icon.ico", script)
+        self.assertIn('--add-data "icon.ico;."', script)
 
 
 if __name__ == "__main__":
