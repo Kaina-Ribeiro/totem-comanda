@@ -1,7 +1,9 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import settings
 
@@ -38,6 +40,24 @@ class SettingsFileTest(unittest.TestCase):
     def test_what_was_saved_comes_back(self):
         settings.save(self.path, self.saved, self.protector)
         self.assertEqual(self.load(), self.saved)
+
+    def test_the_whole_draft_is_on_disk_before_it_replaces_the_file(self):
+        steps = []
+        fsync, replace = os.fsync, os.replace
+
+        def recorded_fsync(descriptor):
+            steps.append(("fsync", os.fstat(descriptor).st_size))
+            fsync(descriptor)
+
+        def recorded_replace(source, target):
+            steps.append(("replace", os.path.getsize(source)))
+            replace(source, target)
+
+        with mock.patch.object(os, "fsync", recorded_fsync):
+            with mock.patch.object(os, "replace", recorded_replace):
+                settings.save(self.path, self.saved, self.protector)
+        size = self.path.stat().st_size
+        self.assertEqual(steps, [("fsync", size), ("replace", size)])
 
     def test_the_file_never_holds_the_plain_secret(self):
         settings.save(self.path, self.saved, self.protector)

@@ -49,7 +49,10 @@ def save(path, settings, protector):
     path.parent.mkdir(parents=True, exist_ok=True)
     # Written aside and renamed, so a power cut never leaves half a file.
     draft = path.with_suffix(".tmp")
-    draft.write_text(json.dumps(content, indent=2), encoding="utf-8")
+    with draft.open("w", encoding="utf-8") as file:
+        file.write(json.dumps(content, indent=2))
+        file.flush()
+        os.fsync(file.fileno())
     os.replace(draft, path)
 
 
