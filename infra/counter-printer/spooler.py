@@ -53,6 +53,17 @@ class PrintError(Exception):
         self.detail = detail
 
 
+def windows_code(exc):
+    """The Windows error code of a failure, "" when it has none."""
+    return getattr(exc, "winerror", None) or ""
+
+
+def describe(exc):
+    """A failure as its type and Windows code, never its message."""
+    code = windows_code(exc)
+    return f"{type(exc).__name__} winerror={code}" if code else type(exc).__name__
+
+
 def send(spool, printer, data, clock=time.monotonic, sleep=time.sleep, drop_leftovers=True):
     """Prints one job and returns once it counts as printed; raises PrintError otherwise.
 
@@ -71,7 +82,7 @@ def send(spool, printer, data, clock=time.monotonic, sleep=time.sleep, drop_left
             raise
         require_device(spool, port)
     except OSError as exc:
-        raise PrintError(SPOOLER_ERROR, type(exc).__name__) from None
+        raise PrintError(SPOOLER_ERROR, describe(exc)) from None
 
 
 def require_no_leftover(spool, printer, delete):

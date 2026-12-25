@@ -156,6 +156,13 @@ class LogLines(logging.Handler):
         self.lines.append(record.getMessage())
 
 
+def windows_failure(code, kind=OSError):
+    """An OSError as Windows raises it, with its error code."""
+    error = kind("message that must stay out")
+    error.winerror = code
+    return error
+
+
 def wait_until(condition, timeout=5):
     deadline = time.monotonic() + timeout
     while not condition():

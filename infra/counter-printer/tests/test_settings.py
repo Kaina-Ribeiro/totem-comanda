@@ -5,6 +5,8 @@ from pathlib import Path
 
 import settings
 
+from .support import windows_failure
+
 SECRET = "not-a-real-secret"
 
 
@@ -67,6 +69,21 @@ class SettingsFileTest(unittest.TestCase):
                     self.assertIsNone(self.load())
                 self.assertIn("event=settings outcome=unreadable", logs.output[0])
                 self.assertNotIn(good["secret"], logs.output[0])
+
+
+    def test_a_secret_windows_cannot_open_is_logged_with_its_error_code(self):
+        settings.save(self.path, self.saved, self.protector)
+
+        def refused(data):
+            raise windows_failure(13)
+
+        self.protector.unprotect = refused
+        with self.assertLogs("comanda_impressao", "WARNING") as logs:
+            self.assertIsNone(self.load())
+        self.assertEqual(
+            logs.records[0].getMessage(),
+            "event=settings outcome=unreadable reason=OSError winerror=13",
+        )
 
 
 class ApiUrlTest(unittest.TestCase):

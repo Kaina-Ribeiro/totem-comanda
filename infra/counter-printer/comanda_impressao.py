@@ -110,6 +110,7 @@ def run(root):
     logger.info("event=program outcome=started")
     window.Window(root, service)
     root.mainloop()
+    # The window is already gone, so waiting for a job in flight does not look like a freeze.
     service.close()
     logger.info("event=program outcome=stopped")
 

@@ -2,7 +2,7 @@ import unittest
 
 import spooler
 
-from .support import Clock, FakeSpool
+from .support import Clock, FakeSpool, windows_failure
 
 DATA = b"ticket bytes"
 
@@ -121,6 +121,13 @@ class SendTest(unittest.TestCase):
         self.spool.start = broken
         error = self.fails("spooler_error")
         self.assertEqual(error.detail, "PermissionError")
+
+    def test_the_windows_error_code_is_kept(self):
+        def broken(printer):
+            raise windows_failure(1722)
+
+        self.spool.port_of = broken
+        self.assertEqual(self.fails("spooler_error").detail, "OSError winerror=1722")
 
 
 if __name__ == "__main__":

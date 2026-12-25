@@ -1,12 +1,21 @@
 import threading
 import unittest
+from unittest import mock
 
 import escpos
 import service
 from api_client import ApiError, AuthRefused, Environment, NotFound, Ticket
 from settings import Settings
 
-from .support import Clock, FakeApi, FakeSpool, FakeStop, LogLines, wait_until
+from .support import (
+    Clock,
+    FakeApi,
+    FakeSpool,
+    FakeStop,
+    LogLines,
+    wait_until,
+    windows_failure,
+)
 
 SECRET = "not-a-real-secret"
 COZINHA = Environment("COZINHA", "Cozinha", 32, True)
@@ -245,6 +254,86 @@ class ChangedPrinterTest(ServiceTestCase):
         self.assertEqual(self.api.next_calls, ["COZINHA"])
 
 
+class BackOffTest(ServiceTestCase):
+    """Only a printer that takes no ticket ends the pass: its environments share it."""
+
+    def both_on_bt_a(self):
+        self.api.waiting = {"COZINHA": [FOOD], "BAR": [DRINK]}
+        return self.service({"COZINHA": "BT-A", "BAR": "BT-A"}).worker("BT-A")
+
+    def test_an_api_failure_on_one_environment_does_not_stop_the_next(self):
+        worker = self.both_on_bt_a()
+        self.api.fail("next_ticket", ApiError("http_500"))
+        self.assertEqual(worker.step(), service.API_RETRY_SECONDS)
+        self.assertEqual(self.spool.jobs, [("BT-A", paper(DRINK))])
+
+    def test_a_confirm_that_fails_does_not_stop_the_next_environment(self):
+        worker = self.both_on_bt_a()
+        self.api.fail("confirm", AuthRefused("unauthorized"))
+        self.assertEqual(worker.step(), service.AUTH_RETRY_SECONDS)
+        self.assertEqual(len(self.spool.jobs), 2)
+
+    def test_the_longest_back_off_wins_when_the_printer_fails_after_the_api(self):
+        worker = self.both_on_bt_a()
+        self.api.fail("next_ticket", AuthRefused("unauthorized"))
+        self.spool.absent = {"USB001"}
+        self.assertEqual(worker.step(), service.AUTH_RETRY_SECONDS)
+
+    def test_an_environment_that_is_gone_is_logged_once(self):
+        made = self.service({"COZINHA": "BT-A"})
+        self.api.fail("next_ticket", *[NotFound("environment_gone")] * 2)
+        made.worker("BT-A").step()
+        made.worker("BT-A").step()
+        self.assertEqual(
+            self.lines_with("environment=COZINHA"),
+            ["event=environment outcome=gone environment=COZINHA"],
+        )
+
+
+class CloseTest(ServiceTestCase):
+    def test_the_pass_stops_between_environments(self):
+        self.api.waiting = {"COZINHA": [FOOD], "BAR": [DRINK]}
+        stop = threading.Event()
+        made = self.service({"COZINHA": "BT-A", "BAR": "BT-A"}, stop=stop)
+        made.tick()
+        self.spool.on_start = lambda printer: stop.set()
+        made.worker("BT-A").step()
+        self.assertEqual(self.api.next_calls, ["COZINHA"])
+        self.assertEqual(self.api.confirm_calls, ["t-1"])
+
+    def held_in_a_job(self):
+        """A started service whose printer thread is inside a job. Returns it and the release."""
+        self.api.waiting = {"COZINHA": [FOOD]}
+        started, release = threading.Event(), threading.Event()
+        self.spool.on_start = lambda printer: (started.set(), release.wait(10))
+        made = self.service({"COZINHA": "BT-A"}, stop=threading.Event())
+        self.addCleanup(made.close)
+        self.addCleanup(release.set)
+        made.start()
+        self.assertTrue(started.wait(5))
+        return made, release
+
+    def test_close_waits_for_the_job_in_flight_to_be_confirmed(self):
+        made, release = self.held_in_a_job()
+        closing = threading.Thread(target=made.close, daemon=True)
+        closing.start()
+        closing.join(0.2)
+        self.assertTrue(closing.is_alive())
+        release.set()
+        closing.join(5)
+        self.assertFalse(closing.is_alive())
+        self.assertEqual(self.api.confirm_calls, ["t-1"])
+
+    def test_close_gives_up_on_a_printer_that_hangs(self):
+        self.assertEqual(service.CLOSE_TIMEOUT_SECONDS, 25)
+        made, _ = self.held_in_a_job()
+        with mock.patch.object(service, "CLOSE_TIMEOUT_SECONDS", 0.1):
+            closing = threading.Thread(target=made.close, daemon=True)
+            closing.start()
+            closing.join(5)
+        self.assertFalse(closing.is_alive())
+
+
 class TestPageTest(ServiceTestCase):
     def test_it_prints_with_printing_off(self):
         self.api.environment_list = (Environment("BAR", "Bar", 32, False),)
@@ -315,12 +404,15 @@ class WindowStateTest(ServiceTestCase):
         made = self.service()
 
         def broken():
-            raise PermissionError("spooler stopped")
+            raise windows_failure(1722)
 
         self.spool.printers = broken
         made.tick()
         self.assertEqual(made.snapshot().printers, ("BT-A", "BT-B"))
-        self.assertTrue(self.lines_with("event=printers outcome=failure reason=PermissionError"))
+        self.assertEqual(
+            self.lines_with("event=printers"),
+            ["event=printers outcome=failure reason=OSError winerror=1722"],
+        )
 
 
 class LogTest(ServiceTestCase):
@@ -376,6 +468,19 @@ class LogTest(ServiceTestCase):
             ],
         )
         self.assertEqual(len(self.lines_with("event=api")), 2)
+
+    def test_a_crash_that_comes_back_after_a_good_pass_is_logged_again(self):
+        def broken():
+            raise windows_failure(6)
+
+        made = self.service()
+        made.guarded("loop", broken)
+        made.guarded("loop", broken)
+        self.assertEqual(made.guarded("loop", lambda: 3), 3)
+        made.guarded("loop", broken)
+        lines = self.lines_with("event=program outcome=failure")
+        self.assertEqual(len(lines), 2)
+        self.assertRegex(lines[0], r"reason=OSError at=broken:\d+ winerror=6$")
 
     def test_an_unexpected_error_is_logged_once_without_its_message_and_the_loop_goes_on(self):
         def broken():

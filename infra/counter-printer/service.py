@@ -30,6 +30,7 @@ AUTH_RETRY_SECONDS = 60
 ERROR_WAIT_SECONDS = 5
 CONFIRM_ATTEMPTS = 3
 CONFIRM_PAUSE_SECONDS = 1
+CLOSE_TIMEOUT_SECONDS = 25  # a job's 15 s, the 5 s to cancel it and a few for the confirm
 REMEMBERED_TICKETS = 200
 
 CONNECTING = "Conectando"
@@ -83,7 +84,12 @@ class EventLog:
 def crash_fields(exc):
     """What broke and where, never the message: it could quote a setting or a ticket."""
     site = traceback.extract_tb(exc.__traceback__)[-1]
-    return {"outcome": "failure", "reason": type(exc).__name__, "at": f"{site.name}:{site.lineno}"}
+    return {
+        "outcome": "failure",
+        "reason": type(exc).__name__,
+        "at": f"{site.name}:{site.lineno}",
+        "winerror": spooler.windows_code(exc),
+    }
 
 
 class Status:
@@ -120,6 +126,15 @@ class Status:
         )
         return AUTH_RETRY_SECONDS if refused else API_RETRY_SECONDS
 
+    def environment_gone(self, environment):
+        self.log.change(
+            ("api", environment),
+            "environment",
+            logging.WARNING,
+            outcome="gone",
+            environment=environment,
+        )
+
     def printed(self, printer):
         self.failures.pop(printer, None)
         self.log.forget(("print", printer))
@@ -154,6 +169,10 @@ class Snapshot:
     rows: tuple
 
 
+class PrinterDown(Exception):
+    """The printer took no ticket, so every environment on it has to wait."""
+
+
 class PrinterWorker:
     """One printer's loop. Only this thread sends jobs to the printer."""
 
@@ -177,11 +196,15 @@ class PrinterWorker:
     def step(self):
         """One pass over the environments of this printer. Returns the seconds to wait."""
         self.print_test_pages()
+        wait = POLL_SECONDS
         for environment in self.service.environments_to_print(self.printer):
-            back_off = self.serve(environment)
-            if back_off:
-                return back_off
-        return POLL_SECONDS
+            if self.service.stop.is_set():
+                break
+            try:
+                wait = max(wait, self.serve(environment))
+            except PrinterDown:
+                return max(wait, FAILED_JOB_WAIT_SECONDS)
+        return wait
 
     def print_test_pages(self):
         while not self.test_requests.empty():
@@ -196,16 +219,15 @@ class PrinterWorker:
                 )
 
     def serve(self, environment):
-        """One ticket of one environment, from next to confirm. Returns the seconds to back off,
-        or None."""
+        """One ticket of one environment, from next to confirm. Returns the seconds to wait."""
         # After a change of printer, the old printer's thread may still be on this environment,
         # and two threads would print the same ticket.
         lock = self.service.environment_lock(environment.id)
         if not lock.acquire(blocking=False):
-            return None
+            return POLL_SECONDS
         try:
             if self.service.settings.printers.get(environment.id) != self.printer:
-                return None
+                return POLL_SECONDS
             return self.deliver(environment)
         finally:
             lock.release()
@@ -214,17 +236,18 @@ class PrinterWorker:
         try:
             ticket = self.service.api.next_ticket(environment.id)
         except NotFound:
+            self.status.environment_gone(environment.id)
             self.service.reload_environments()
-            return None
+            return POLL_SECONDS
         except ApiError as exc:
             return self.status.api_failed(exc, environment.id, step="next")
         if ticket is None:
             self.status.api_ok(environment.id)
-            return None
+            return POLL_SECONDS
         already_printed = ticket.id in self.service.printed
         if not already_printed and not self.print_ticket(environment, ticket):
             self.status.api_ok(environment.id)
-            return FAILED_JOB_WAIT_SECONDS
+            raise PrinterDown
         return self.confirm(environment, ticket)
 
     def print_ticket(self, environment, ticket):
@@ -270,7 +293,7 @@ class PrinterWorker:
                     order=ticket.order_number,
                     environment=environment.id,
                 )
-                return None
+                return POLL_SECONDS
         return self.status.api_failed(
             failure, environment.id, step="confirm", order=ticket.order_number
         )
@@ -295,6 +318,7 @@ class Service:
         self.workers = {}
         self.workers_lock = threading.Lock()
         self.environment_locks = {}
+        self.printer_threads = []
         self.running = False
         self.reload_at = 0
 
@@ -307,18 +331,25 @@ class Service:
             self.stop.wait(self.guarded("service", self.tick))
 
     def close(self):
+        """Stops the loops, waiting a while for a job in flight to be followed and confirmed."""
         self.stop.set()
         with self.workers_lock:
             for worker in self.workers.values():
                 worker.wake.set()
+            threads = list(self.printer_threads)
+        deadline = time.monotonic() + CLOSE_TIMEOUT_SECONDS
+        for thread in threads:
+            thread.join(max(0, deadline - time.monotonic()))
 
     def guarded(self, channel, step):
         """A loop must outlive any one bad step. Returns the seconds the step asks to wait."""
         try:
-            return step()
+            wait = step()
         except Exception as exc:
             self.log.change(channel, "program", logging.ERROR, **crash_fields(exc))
             return ERROR_WAIT_SECONDS
+        self.log.forget(channel)
+        return wait
 
     def tick(self):
         self.load_printers()
@@ -334,7 +365,12 @@ class Service:
             self.printers = tuple(self.spool.printers())
         except OSError as exc:
             self.log.change(
-                "printers", "printers", logging.ERROR, outcome="failure", reason=type(exc).__name__
+                "printers",
+                "printers",
+                logging.ERROR,
+                outcome="failure",
+                reason=type(exc).__name__,
+                winerror=spooler.windows_code(exc),
             )
         else:
             self.log.forget("printers")
@@ -372,7 +408,9 @@ class Service:
             if worker is None:
                 worker = self.workers[printer] = PrinterWorker(self, printer)
                 if self.running:
-                    threading.Thread(target=worker.run, daemon=True).start()
+                    thread = threading.Thread(target=worker.run, daemon=True)
+                    thread.start()
+                    self.printer_threads.append(thread)
             return worker
 
     def choose_printer(self, environment_id, printer):

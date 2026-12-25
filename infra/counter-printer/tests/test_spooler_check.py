@@ -3,7 +3,7 @@ import unittest
 import escpos
 import spooler_check
 
-from .support import FakeSpool
+from .support import FakeSpool, windows_failure
 
 
 class SpoolerCheckTest(unittest.TestCase):
@@ -47,6 +47,14 @@ class SpoolerCheckTest(unittest.TestCase):
         self.assertEqual(self.run_check("test", "BT58"), 1)
         self.assertRegex(self.lines[-1], r"^not confirmed: previous_job_waiting in \d+ ms$")
         self.assertEqual(self.spool.cancelled, [])
+
+    def test_a_failing_spooler_is_shown_with_its_windows_error_code(self):
+        def broken():
+            raise windows_failure(1722)
+
+        self.spool.printers = broken
+        self.assertEqual(self.run_check("list"), 1)
+        self.assertEqual(self.lines, ["failed: OSError winerror=1722"])
 
     def test_anything_else_shows_how_to_use_it(self):
         for argv in ((), ("test",), ("list", "x"), ("print", "BT58")):

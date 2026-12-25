@@ -60,8 +60,11 @@ def load(path, protector):
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as exc:
+        code = getattr(exc, "winerror", None)
         logging.getLogger(LOGGER).warning(
-            "event=settings outcome=unreadable reason=%s", type(exc).__name__
+            "event=settings outcome=unreadable reason=%s%s",
+            type(exc).__name__,
+            f" winerror={code}" if code else "",
         )
         return None
 

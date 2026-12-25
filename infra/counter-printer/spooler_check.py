@@ -47,9 +47,13 @@ def main(argv, spool=None, out=print):
         out(USAGE)
         return 2
     spool = spool or spooler.WindowsSpool()
-    if command == "list":
+    if command == "test":
+        return test_printer(spool, arguments[0], out)
+    try:
         return list_printers(spool, out)
-    return test_printer(spool, arguments[0], out)
+    except OSError as exc:
+        out(f"failed: {spooler.describe(exc)}")
+        return 1
 
 
 if __name__ == "__main__":
