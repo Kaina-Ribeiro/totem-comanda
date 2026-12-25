@@ -25,6 +25,7 @@ const KIND: Partial<Record<EntityType, string>> = {
  * does) and its name is known; otherwise the message as Go sent it.
  */
 function missing(problem: MenuProblem, nameOf: NameOf): string {
+  if (problem.field === "environmentIds") return "marca um ambiente que não existe mais. Recarregue a página.";
   const target = /^([A-Z_]+) (\S+)/.exec(problem.message);
   const name = target && nameOf(target[1], target[2]);
   return name ? `liga a “${name}”, que não existe mais.` : `liga a algo que não existe mais (${problem.message}).`;

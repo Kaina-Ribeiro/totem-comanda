@@ -8,14 +8,17 @@ import { createContext, type ReactNode, useContext } from "react";
  */
 export const FieldErrors = createContext<Record<string, string>>({});
 
-/** The last save's message for the field `name`, if it failed. For what `Field` cannot wrap, like a check list. */
-export function FieldError({ name }: { name?: string }) {
+/**
+ * The last save's message for the field `name`, if it failed; `message` says
+ * what it needs instead. For what `Field` cannot wrap, like a check list.
+ */
+export function FieldError({ name, id, message }: { name?: string; id?: string; message?: string }) {
   const errors = useContext(FieldErrors);
   const error = name ? errors[name] : undefined;
   if (!error) return null;
   return (
-    <span data-field-error className="text-xs font-bold text-danger">
-      {error}
+    <span id={id} data-field-error className="text-xs font-bold text-danger">
+      {message ?? error}
     </span>
   );
 }

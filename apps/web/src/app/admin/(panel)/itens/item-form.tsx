@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { useId } from "react";
 
 import { refreshAdmin } from "@/app/admin/(panel)/catalogue-actions";
 import {
@@ -77,9 +78,15 @@ async function saveItem(_: FormState, form: FormData): Promise<FormState> {
   return state;
 }
 
-/** None for an option in no category: it is never a line of its own, so no ticket carries it by itself. */
-const offeredEnvironments = (environments: Environment[], isOption: boolean, categories: string[]) =>
-  isOption && categories.length === 0 ? [] : environments;
+/**
+ * None for an option in no category whose choice is nothing but the default (or
+ * absent): it is never a line of its own. Any other environment it still lists
+ * keeps the card, or nobody could untick it and that environment could not be deleted.
+ */
+function offeredEnvironments(environments: Environment[], item: AdminItem, isOption: boolean, categories: string[]) {
+  const onlyDefault = (item.environmentIds ?? []).every((id) => environments.some((e) => e.id === id && e.isDefault));
+  return isOption && categories.length === 0 && onlyDefault ? [] : environments;
+}
 
 /**
  * The environments whose tickets carry this product (contract 2.6.0); without a
@@ -87,17 +94,25 @@ const offeredEnvironments = (environments: Environment[], isOption: boolean, cat
  * tells `readItem` it was shown.
  */
 function EnvironmentsCard({ environments, selected }: { environments: Environment[]; selected?: string[] | null }) {
+  const id = useId();
   if (!environments.length) return null;
   const ticked = selected ?? environments.filter((e) => e.isDefault).map((e) => e.id);
   return (
     <Card className="flex flex-col gap-4">
       <input type="hidden" name="environmentCard" value="on" />
       <div>
-        <h2 className="text-lg font-bold tracking-[-0.01em]">Ambientes</h2>
-        <p className="text-sm text-muted">Só a equipe vê: define em quais comandas o produto sai.</p>
+        <h2 id={`${id}title`} className="text-lg font-bold tracking-[-0.01em]">
+          Ambientes
+        </h2>
+        <p id={`${id}hint`} className="text-sm text-muted">
+          Só a equipe vê: define em quais comandas o produto sai.
+        </p>
       </div>
-      <CheckList name="environmentIds" choices={environments.map((e) => ({ value: e.id, label: e.name }))} selected={ticked} />
-      <FieldError name="environmentIds" />
+      <div role="group" aria-labelledby={`${id}title`} aria-describedby={`${id}hint ${id}error`}>
+        <CheckList name="environmentIds" choices={environments.map((e) => ({ value: e.id, label: e.name }))} selected={ticked} />
+      </div>
+      {/* The only refusal this list can get: none ticked. */}
+      <FieldError id={`${id}error`} name="environmentIds" message="Marque pelo menos um ambiente." />
     </Card>
   );
 }
@@ -242,7 +257,7 @@ export function ItemForm({ item, catalogue, takeOut = false }: { item: AdminItem
       </Card>
 
       <EnvironmentsCard
-        environments={offeredEnvironments(catalogue.environments, isOption, currentSections)}
+        environments={offeredEnvironments(catalogue.environments, item, isOption, currentSections)}
         selected={item.environmentIds}
       />
 

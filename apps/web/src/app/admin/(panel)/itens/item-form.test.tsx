@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Catalogue } from "@/lib/admin/catalogue";
@@ -9,6 +10,12 @@ import { ItemForm, NewItemForm } from "./item-form";
 
 vi.mock("@/app/admin/(panel)/catalogue-actions", () => ({ refreshAdmin: vi.fn(), saveLinks: vi.fn(), deleteEntity: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), useRouter: () => ({}), unstable_rethrow: vi.fn() }));
+vi.mock("@/lib/admin/photos", () => ({ shrinkPhotos: vi.fn(async () => null) }));
+// A submitted form runs the real save, which reads the catalogue first.
+vi.mock("@/lib/admin/catalogue", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/admin/catalogue")>()),
+  loadCatalogue: async () => catalogue(),
+}));
 
 const environments: Environment[] = [
   { id: "COZINHA", name: "Cozinha", paperColumns: 48, printTickets: false, isDefault: true },
@@ -78,12 +85,45 @@ describe("item forms: the Ambientes card (contract 2.6.0)", () => {
     expect(form.getAll("environmentIds")).toEqual(["BAR"]);
   });
 
-  it("has no card for an option in no category, and saving it keeps its environments", () => {
-    const form = posted(<ItemForm item={drink} catalogue={catalogue({ groups: asOption })} />);
+  it.each([
+    ["the default", ["COZINHA"]],
+    ["nothing", undefined],
+  ])("has no card for an option in no category that lists %s, and saving it keeps that", (_, environmentIds) => {
+    const option = { ...drink, environmentIds };
+
+    const form = posted(<ItemForm item={option} catalogue={catalogue({ groups: asOption })} />);
 
     expect(form.has("environmentCard")).toBe(false);
     expect(form.has("environmentIds")).toBe(false);
-    expect(readItem(form, drink).environmentIds).toEqual(["BAR"]);
+    expect(readItem(form, option).environmentIds).toEqual(environmentIds);
+  });
+
+  it("shows the card for an option in no category that still lists another environment, so it can be unticked", () => {
+    const form = posted(<ItemForm item={drink} catalogue={catalogue({ groups: asOption })} />);
+
+    expect(form.has("environmentCard")).toBe(true);
+    expect(form.getAll("environmentIds")).toEqual(["BAR"]);
+  });
+
+  it("names the check list and describes it with its hint", () => {
+    posted(<NewItemForm catalogue={catalogue()} />);
+
+    const group = screen.getByRole("group", { name: "Ambientes", description: /Só a equipe vê/ });
+
+    expect(within(group).getAllByRole("checkbox")).toHaveLength(2);
+  });
+
+  it("says next to the card what a refused save needs", async () => {
+    const user = userEvent.setup();
+    posted(<NewItemForm catalogue={catalogue()} />);
+    await user.type(screen.getByLabelText("Nome (PT)"), "Suco");
+    await user.type(screen.getByLabelText(/^Preço \(R\$\)/), "8");
+    await user.click(screen.getByLabelText("Cozinha"));
+
+    await user.click(screen.getByRole("button", { name: "Criar item" }));
+
+    await screen.findByText("Marque pelo menos um ambiente.");
+    expect(screen.getByRole("group", { name: "Ambientes", description: /Marque pelo menos um ambiente\./ })).toBeDefined();
   });
 
   it("has no card where environments are not served, and saving keeps them", () => {

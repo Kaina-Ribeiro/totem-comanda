@@ -113,3 +113,21 @@ describe("describeUses (a refused delete, COM-184)", () => {
     ]);
   });
 });
+
+describe("describeMenuErrors: environments (contract 2.6.0)", () => {
+  it("says in pt-BR that the item lists an environment that is gone", () => {
+    const lines = describeMenuErrors(
+      [
+        {
+          field: "environmentIds",
+          message: "environment BAR does not exist",
+          rule: "MISSING_LINK",
+          entity: { type: "ITEM", id: "suco" },
+        },
+      ],
+      () => "Suco",
+    );
+
+    expect(lines).toEqual(["Item “Suco”: marca um ambiente que não existe mais. Recarregue a página."]);
+  });
+});
