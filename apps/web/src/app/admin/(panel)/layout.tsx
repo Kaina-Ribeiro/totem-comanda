@@ -6,7 +6,7 @@ import { AdminNav } from "@/components/admin/nav";
 import { NavProgress } from "@/components/admin/nav-progress";
 import { load } from "@/lib/admin/form";
 import { ADMIN_LOGIN, asOwner, signOut } from "@/lib/admin/session";
-import { isServed } from "@/lib/core/served";
+import { type Feature, isServed } from "@/lib/core/served";
 import { kioskState } from "@/lib/admin/home";
 import { loadStoreStatus } from "@/lib/admin/store-status";
 import { coreApi } from "@/lib/core/client";
@@ -63,10 +63,16 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   );
 }
 
+/** The sections that exist only where the Core API serves their operations. */
+const GATED_SECTIONS: Array<[href: string, feature: Feature]> = [
+  ["/admin/mesas", "tables"],
+  ["/admin/ambientes", "environments"],
+];
+
 /** The menu, without the sections this environment's Core API does not serve (COM-177). */
 async function Nav() {
   await connection();
-  return <AdminNav hidden={isServed("tables") ? [] : ["/admin/mesas"]} />;
+  return <AdminNav hidden={GATED_SECTIONS.filter(([, feature]) => !isServed(feature)).map(([href]) => href)} />;
 }
 
 /** The store's name under the wordmark, as in A1. */
