@@ -5,7 +5,7 @@
 source of truth: the TypeScript types and the Java server interface are both generated from it, so
 neither side can drift without the build noticing.
 
-Version `2.5.0` · 68 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
+Version `2.6.0` · 74 operations · OpenAPI 3.0.3 · every path under `/v2`. Every data model follows
 `docs/v2-research/MODELS.md` (the "v2" models of `lib-pos-integration`): same schema names without
 the Java `I` prefix, same JSON field names and types.
 
@@ -35,7 +35,7 @@ one of those schemas changes both contracts.
 | Order id | `number` (the id) + `customerCheckNumber` (the short daily number on the success screen). |
 | Availability | `available` on/off, kept until changed. No "sold out today". |
 | Fiscal | No NFC-e and no CPF step in the pilot; the success screen shows the store's `invoiceNotice`. |
-| Phases | `x-phase` on each operation = the pilot plan phase that moved the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report, 6 waiter app support and the guest paper on the board's printer (after the pilot). |
+| Phases | `x-phase` on each operation = the pilot plan phase that moved the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report, 6 waiter app support, the guest paper on the board's printer, and environments and order tickets (after the pilot). |
 | Table orders | A kiosk order starts `PAID`; a table order, sent by a waiter, starts `PLACED`, with `tableNumber` and no `basketId`, and is paid when its check closes (in the waiter app). |
 
 ## Endpoints by area
@@ -44,8 +44,8 @@ one of those schemas changes both contracts.
 |:--|:--|:--|
 | Device | 4 | Auth, config (store, pace, terminal), heartbeat, status |
 | Kiosk | 15 | Active menu, language pack, journeys, totals, coupons, Mercado Pago payments (create, read, cancel, simulate), orders, the guest paper for the board's printer (next, confirm) |
-| Kitchen | 7 | Open or collected orders, stream (SSE), status forward and one step back, "Acabou", close the day, pace |
-| Back office | 42 | Login, store, media and images, devices, tables, menus and schedules, sections, items and availability, modifier groups, swap sells, badges, discount rules, owner cancel, pace, daily report |
+| Kitchen | 10 | Open or collected orders, stream (SSE), status forward and one step back, "Acabou", close the day, pace, environments and order tickets for the counter PC (next, confirm) |
+| Back office | 45 | Login, store, media and images, devices, tables, menus and schedules, sections, items and availability, modifier groups, swap sells, badges, environments, discount rules, owner cancel, pace, daily report |
 
 ## Reading the file
 
@@ -194,14 +194,32 @@ What the contract expects from the implementation:
     is a blank row, and there are no printer control codes. A paper it cannot build is logged and
     skipped, and never blocks the next one. Every amount is copied from the priced order.
   The program only turns rows into its printer's commands.
+- **Environments and order tickets** (2.6.0): the owner lists the places that get their own ticket
+  (`/v2/admin/environments`); a ticket print program on the counter PC signs in as a `KITCHEN`
+  device, reads them, and asks and confirms one environment's ticket at a time
+  (`GET /v2/kitchen/tickets/next`, `POST /v2/kitchen/tickets/{ticketId}/printed`). The web app
+  calls neither ticket operation. Behind it, the Core API:
+  - answers `COZINHA` (48 columns, printing off) even when none was saved, and never deletes it;
+    an environment an item lists cannot be deleted (`422 MENU_INVALID`);
+  - keeps each item's `environmentIds` (absent or `null` = `["COZINHA"]`), fills it on
+    back-office reads and never sends it on a guest or waiter menu;
+  - queues one ticket per environment with printing on and lines of the order, with the order
+    itself (kiosk, table and counter orders, never a replay). A sale never fails over this: when
+    the grouping cannot be done, every line goes on one `COZINHA` ticket;
+  - offers the oldest ticket of the environment until it is confirmed, so a paper is never lost:
+    only tickets of the current business day, of an environment with printing on and, unless it is
+    a reprint, of an order still open. A ticket it cannot build is logged, passed over and kept
+    waiting. The confirm is idempotent.
 - **Store pace**: one per store. PAUSED sets `atCapacityMode` on every kiosk until `pausedUntil`,
   then the Core API returns to NORMAL by itself and sends `store.pace_changed`. The wait time on the
   success screen is the owner's minutes for NORMAL or BUSY.
 
 The mock in `apps/web/mock/v2` is a working example of every operation (TypeScript, in memory):
 when the contract's words leave a doubt, it shows the behaviour the front end was built against.
-`apps/web/mock/smoke.ts` calls all 68 operations in order. The mock queues a guest paper for each new
-kiosk order and builds it on `GET /v2/receipts/next` (`apps/web/mock/v2/receipt.ts`).
+`apps/web/mock/smoke.ts` calls all 74 operations in order. The mock queues a guest paper for each new
+kiosk order and builds it on `GET /v2/receipts/next` (`apps/web/mock/v2/receipt.ts`). It also queues
+one ticket per environment with each order, with a simpler text than the Core API's
+(`apps/web/mock/v2/tickets.ts`).
 
 ## Checking the Core API against the contract
 

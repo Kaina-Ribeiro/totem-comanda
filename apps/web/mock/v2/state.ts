@@ -11,10 +11,12 @@ import {
   seedBadges,
   seedDiscountRules,
   seedEntities,
+  seedEnvironments,
   seedMenus,
   seedStore,
   type MockMenuV2,
 } from "./seed.ts";
+import type { TicketEntry } from "./tickets.ts";
 
 export type { MockMenuV2 };
 
@@ -59,6 +61,7 @@ function seed() {
     entities,
     menus: seedMenus(),
     badges: seedBadges(),
+    environments: seedEnvironments(),
     discountRules: seedDiscountRules(),
     baskets: new Map<string, Basket>(),
     payments: new Map<string, Session>(),
@@ -76,6 +79,8 @@ function seed() {
     openChecks: new Set<string>(),
     /** Guest papers for the board's print program, oldest first (receipt.ts). */
     receipts: [] as ReceiptEntry[],
+    /** Order tickets per environment, oldest first (tickets.ts). */
+    tickets: [] as TicketEntry[],
   };
 }
 

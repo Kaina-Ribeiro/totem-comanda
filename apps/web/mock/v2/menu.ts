@@ -3,7 +3,18 @@
 // catalogue validator behind `422 MENU_INVALID` (contract: MenuInvalid).
 
 import { activeMenu, nextOpening, type ScheduledMenu, type Weekday } from "../schedule.ts";
-import { isGroup, isItem, key, priceFor, toBrl, toCents, type Entity, type KioskOrderType, type S } from "./http.ts";
+import {
+  isGroup,
+  isItem,
+  key,
+  priceFor,
+  toBrl,
+  toCents,
+  type Entity,
+  type ItemEntity,
+  type KioskOrderType,
+  type S,
+} from "./http.ts";
 import { v2, type MockMenuV2 } from "./state.ts";
 
 type Hours = S["PosEntitySectionHours"];
@@ -65,7 +76,11 @@ const needsFrom = (product: Entity) =>
   });
 
 function resolve<T extends Entity>(entity: T, language: S["LanguageCode"]): T {
-  const { translations, ...rest } = entity as T & { translations?: S["Translations"] };
+  // `environmentIds` is for the back office only (2.6.0).
+  const { translations, environmentIds: _, ...rest } = entity as T & {
+    translations?: S["Translations"];
+    environmentIds?: string[] | null;
+  };
   const english = language === "en" ? translations?.en : undefined;
   const out = { ...rest, name: english?.name || entity.name } as T;
   if ("description" in out && english?.description) {
@@ -143,11 +158,23 @@ const ALLOWED: Record<string, readonly string[]> = {
   TAX: [],
 };
 
+/** One MISSING_LINK per environment the item lists that does not exist (2.6.0). */
+const missingEnvironments = (item: ItemEntity, environments: { id: string }[]): MenuError[] =>
+  (item.environmentIds ?? [])
+    .filter((id) => !environments.some((e) => e.id === id))
+    .map((id) => ({
+      entity: { type: item.type, id: item.id },
+      rule: "MISSING_LINK",
+      field: "environmentIds",
+      message: `environment ${id} does not exist`,
+    }));
+
 /** Every rule the saved catalogue breaks; empty when it is sound. */
 export function validateCatalogue(
   entities: Map<string, Entity>,
   menus: MockMenuV2[],
   badges: S["Badge"][],
+  environments: { id: string }[] = v2().environments,
 ): MenuError[] {
   const errors: MenuError[] = [];
   const err = (entity: S["Link"], rule: MenuError["rule"], field: string, message: string) =>
@@ -161,6 +188,7 @@ export function validateCatalogue(
       const other = productIds.get(e.id);
       if (other && other !== e.type) err(self, "DUPLICATE_PRODUCT_ID", "id", `${e.id} is also a ${other}`);
       productIds.set(e.id, e.type);
+      errors.push(...missingEnvironments(e, environments));
       for (const id of e.badgeIds ?? []) {
         if (!badges.some((b) => b.id === id)) err(self, "MISSING_LINK", "badgeIds", `badge ${id} does not exist`);
       }

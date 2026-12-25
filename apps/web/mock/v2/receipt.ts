@@ -75,7 +75,7 @@ const formatMoney = (amount: number) =>
   `R$ ${amount.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Words wrapped into pieces of at most `room` characters; a longer word is cut. */
-function wrap(text: string, room: number): string[] {
+export function wrap(text: string, room: number): string[] {
   const parts = text.trim().split(/\s+/).flatMap((word) => word.match(new RegExp(`.{1,${room}}`, "gs")) ?? []);
   const pieces: string[] = [];
   let current = "";

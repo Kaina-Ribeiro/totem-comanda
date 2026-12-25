@@ -281,6 +281,35 @@ async function main() {
   await call("DELETE", "/v2/admin/items/X-CHEESE", 422, o);
   await call("PUT", "/v2/admin/items/X-BACON/availability", 200, { ...o, body: { available: true } });
 
+  // Environments and order tickets (2.6.0): with Bar created and Cozinha's printing on, a table
+  // order of a product of both queues one ticket for each, and the kitchen device prints them.
+  const bar = { id: "BAR", name: "Bar", paperColumns: 32, printTickets: true };
+  await call("PUT", "/v2/admin/environments/BAR", 200, { ...o, body: bar });
+  await call("PUT", "/v2/admin/environments/COZINHA", 200, { ...o, body: { ...bar, id: "COZINHA", name: "Cozinha" } });
+  await call("PUT", "/v2/admin/environments/COPA", 422, { ...o, body: { ...bar, id: "COPA" } });
+  await call("GET", "/v2/admin/environments", 200, o);
+  await call("GET", "/v2/kitchen/environments", 200, { token: kitchen });
+  const burger = allItems.find((i: { id: string }) => i.id === "1001");
+  await call("PUT", "/v2/admin/items/1001", 200, { ...o, body: { ...burger, environmentIds: ["COZINHA", "BAR"] } });
+  await call("PUT", "/v2/admin/items/1001", 422, { ...o, body: { ...burger, environmentIds: ["NOPE"] } });
+  await control("/table-orders", { tableNumber: "7", items: [{ id: "1001", quantity: 1, uniqueId: 1 }] });
+  const nextTicket = (environmentId: string, expected: number) =>
+    call("GET", `/v2/kitchen/tickets/next?environmentId=${environmentId}`, expected, { token: kitchen });
+  const confirmTicket = (id: string, expected: number) =>
+    call("POST", `/v2/kitchen/tickets/${id}/printed`, expected, { token: kitchen });
+  const ticket = (await nextTicket("COZINHA", 200)).body;
+  await confirmTicket(ticket.id, 204);
+  await confirmTicket(ticket.id, 204);
+  await confirmTicket(randomUUID(), 404);
+  await nextTicket("COZINHA", 204);
+  await confirmTicket((await nextTicket("BAR", 200)).body.id, 204);
+  await nextTicket("COPA", 404);
+  await call("DELETE", "/v2/admin/environments/BAR", 422, o);
+  await call("DELETE", "/v2/admin/environments/COZINHA", 422, o);
+  await call("PUT", "/v2/admin/items/1001", 200, { ...o, body: burger });
+  await call("DELETE", "/v2/admin/environments/BAR", 204, o);
+  await call("DELETE", "/v2/admin/environments/BAR", 404, o);
+
   const groups = (await call("GET", "/v2/admin/modifier-groups", 200, o)).body;
   await call("PUT", `/v2/admin/modifier-groups/${groups[0].id}`, 200, { ...o, body: groups[0] });
   await call("PUT", "/v2/admin/modifier-groups/M-EMPTY", 422, { ...o, body: { id: "M-EMPTY", name: "Vazio", type: "MODIFIERS", min: 0, max: 1, links: [] } });

@@ -15,8 +15,9 @@ export interface paths {
         put?: never;
         /**
          * Exchange device credentials for a short-lived token
-         * @description Called by the BFF with the `deviceId` and `deviceSecret` typed at `/setup`, and by the
-         *     print program on the kiosk board (2.5.0) with the same kiosk device's credentials.
+         * @description Called by the BFF with the `deviceId` and `deviceSecret` typed at `/setup`, by the print
+         *     program on the kiosk board (2.5.0) with the same kiosk device's credentials, and by the
+         *     ticket print program on the counter PC (2.6.0) with a `KITCHEN` device's credentials.
          *     A device disabled in the back office gets `403 DEVICE_DISABLED`.
          */
         post: operations["authenticateDevice"];
@@ -653,6 +654,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/kitchen/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The environments, for the ticket print program
+         * @description The same list as `listEnvironments`.
+         */
+        get: operations["listKitchenEnvironments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/kitchen/tickets/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The oldest waiting ticket of one environment
+         * @description Changes nothing: it answers the same ticket until `confirmKitchenTicketPrinted`.
+         *     Offered: not yet confirmed, of an order of the current business day, of an environment
+         *     with `printTickets` on, and (unless it is a reprint) of an order still `PLACED`,
+         *     `PAID`, `PREPARING` or `READY`. A ticket that cannot be built is logged, passed over
+         *     and keeps waiting. `204` when none waits, also while `printTickets` is off. An unknown
+         *     `environmentId` is `404`; a missing one is `422`.
+         */
+        get: operations["getNextKitchenTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/kitchen/tickets/{ticketId}/printed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm that a ticket was printed
+         * @description Idempotent: confirming again is also `204`. An unknown ticket is `404`; a value that
+         *     is not a UUID is `422`. Confirmed only after the printer took the ticket, so a
+         *     program that stops in between prints it once more rather than losing it.
+         */
+        post: operations["confirmKitchenTicketPrinted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/admin/auth/login": {
         parameters: {
             query?: never;
@@ -1125,6 +1193,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/admin/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's environments ("Ambientes")
+         * @description `COZINHA` first, then in creation order. A store that never saved one answers only the built-in `COZINHA`.
+         */
+        get: operations["listEnvironments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/admin/environments/{environmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create or replace an environment
+         * @description The body `id` must be the path id. The name is stored without surrounding spaces and
+         *     must differ from every other environment's name ignoring case (`422
+         *     VALIDATION_FAILED`). A rename changes future tickets only.
+         */
+        put: operations["putEnvironment"];
+        post?: never;
+        /**
+         * Delete an environment
+         * @description Refused with `422 VALIDATION_FAILED` for `COZINHA`, and with `422 MENU_INVALID` while
+         *     an item lists it in `environmentIds`.
+         */
+        delete: operations["deleteEnvironment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/admin/discount-rules": {
         parameters: {
             query?: never;
@@ -1473,6 +1588,17 @@ export interface components {
              *     `entities`.
              */
             crossSellIds?: string[];
+            /**
+             * @description Back office only (2.6.0): the environments whose tickets carry this product.
+             *     Saving without it (absent or `null`) means `["COZINHA"]`; `[]` is refused; an
+             *     unknown id is `422 MENU_INVALID` (`MISSING_LINK`); duplicates collapse. Back-office
+             *     reads always fill it. Never sent on a guest or waiter menu. No effect on option
+             *     and size items.
+             * @example [
+             *       "BAR"
+             *     ]
+             */
+            environmentIds?: string[] | null;
         };
         /**
          * @description MODELS 5.9 and 5.10. `ITEM` is a product, an option inside a group, a size of a
@@ -1592,6 +1718,38 @@ export interface components {
             /** @example #4E3426 */
             backgroundColour: string;
             translations?: components["schemas"]["Translations"];
+        };
+        /**
+         * @description Characters per line. `32` for 56/58 mm paper, `48` for 80 mm.
+         * @example 32
+         * @enum {integer}
+         */
+        PaperColumns: 32 | 48;
+        /** @description A place of the store that gets its own order ticket (2.6.0). */
+        Environment: {
+            id: components["schemas"]["EntityId"];
+            /** @description pt-BR, read by staff only. */
+            name: string;
+            paperColumns: components["schemas"]["PaperColumns"];
+            /** @description `false` = no ticket is queued, offered or alerted for this environment. */
+            printTickets: boolean;
+            /** @description `true` only for `COZINHA`, which cannot be deleted. Always answered, ignored in requests. */
+            readonly isDefault?: boolean;
+        };
+        /** @description One environment's ticket of one order, as plain text (2.6.0). */
+        EnvironmentTicket: {
+            /** Format: uuid */
+            id: string;
+            orderNumber: string;
+            environmentId: string;
+            paperColumns: components["schemas"]["PaperColumns"];
+            /** @description `PEDIDO <n>`; printed large, above `text`. */
+            title: string;
+            /**
+             * @description Lines separated by `\n`, at most `paperColumns` characters each, centred with
+             *     spaces, no printer control characters, no prices.
+             */
+            text: string;
         };
         /**
          * @description MODELS 6: current price and availability only. Comanda answers it from the
@@ -2659,6 +2817,10 @@ export interface components {
         SwapSellId: components["schemas"]["EntityId"];
         BadgeId: components["schemas"]["EntityId"];
         DiscountRuleId: components["schemas"]["EntityId"];
+        /** @example BAR */
+        EnvironmentId: components["schemas"]["EntityId"];
+        /** @example 7d4f1c2a-9b1e-4a57-8f3a-2c6d5e1b0a94 */
+        TicketId: string;
     };
     requestBodies: never;
     headers: {
@@ -4031,6 +4193,94 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    listKitchenEnvironments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The environments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Environment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getNextKitchenTicket: {
+        parameters: {
+            query: {
+                /** @example COZINHA */
+                environmentId: components["schemas"]["EntityId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket to print. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "7d4f1c2a-9b1e-4a57-8f3a-2c6d5e1b0a94",
+                     *       "orderNumber": "20261225-0042",
+                     *       "environmentId": "COZINHA",
+                     *       "paperColumns": 32,
+                     *       "title": "PEDIDO 42",
+                     *       "text": "            COZINHA\n             MESA 7\n        25/12/2026 14:32\n--------------------------------\n2x Pastel de Carne\n   SEM:\n   - Cebola\n   Obs: bem passado\n--------------------------------\n  Este pedido também tem: BAR"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EnvironmentTicket"];
+                };
+            };
+            /** @description No ticket waits for this environment. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    confirmKitchenTicketPrinted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example 7d4f1c2a-9b1e-4a57-8f3a-2c6d5e1b0a94 */
+                ticketId: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed (also when it already was). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     ownerLogin: {
         parameters: {
             query?: never;
@@ -4909,6 +5159,123 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["MenuInvalid"];
+        };
+    };
+    listEnvironments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The environments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": "COZINHA",
+                     *         "name": "Cozinha",
+                     *         "paperColumns": 48,
+                     *         "printTickets": false,
+                     *         "isDefault": true
+                     *       },
+                     *       {
+                     *         "id": "BAR",
+                     *         "name": "Bar",
+                     *         "paperColumns": 32,
+                     *         "printTickets": true,
+                     *         "isDefault": false
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["Environment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example BAR */
+                environmentId: components["parameters"]["EnvironmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "id": "BAR",
+                 *       "name": "Bar",
+                 *       "paperColumns": 32,
+                 *       "printTickets": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["Environment"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "BAR",
+                     *       "name": "Bar",
+                     *       "paperColumns": 32,
+                     *       "printTickets": true,
+                     *       "isDefault": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Environment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    deleteEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example BAR */
+                environmentId: components["parameters"]["EnvironmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `COZINHA` (`VALIDATION_FAILED`), or an item still uses it (`MENU_INVALID`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listDiscountRules: {
