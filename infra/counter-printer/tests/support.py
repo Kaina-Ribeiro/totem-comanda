@@ -1,7 +1,9 @@
-"""Shared fakes: a Windows spooler, a clock and a localhost API."""
+"""Shared fakes: a Windows spooler, a clock, the API client and a localhost API."""
 
 import json
+import logging
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -29,6 +31,7 @@ class FakeSpool:
         self.ports = dict(ports or {"BT58": "USB001"})
         self.absent = set()
         self.queued = {}  # job id -> polls left
+        self.owners = {}  # job id -> printer; a job put in by a test counts for every printer
         self.status = 0
         self.polls = 0
         self.cancel_removes = True
@@ -52,12 +55,13 @@ class FakeSpool:
         return port not in self.absent
 
     def pending(self, printer):
-        return bool(self.queued)
+        return any(self.owners.get(job, printer) == printer for job in list(self.queued))
 
     def start(self, printer, data):
         self.on_start(printer)
         self.jobs.append((printer, data))
         job = len(self.jobs)
+        self.owners[job] = printer
         self.queued[job] = self.polls
         return job
 
@@ -76,6 +80,89 @@ class FakeSpool:
         self.cancelled.append(job)
         if self.cancel_removes:
             self.queued.pop(job, None)
+
+
+class FakeStop:
+    """Stands in for threading.Event: records waits, never really sleeps."""
+
+    def __init__(self):
+        self.waits = []
+
+    def is_set(self):
+        return False
+
+    def wait(self, timeout=None):
+        self.waits.append(timeout)
+        return False
+
+
+class FakeApi:
+    """Same surface as ApiClient. A ticket is offered until it is confirmed."""
+
+    def __init__(self, environments):
+        self.environment_list = tuple(environments)
+        self.waiting = {}  # environment id -> tickets, oldest first
+        self.failures = {}  # method name -> exceptions to raise, one per call
+        self.environment_calls = 0
+        self.next_calls = []
+        self.confirm_calls = []
+        self.confirm_answer = "confirmed"
+
+    def fail(self, method, *errors):
+        self.failures.setdefault(method, []).extend(errors)
+
+    def raise_scripted(self, method):
+        if self.failures.get(method):
+            raise self.failures[method].pop(0)
+
+    def environments(self):
+        self.environment_calls += 1
+        self.raise_scripted("environments")
+        return self.environment_list
+
+    def next_ticket(self, environment_id):
+        self.next_calls.append(environment_id)
+        self.raise_scripted("next_ticket")
+        return next(iter(self.waiting.get(environment_id, [])), None)
+
+    def confirm(self, ticket_id):
+        self.confirm_calls.append(ticket_id)
+        self.raise_scripted("confirm")
+        for tickets in self.waiting.values():
+            tickets[:] = [ticket for ticket in tickets if ticket.id != ticket_id]
+        return self.confirm_answer
+
+
+class LogLines(logging.Handler):
+    """Collects the program's log lines for one test."""
+
+    def __init__(self, test):
+        super().__init__()
+        self.lines = []
+        logger = logging.getLogger("comanda_impressao")
+        level, propagate = logger.level, logger.propagate
+        logger.addHandler(self)
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+
+        def restore():
+            logger.removeHandler(self)
+            logger.setLevel(level)
+            logger.propagate = propagate
+
+        test.addCleanup(restore)
+
+    def emit(self, record):
+        self.lines.append(record.getMessage())
+
+
+def wait_until(condition, timeout=5):
+    deadline = time.monotonic() + timeout
+    while not condition():
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.005)
+    return True
 
 
 class FakeApiServer:
