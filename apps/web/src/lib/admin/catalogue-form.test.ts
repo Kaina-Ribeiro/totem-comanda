@@ -7,6 +7,7 @@ import {
   newId,
   readBadge,
   readDiscountRule,
+  readEnvironment,
   readGroup,
   readHours,
   readItem,
@@ -231,6 +232,60 @@ const itemForm = (extra: Record<string, string | string[]> = {}) =>
     "links.0.id": "M-EXTRAS",
     ...extra,
   });
+
+describe("readEnvironment (2.6.0)", () => {
+  const environmentForm = (extra: Record<string, string> = {}) =>
+    form({ name: "Bar", paperColumns: "32", printTickets: "on", ...extra });
+
+  it("gives a new environment a fresh id and reads its name, paper width and printing switch", () => {
+    expect(readEnvironment(environmentForm({ name: "  Bar  " }), null)).toEqual({
+      id: expect.stringMatching(/^env-[0-9a-f]{6}$/),
+      name: "Bar",
+      paperColumns: 32,
+      printTickets: true,
+    });
+  });
+
+  it("keeps the id of an existing one, reads 80 mm and printing off, and sends no isDefault", () => {
+    const current = { id: "COZINHA", name: "Cozinha", paperColumns: 32 as const, printTickets: true, isDefault: true };
+    expect(readEnvironment(form({ name: "Chapa", paperColumns: "48" }), current)).toEqual({
+      id: "COZINHA",
+      name: "Chapa",
+      paperColumns: 48,
+      printTickets: false,
+    });
+  });
+
+  it("requires a name of at most 40 characters", () => {
+    expect(() => readEnvironment(environmentForm({ name: " " }), null)).toThrow(failsWith("nome"));
+    expect(() => readEnvironment(environmentForm({ name: "a".repeat(41) }), null)).toThrow(failsWith("nome"));
+    expect(readEnvironment(environmentForm({ name: "a".repeat(40) }), null).name).toHaveLength(40);
+  });
+
+  it("refuses a paper width that is not 32 or 48 columns", () => {
+    expect(() => readEnvironment(environmentForm({ paperColumns: "40" }), null)).toThrow(failsWith("largura do papel"));
+  });
+});
+
+describe("readItem: environments (2.6.0)", () => {
+  const routed = { ...burger, environmentIds: ["BAR"] };
+
+  it("takes the ticked environments when the form shows the card", () => {
+    const item = readItem(itemForm({ environmentCard: "on", environmentIds: ["COZINHA", "BAR", "BAR"] }), routed);
+    expect(item.environmentIds).toEqual(["COZINHA", "BAR"]);
+  });
+
+  it("requires at least one environment when the form shows the card", () => {
+    expect(() => readItem(itemForm({ environmentCard: "on" }), routed)).toThrow(
+      expect.objectContaining({ code: "VALIDATION_FAILED", detail: "marque pelo menos um ambiente", field: "environmentIds" }),
+    );
+  });
+
+  it("keeps what the item had when the form does not show the card", () => {
+    expect(readItem(itemForm(), routed).environmentIds).toEqual(["BAR"]);
+    expect(readItem(itemForm({ type: "ITEM" }), null)).not.toHaveProperty("environmentIds");
+  });
+});
 
 describe("readItem", () => {
   it("reads a product with decimal price, allergens, traces, badges and cross-sells", () => {

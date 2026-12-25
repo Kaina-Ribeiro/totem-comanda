@@ -101,6 +101,12 @@ describe("describeUses (a refused delete, COM-184)", () => {
     ).toEqual(["Categoria “Hambúrgueres”", "Oferta de troca “Turbine seu hambúrguer”"]);
   });
 
+  it("lists only the item that ticks the environment being deleted (contract 2.6.0)", () => {
+    expect(
+      describeUses([problem("MISSING_LINK", "ITEM", "1001", "environmentIds", "environment BAR does not exist")], nameOf),
+    ).toEqual(["Item “Hambúrguer clássico”"]);
+  });
+
   it("sends the owner to the menus page for a category on a menu", () => {
     expect(
       describeUses([problem("MISSING_LINK", "CATEGORY", "100", "menus[almoco].root[2]", "CATEGORY 100 does not exist")], nameOf),
@@ -111,5 +117,23 @@ describe("describeUses (a refused delete, COM-184)", () => {
     expect(describeUses([problem("EMPTY_GROUP", "MODIFIERS", "M-SAUCE")], nameOf)).toEqual([
       "Grupo “Escolha o molho”: precisa de pelo menos uma opção.",
     ]);
+  });
+});
+
+describe("describeMenuErrors: environments (contract 2.6.0)", () => {
+  it("says in pt-BR that the item lists an environment that is gone", () => {
+    const lines = describeMenuErrors(
+      [
+        {
+          field: "environmentIds",
+          message: "environment BAR does not exist",
+          rule: "MISSING_LINK",
+          entity: { type: "ITEM", id: "suco" },
+        },
+      ],
+      () => "Suco",
+    );
+
+    expect(lines).toEqual(["Item “Suco”: marca um ambiente que não existe mais. Recarregue a página."]);
   });
 });

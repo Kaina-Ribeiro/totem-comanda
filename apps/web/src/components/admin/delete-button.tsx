@@ -18,7 +18,7 @@ export function DeleteButton({
   name,
   then = "",
 }: {
-  kind: "section" | "item" | "group" | "swapSell" | "badge" | "coupon" | "menu";
+  kind: "section" | "item" | "group" | "swapSell" | "badge" | "coupon" | "menu" | "environment";
   id: string;
   label: string;
   /** The entity's name, in the question. */

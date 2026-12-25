@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { attemptCatalogue, putItem, putSection, putSwapSell } from "@/lib/admin/catalogue";
+import { attemptCatalogue, deleteEnvironment, putItem, putSection, putSwapSell } from "@/lib/admin/catalogue";
 import { withContents, withGroups, withProducts, withRoot } from "@/lib/admin/catalogue-form";
 import { type FormState, text } from "@/lib/admin/form";
 import { asOwner } from "@/lib/admin/session";
@@ -33,6 +33,7 @@ const DELETE = {
     ),
   menu: (id: string) =>
     asOwner((headers) => coreApi().DELETE("/v2/admin/menus/{menuId}", { headers, params: { path: { menuId: id } } })),
+  environment: deleteEnvironment,
 } as const;
 
 /** A list that saves at once (COM-187, COM-192): whose links it is. */

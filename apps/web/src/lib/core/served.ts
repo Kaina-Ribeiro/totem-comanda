@@ -2,7 +2,7 @@
  * Parts of the contract the Core API in this environment does not serve yet (COM-177).
  * `CORE_UNSERVED` names them, separated by commas or spaces; the app then hides their
  * controls instead of showing buttons that fail. Nothing is deleted: with the variable
- * unset (the mock serves all 68 operations) every screen is as before, and taking a
+ * unset (the mock serves all 74 operations) every screen is as before, and taking a
  * name out of the list brings its controls back.
  *
  * Read it on the server, per request (after a dynamic call such as `asOwner` or
@@ -39,6 +39,11 @@ export const FEATURES = [
    * calm "Atualiza a cada 2 s" instead of "Reconectando…" (COM-211).
    */
   "stream",
+  /**
+   * Environments and order tickets (contract 2.6.0): `/v2/admin/environments` and an item's
+   * `environmentIds`. While listed the back office has no "Ambientes" page and no item card.
+   */
+  "environments",
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

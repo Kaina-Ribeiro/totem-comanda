@@ -3,9 +3,10 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 
 import { coreApi } from "@/lib/core/client";
+import { isServed } from "@/lib/core/served";
 import type { components } from "@/lib/core-api";
 
-import type { AdminItem, Badge, Group, Item, Section, SwapSell } from "./catalogue-form";
+import type { AdminItem, Badge, Environment, Group, Item, Section, SwapSell } from "./catalogue-form";
 import { attempt, type FormState } from "./form";
 import { describeMenuErrors, describeUses, type NameOf } from "./menu-errors";
 import { AdminApiError, asOwner } from "./session";
@@ -20,7 +21,11 @@ export type Catalogue = {
   swapSells: SwapSell[];
   images: Image[];
   badges: Badge[];
+  /** Empty where the Core API does not serve them (`environments` in CORE_UNSERVED). */
+  environments: Environment[];
 };
+
+export const listEnvironments = () => asOwner((headers) => coreApi().GET("/v2/admin/environments", { headers }));
 
 export async function loadCatalogue(): Promise<Catalogue> {
   const [sections, items, groups, swapSells, images, badges] = await Promise.all([
@@ -31,7 +36,9 @@ export async function loadCatalogue(): Promise<Catalogue> {
     asOwner((headers) => coreApi().GET("/v2/admin/images", { headers })),
     asOwner((headers) => coreApi().GET("/v2/admin/badges", { headers })),
   ]);
-  return { sections, items, groups, swapSells, images, badges };
+  // Read after the calls above: CORE_UNSERVED exists only at request time.
+  const environments = isServed("environments") ? await listEnvironments() : [];
+  return { sections, items, groups, swapSells, images, badges, environments };
 }
 
 /** pt-BR names of a catalogue, for MENU_INVALID messages. */
@@ -68,6 +75,20 @@ export const putGroup = (body: Group) =>
 export const putSwapSell = (body: SwapSell) =>
   asOwner((headers) =>
     coreApi().PUT("/v2/admin/swap-sells/{swapSellId}", { headers, params: { path: { swapSellId: body.id } }, body }),
+  );
+
+export const putEnvironment = (body: Environment) =>
+  asOwner((headers) =>
+    coreApi().PUT("/v2/admin/environments/{environmentId}", {
+      headers,
+      params: { path: { environmentId: body.id } },
+      body,
+    }),
+  );
+
+export const deleteEnvironment = (environmentId: string) =>
+  asOwner((headers) =>
+    coreApi().DELETE("/v2/admin/environments/{environmentId}", { headers, params: { path: { environmentId } } }),
   );
 
 /**

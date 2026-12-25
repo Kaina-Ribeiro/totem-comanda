@@ -2,16 +2,15 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
 
-import { AdminNav } from "@/components/admin/nav";
 import { NavProgress } from "@/components/admin/nav-progress";
 import { load } from "@/lib/admin/form";
 import { ADMIN_LOGIN, asOwner, signOut } from "@/lib/admin/session";
-import { isServed } from "@/lib/core/served";
 import { kioskState } from "@/lib/admin/home";
 import { loadStoreStatus } from "@/lib/admin/store-status";
 import { coreApi } from "@/lib/core/client";
 
 import "./admin.css";
+import { SectionNav } from "./section-nav";
 
 async function logout() {
   "use server";
@@ -44,7 +43,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         </Suspense>
         {/* The active link reads the URL: render it per request. */}
         <Suspense>
-          <Nav />
+          <SectionNav />
         </Suspense>
         <form action={logout} className="hidden min-[821px]:mt-auto min-[821px]:block">
           <button className="px-2.5 text-[13.5px] font-bold text-muted transition-colors hover:text-ink">
@@ -61,12 +60,6 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
       </main>
     </div>
   );
-}
-
-/** The menu, without the sections this environment's Core API does not serve (COM-177). */
-async function Nav() {
-  await connection();
-  return <AdminNav hidden={isServed("tables") ? [] : ["/admin/mesas"]} />;
 }
 
 /** The store's name under the wordmark, as in A1. */
