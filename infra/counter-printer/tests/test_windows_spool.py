@@ -52,7 +52,7 @@ class FakeWinspool:
             return self.fail(INSUFFICIENT_BUFFER)
         if jobs:
             records = (spooler.JobInfo1 * len(jobs)).from_buffer(data)
-            for record, (job, document, status) in zip(records, jobs):
+            for record, (job, document, status) in zip(records, jobs, strict=True):
                 record.JobId, record.pDocument, record.Status = job, document, status
             self.alive.append(records)
         return True
