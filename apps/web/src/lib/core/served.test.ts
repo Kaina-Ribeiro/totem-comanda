@@ -54,3 +54,14 @@ describe("isServed: take-out (contract 2.3.0)", () => {
     expect(isServed("take-out", {})).toBe(true);
   });
 });
+
+describe("isServed: environments (contract 2.6.0)", () => {
+  it("hides the environments when CORE_UNSERVED names them", () => {
+    expect(unservedFeatures({ CORE_UNSERVED: "tables,environments" })).toEqual(["tables", "environments"]);
+    expect(isServed("environments", { CORE_UNSERVED: "environments" })).toBe(false);
+  });
+
+  it("serves them when CORE_UNSERVED is not set", () => {
+    expect(isServed("environments", {})).toBe(true);
+  });
+});

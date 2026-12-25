@@ -21,6 +21,7 @@ export type SwapSell = S["PosEntitySwapSell"];
 export type Badge = S["Badge"];
 export type AdminMenu = S["AdminMenu"];
 export type DiscountRule = S["DiscountRule"];
+export type Environment = S["Environment"];
 export type Hours = S["PosEntitySectionHours"];
 type Day = Hours["dayOfWeek"];
 
@@ -52,6 +53,14 @@ export const DAYS: Array<[Day, string]> = [
   ["FRIDAY", "Sexta"],
   ["SATURDAY", "Sábado"],
   ["SUNDAY", "Domingo"],
+];
+
+export const MAX_ENVIRONMENT_NAME = 40;
+
+/** The paper widths an environment may print on, by characters per line. */
+export const PAPER_WIDTHS: Array<[Environment["paperColumns"], string]> = [
+  [32, "56/58 mm"],
+  [48, "80 mm"],
 ];
 
 const ENTITY_TYPES = new Set<string>([
@@ -281,6 +290,18 @@ function takeOutPrice(
 }
 
 /**
+ * `environmentIds` (contract 2.6.0): the ticked ones when the form shows the
+ * "Ambientes" card (marker `environmentCard`), which needs at least one. A form
+ * without the card sets nothing, so the item keeps what it had.
+ */
+function tickedEnvironments(form: FormData): { environmentIds?: string[] } {
+  if (!form.has("environmentCard")) return {};
+  const ids = [...new Set(form.getAll("environmentIds").map(String))].filter(Boolean);
+  if (!ids.length) throw invalid("marque pelo menos um ambiente", "environmentIds");
+  return { environmentIds: ids };
+}
+
+/**
  * A product, option, size, sized item or combo meal. `nextComboId` numbers a
  * new combo (`comboMealId` is required and kept by Go afterwards).
  */
@@ -315,6 +336,7 @@ export function readItem(
     allergensDeclared: checked(form, "allergensDeclared"),
     badgeIds: [...new Set(form.getAll("badgeIds").map(String))].filter(Boolean),
     crossSellIds: [...new Set(form.getAll("crossSellIds").map(String))].filter(Boolean),
+    ...tickedEnvironments(form),
     defaultQuantity: wholeNumber(form, "defaultQuantity", "quantidade inicial", current?.defaultQuantity),
     minChoices: wholeNumber(form, "minChoices", "mínimo da opção", current?.minChoices),
     maxChoices: wholeNumber(form, "maxChoices", "máximo da opção", current?.maxChoices),
@@ -511,5 +533,20 @@ export function readDiscountRule(form: FormData, current: DiscountRule | null): 
     validFrom: current?.validFrom ?? null,
     validTo: current?.validTo ?? null,
     active: checked(form, "active"),
+  };
+}
+
+/** An environment ("Ambientes", contract 2.6.0). `isDefault` is the Core API's: never sent. */
+export function readEnvironment(form: FormData, current: Environment | null): Environment {
+  const name = text(form, "name");
+  if (!name || name.length > MAX_ENVIRONMENT_NAME) throw invalid("nome", "name");
+  const columns = text(form, "paperColumns");
+  const width = PAPER_WIDTHS.find(([value]) => String(value) === columns);
+  if (!width) throw invalid("largura do papel", "paperColumns");
+  return {
+    id: current?.id ?? newId("env"),
+    name,
+    paperColumns: width[0],
+    printTickets: checked(form, "printTickets"),
   };
 }

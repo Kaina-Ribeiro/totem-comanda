@@ -21,7 +21,7 @@ hides their controls where `CORE_UNSERVED` names them (below).
 
 - What the Core API does not serve yet (COM-177): `CORE_UNSERVED` lists it, by environment
   (`src/lib/core/served.ts`: `pace`, `force-menu`, `close-day`, `cancel-order`, `tables`, `attract`,
-  `take-out`, `option-kinds`, `stream`, separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
+  `take-out`, `option-kinds`, `stream`, `environments`, separated by commas), and the app leaves those controls out instead of showing buttons that fail. Nothing is
   deleted: unset (the mock, prod today) every screen is whole, and taking a name off the list
   brings its controls back. Read it with `isServed()` on the server, per request (after `asOwner`,
   `asDevice` or `connection()`), never in a prerendered shell: the build has no such variable.
@@ -43,3 +43,6 @@ hides their controls where `CORE_UNSERVED` names them (below).
   atualiza a cada 2 s" all day. While listed the kitchen never opens the stream: it polls every 2 s
   from the start and the header says "Atualiza a cada 2 s" on a calm chip. A stream that is served
   and drops still shows "Reconectando…". itodev's `web` lists it since 10 Dec 2026.
+- `environments` (contract 2.6.0, COM-222): while listed there is no "Ambientes" menu entry,
+  `/admin/ambientes` is a 404, the item forms have no "Ambientes" card and `loadCatalogue()` never
+  calls `listEnvironments`. A save without the card keeps the item's `environmentIds`.
