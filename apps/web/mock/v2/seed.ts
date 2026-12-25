@@ -5,7 +5,8 @@
 // kiosk shows real food: A Casa do Pastel's (seed-casa-do-pastel.ts), or Abigail
 // Coffee's with MOCK_MENU=abigail; MOCK_MENU=reference leaves it out.
 
-import type { Entity, S } from "./http.ts";
+import type { StoredEnvironment } from "./environments.ts";
+import { DEFAULT_ENVIRONMENT_ID, type Entity, type S } from "./http.ts";
 import { ABIGAIL_CATEGORY_IDS, abigailEntities } from "./seed-abigail.ts";
 import { PASTEL_CATEGORY_IDS, pastelEntities } from "./seed-casa-do-pastel.ts";
 
@@ -256,6 +257,11 @@ export const seedStore = (): S["StoreConfigurationResponse"] => ({
   timezone: "America/Sao_Paulo",
   businessDayCutoff: "04:00",
 });
+
+/** A store that never saved one has only the built-in `COZINHA`, with printing off (2.6.0). */
+export const seedEnvironments = (): StoredEnvironment[] => [
+  { id: DEFAULT_ENVIRONMENT_ID, name: "Cozinha", paperColumns: 48, printTickets: false },
+];
 
 export const seedBadges = (): S["Badge"][] => [
   { id: "NOVO", name: "Novidade", textColour: "#FFFFFF", backgroundColour: "#D52B1E", translations: en("New") },

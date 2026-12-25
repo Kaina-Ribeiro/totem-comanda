@@ -32,6 +32,10 @@ export function problem(
 }
 
 export const notFound = (title = "Not found") => problem(404, "NOT_FOUND", title);
+export const invalidFields = (errors: NonNullable<S["Problem"]["errors"]>) =>
+  problem(422, "VALIDATION_FAILED", "Validation failed", undefined, { errors });
+export const menuInvalid = (errors: NonNullable<S["Problem"]["errors"]>) =>
+  problem(422, "MENU_INVALID", "The menu would be broken", undefined, { errors });
 
 /** BRL → integer cents (9.5 → 950), rounding away float noise. */
 export const toCents = (brl: number | null | undefined) => Math.round((brl ?? 0) * 100);
@@ -45,6 +49,10 @@ export const isItem = (e: Entity | undefined): e is ItemEntity =>
 export const isGroup = (e: Entity | undefined): e is GroupEntity =>
   !!e && (e.type === "MODIFIERS" || e.type === "COMBO_MAIN" || e.type === "COMBO_SIDE");
 export const PRODUCT_TYPES = ["ITEM", "SIZED_ITEM", "COMBO_MEAL"] as const;
+
+/** The built-in environment (2.6.0): an item that lists none prints there. */
+export const DEFAULT_ENVIRONMENT_ID = "COZINHA";
+export const environmentIdsOf = (e: ItemEntity) => e.environmentIds ?? [DEFAULT_ENVIRONMENT_ID];
 
 /** The order types a kiosk order may have (contract 2.3.0); anything else is ORDER_TYPE_UNAVAILABLE. */
 export type KioskOrderType = "DINEIN" | "TAKE_OUT";

@@ -2,6 +2,7 @@
 // A paid basket becomes exactly one order: submitOrder is idempotent on basketId,
 // whether the kiosk calls it or the simulated webhook does (payments.ts).
 // A new kiosk order queues its guest paper for the board's printer (receipt.ts).
+// Every new order queues its tickets per environment for the counter PC (tickets.ts).
 // A table order (waiter app support) has no basket: placeTableOrder, called by the
 // mock's control route, places it PLACED, to be paid when its check closes.
 
@@ -13,6 +14,7 @@ import { now } from "../state.ts";
 import { isItem, isKioskOrderType, key, notFound, orderTypeUnavailable, problem, toBrl, toCents, type S } from "./http.ts";
 import { checkCoupon, priceBasket } from "./pricing.ts";
 import { queueReceipt } from "./receipt.ts";
+import { queueTickets } from "./tickets.ts";
 import { v2, type Basket, type StoredOrder } from "./state.ts";
 
 const basketMissing = () => problem(404, "NOT_FOUND", "Basket not found");
@@ -198,6 +200,7 @@ export function submitOrder(
   };
   v2().orders.set(order.number, order);
   queueReceipt(order, basket.deviceId, session.method);
+  queueTickets(order);
   if (basket.couponCode) {
     const rule = v2().discountRules.find((r) => r.code === basket.couponCode);
     if (rule) rule.usesCount = (rule.usesCount ?? 0) + 1;
@@ -237,13 +240,14 @@ export function placeTableOrder(tableNumber: string, items: S["OrderItem"][], at
   };
   v2().orders.set(order.number, order);
   v2().openChecks.add(tableNumber);
+  queueTickets(order);
   broadcastKitchenEvent("order.paid", publicOrder(order));
   return ok(publicOrder(order), 201);
 }
 
 // ------------------------------------------------------------------ kitchen
 
-const OPEN = new Set<S["OrderStatus"]>(["PLACED", "PAID", "PREPARING", "READY"]);
+export const OPEN_STATUSES = new Set<S["OrderStatus"]>(["PLACED", "PAID", "PREPARING", "READY"]);
 const FORWARD: Record<string, S["OrderStatus"][]> = {
   PLACED: ["PREPARING", "READY"],
   PAID: ["PREPARING", "READY"],
@@ -261,7 +265,7 @@ function change(order: StoredOrder, status: S["OrderStatus"], by: S["OrderStatus
 
 export function openOrders(): S["SubmitOrderResponse"][] {
   return [...v2().orders.values()]
-    .filter((o) => OPEN.has(o.status))
+    .filter((o) => OPEN_STATUSES.has(o.status))
     .sort((a, b) => Date.parse(a.placedAt) - Date.parse(b.placedAt))
     .map(publicOrder);
 }
@@ -295,7 +299,7 @@ export function moveOrder(number: string, update: Partial<S["KitchenStatusUpdate
 export function cancelOrder(number: string, at: Date = now()): Reply {
   const order = v2().orders.get(number);
   if (!order) return notFound();
-  if (!OPEN.has(order.status)) return problem(409, "INVALID_STATUS_TRANSITION", "Not allowed from the current status");
+  if (!OPEN_STATUSES.has(order.status)) return problem(409, "INVALID_STATUS_TRANSITION", "Not allowed from the current status");
   if (order.tableNumber) return problem(409, "INVALID_STATUS_TRANSITION", "A table order cannot be cancelled");
   change(order, "CANCELLED", "OWNER", at);
   return ok(publicOrder(order));
@@ -305,7 +309,7 @@ export function closeDay(at: Date = now()): number {
   const day = businessDay(at);
   let count = 0;
   for (const order of v2().orders.values()) {
-    if (!OPEN.has(order.status) || order.businessDate !== day) continue;
+    if (!OPEN_STATUSES.has(order.status) || order.businessDate !== day) continue;
     change(order, "NOT_COLLECTED", "KITCHEN", at);
     count += 1;
   }

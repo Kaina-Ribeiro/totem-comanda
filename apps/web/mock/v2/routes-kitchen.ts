@@ -1,13 +1,16 @@
 // Kitchen routes: board, Server-Sent Events, status moves, "Acabou",
-// close the day and the store pace (../pace.ts, which tells the streams).
+// close the day, the store pace (../pace.ts, which tells the streams) and the
+// counter PC's environments and tickets (environments.ts, tickets.ts).
 
 import type { ServerResponse } from "node:http";
 
 import { authDevice, ok, type Reply, type Request, type Route } from "../http.ts";
 import { kitchenPaceRoutes } from "../pace.ts";
+import { listEnvironments } from "./environments.ts";
 import { problem, type S } from "./http.ts";
 import { addKitchenListener, closeDay, collectedToday, moveOrder, openOrders, setAvailability } from "./orders.ts";
 import { sweep } from "./payments.ts";
+import { confirmTicket, nextTicket } from "./tickets.ts";
 
 const PING_MS = 15_000;
 
@@ -61,5 +64,8 @@ export const kitchenRoutes: Route[] = [
     }),
   ],
   ["POST", /^\/v2\/kitchen\/close-day$/, device(() => ok({ count: closeDay() } satisfies S["CloseDayResult"]))],
+  ["GET", /^\/v2\/kitchen\/environments$/, device(() => ok(listEnvironments()))],
+  ["GET", /^\/v2\/kitchen\/tickets\/next$/, device((req) => nextTicket(req.query.get("environmentId")))],
+  ["POST", /^\/v2\/kitchen\/tickets\/([^/]+)\/printed$/, device((_req, [id]) => confirmTicket(id))],
   ...kitchenPaceRoutes,
 ];

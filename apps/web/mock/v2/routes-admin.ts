@@ -1,6 +1,7 @@
 // Back-office routes. Catalogue saves are PUT upserts with the id in the
 // path, validated as a whole catalogue (422 MENU_INVALID). Owner login and
-// devices are in ./routes-devices.ts, the store pace in ../pace.ts, tables in ./tables.ts.
+// devices are in ./routes-devices.ts, the store pace in ../pace.ts, tables in ./tables.ts,
+// environments in ./environments.ts.
 
 import { randomBytes } from "node:crypto";
 
@@ -9,7 +10,19 @@ import { firstFile, imageSize } from "../media.ts";
 import { adminPaceRoutes } from "../pace.ts";
 import { schedulesOverlap } from "../schedule.ts";
 import { now, state } from "../state.ts";
-import { key, notFound, problem, type Entity, type EntityType, type S } from "./http.ts";
+import { deleteEnvironment, listEnvironments, saveEnvironment } from "./environments.ts";
+import {
+  environmentIdsOf,
+  invalidFields,
+  isItem,
+  key,
+  menuInvalid,
+  notFound,
+  problem,
+  type Entity,
+  type EntityType,
+  type S,
+} from "./http.ts";
 import { activeMenuV2, toWindows, validateCatalogue, type MenuError } from "./menu.ts";
 import { cancelOrder, dailyReport, setAvailability } from "./orders.ts";
 import { deviceAdminRoutes } from "./routes-devices.ts";
@@ -24,8 +37,6 @@ const owner =
     authOwner(req) ?? handler(req, params.map(decodeURIComponent));
 
 const invalid = (detail: string) => problem(422, "VALIDATION_FAILED", "Validation failed", detail);
-const menuInvalid = (errors: MenuError[]) =>
-  problem(422, "MENU_INVALID", "The menu would be broken", undefined, { errors });
 const mismatch = (type: EntityType, id: string): MenuError => ({
   field: "id",
   message: "the body id must be the path id",
@@ -44,6 +55,23 @@ function commit(entities: Map<string, Entity>, menus = v2().menus, badges = v2()
   return null;
 }
 
+/** Back-office reads always fill an item's environments (2.6.0). */
+const answered = (e: Entity): Entity => (isItem(e) ? { ...e, environmentIds: environmentIdsOf(e) } : e);
+
+/**
+ * Sets a saved item's environments as they are stored (2.6.0): `COZINHA` when left out,
+ * duplicates collapsed. Refuses `[]` and a `null` element.
+ */
+function normaliseEnvironments(entity: Entity): Reply | null {
+  if (!isItem(entity)) return null;
+  const ids: unknown[] = environmentIdsOf(entity);
+  if (!ids.length || ids.some((id) => typeof id !== "string")) {
+    return invalidFields([{ field: "environmentIds", message: "at least one id" }]);
+  }
+  entity.environmentIds = [...new Set(ids as string[])];
+  return null;
+}
+
 /** GET list, PUT upsert and DELETE for one family of entity types. */
 function catalogue(path: string, types: EntityType[]): Route[] {
   const base = `^\\/v2\\/admin\\/${path}`;
@@ -54,7 +82,8 @@ function catalogue(path: string, types: EntityType[]): Route[] {
       new RegExp(`${base}$`),
       owner((req) => {
         const only = req.query.get("type");
-        return ok([...v2().entities.values()].filter((e) => types.includes(e.type) && (!only || e.type === only)));
+        const listed = [...v2().entities.values()].filter((e) => types.includes(e.type) && (!only || e.type === only));
+        return ok(listed.map(answered));
       }),
     ],
     [
@@ -71,7 +100,7 @@ function catalogue(path: string, types: EntityType[]): Route[] {
         const next = new Map(v2().entities);
         for (const t of types) next.delete(key(t, id));
         next.set(key(saved.type, id), saved);
-        return commit(next) ?? ok(saved);
+        return normaliseEnvironments(saved) ?? commit(next) ?? ok(saved);
       }),
     ],
     [
@@ -247,6 +276,10 @@ export const adminRoutes: Route[] = [
       return setAvailability(id, available);
     }),
   ],
+
+  ["GET", /^\/v2\/admin\/environments$/, owner(() => ok(listEnvironments()))],
+  ["PUT", /^\/v2\/admin\/environments\/([^/]+)$/, owner((req, [id]) => saveEnvironment(id, req.body))],
+  ["DELETE", /^\/v2\/admin\/environments\/([^/]+)$/, owner((_req, [id]) => deleteEnvironment(id))],
 
   ["GET", /^\/v2\/admin\/badges$/, owner(() => ok(v2().badges))],
   [
