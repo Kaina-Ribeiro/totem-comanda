@@ -68,6 +68,13 @@ class SendTest(unittest.TestCase):
         self.send()
         self.assertEqual(self.spool.jobs, [("BT58", DATA)])
 
+    def test_a_leftover_that_cannot_be_deleted_is_reported_as_stuck(self):
+        self.spool.queued = {9: None}
+        self.spool.cancel_removes = False
+        error = self.fails("job_stuck")
+        self.assertEqual(error.detail, "after previous_job_waiting")
+        self.assertEqual(self.spool.jobs, [])
+
     def test_a_leftover_is_left_alone_when_the_queue_may_be_in_use_by_another_program(self):
         self.spool.queued = {9: None}
         with self.assertRaises(spooler.PrintError):

@@ -72,7 +72,7 @@ def send(spool, printer, data, clock=time.monotonic, sleep=time.sleep, drop_left
     """
     try:
         port = spool.port_of(printer)
-        require_no_leftover(spool, printer, drop_leftovers)
+        require_no_leftover(spool, printer, drop_leftovers, clock, sleep)
         require_device(spool, port)
         job = spool.start(printer, data)
         try:
@@ -85,16 +85,17 @@ def send(spool, printer, data, clock=time.monotonic, sleep=time.sleep, drop_left
         raise PrintError(SPOOLER_ERROR, describe(exc)) from None
 
 
-def require_no_leftover(spool, printer, delete):
+def require_no_leftover(spool, printer, delete, clock, sleep):
     """A job of ours still queued was never confirmed, so its ticket is offered again: left
     there, it would print a second time by itself."""
     leftovers = spool.pending(printer)
     if not leftovers:
         return
+    failure = PrintError(JOB_WAITING)
     if delete:
         for job in leftovers:
-            spool.cancel(printer, job)
-    raise PrintError(JOB_WAITING)
+            remove(spool, printer, job, failure, clock, sleep)
+    raise failure
 
 
 def abandon(spool, printer, job):
@@ -123,13 +124,18 @@ def follow(spool, printer, job, clock, sleep):
 
 def cancel(spool, printer, job, failure, clock, sleep):
     """Deletes the job, makes sure it is really gone, then raises the failure."""
+    remove(spool, printer, job, failure, clock, sleep)
+    raise failure
+
+
+def remove(spool, printer, job, failure, clock, sleep):
+    """Deletes the job and waits until it left the queue; a job that stays is JOB_STUCK."""
     spool.cancel(printer, job)
     deadline = clock() + CANCEL_TIMEOUT_SECONDS
     while spool.state(printer, job) is not None:
         if clock() >= deadline:
             raise PrintError(JOB_STUCK, f"after {failure.reason}")
         sleep(QUEUE_POLL_SECONDS)
-    raise failure
 
 
 # ------------------------------------------------------------------------------ windows
