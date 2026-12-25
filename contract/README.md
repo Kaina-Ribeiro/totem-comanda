@@ -35,7 +35,7 @@ one of those schemas changes both contracts.
 | Order id | `number` (the id) + `customerCheckNumber` (the short daily number on the success screen). |
 | Availability | `available` on/off, kept until changed. No "sold out today". |
 | Fiscal | No NFC-e and no CPF step in the pilot; the success screen shows the store's `invoiceNotice`. |
-| Phases | `x-phase` on each operation = the pilot plan phase that moved the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report, 6 waiter app support and the guest paper on the board's printer (after the pilot). |
+| Phases | `x-phase` on each operation = the pilot plan phase that moved the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report, 6 waiter app support, the guest paper on the board's printer, and environments and order tickets (after the pilot). |
 | Table orders | A kiosk order starts `PAID`; a table order, sent by a waiter, starts `PLACED`, with `tableNumber` and no `basketId`, and is paid when its check closes (in the waiter app). |
 
 ## Endpoints by area

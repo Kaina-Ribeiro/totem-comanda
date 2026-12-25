@@ -83,6 +83,14 @@ describe("the environment ticket queue", () => {
     );
   });
 
+  it("names the other environments with COZINHA first, joined by commas", () => {
+    environment("BAR", "Bar", true, 48); // 48 columns keep the last line whole.
+    environment("COPA", "Copa");
+    route("1001", ["COPA", "COZINHA"]);
+    tableOrder([burger, cola]);
+    expect(next("BAR").text.split("\n").at(-1)).toBe("     Este pedido também tem: COZINHA, COPA");
+  });
+
   it("queues for a table order, with its table", () => {
     const order = tableOrder();
     expect(next("COZINHA")).toMatchObject({
@@ -151,8 +159,12 @@ describe("the environment ticket queue", () => {
     const narrow = next("COZINHA").text.split("\n");
     expect(narrow.every((line) => line.length <= 32)).toBe(true);
     expect(narrow.slice(0, 2)).toEqual([" COZINHA QUENTE DOS PASTÉIS DA", "              CASA"]);
-    environment("COZINHA", "Cozinha", true, 48);
-    expect(next("COZINHA")).toMatchObject({ paperColumns: 48, text: expect.stringContaining("-".repeat(48)) });
+    environment("COZINHA", "Chapa", true, 48);
+    const renamed = next("COZINHA");
+    expect(renamed).toMatchObject({ paperColumns: 48, text: expect.stringContaining("-".repeat(48)) });
+    // The ticket was queued before the rename: it keeps the name it had then.
+    expect(renamed.text.split("\n")[0].trim()).toBe("COZINHA QUENTE DOS PASTÉIS DA CASA");
+    expect(renamed.text).not.toContain("CHAPA");
   });
 
   it("refuses an unknown environment or ticket, a missing environment and an id that is not a UUID", () => {

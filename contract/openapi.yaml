@@ -42,8 +42,9 @@ info:
       only by Go.
     - `x-phase` on each operation is the pilot v2 plan phase (`docs/plans/pilot-v2.md`) that
       moves the app onto it: 2 kiosk, 3 menu editor, 4 kitchen, store, devices, orders, report,
-      6 waiter app support and the guest paper on the board's printer (after the pilot; the web
-      app never calls the two receipt operations).
+      6 waiter app support, the guest paper on the board's printer, and environments and order
+      tickets (after the pilot; the web app never calls the two receipt operations, and the two
+      kitchen ticket operations are called by the ticket print program).
 servers:
   - url: http://localhost:4011
     description: Prism in front of the stateful mock (front-end work before Go v2 exists)
