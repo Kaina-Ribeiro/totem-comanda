@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Comanda Core API
-  version: 2.5.0
+  version: 2.6.0
   license:
     name: Proprietary
   description: |
@@ -69,8 +69,9 @@ paths:
       operationId: authenticateDevice
       summary: Exchange device credentials for a short-lived token
       description: |
-        Called by the BFF with the `deviceId` and `deviceSecret` typed at `/setup`, and by the
-        print program on the kiosk board (2.5.0) with the same kiosk device's credentials.
+        Called by the BFF with the `deviceId` and `deviceSecret` typed at `/setup`, by the print
+        program on the kiosk board (2.5.0) with the same kiosk device's credentials, and by the
+        ticket print program on the counter PC (2.6.0) with a `KITCHEN` device's credentials.
         A device disabled in the back office gets `403 DEVICE_DISABLED`.
       x-phase: 2
       security: []
@@ -1296,6 +1297,96 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
 
+  /v2/kitchen/environments:
+    get:
+      tags: [Kitchen]
+      operationId: listKitchenEnvironments
+      summary: The environments, for the ticket print program
+      description: The same list as `listEnvironments`.
+      x-phase: 6
+      security:
+        - deviceAuth: []
+      responses:
+        '200':
+          description: The environments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Environment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v2/kitchen/tickets/next:
+    get:
+      tags: [Kitchen]
+      operationId: getNextKitchenTicket
+      summary: The oldest waiting ticket of one environment
+      description: |
+        Changes nothing: it answers the same ticket until `confirmKitchenTicketPrinted`.
+        Offered: not yet confirmed, of an order of the current business day, of an environment
+        with `printTickets` on, and (unless it is a reprint) of an order still `PLACED`,
+        `PAID`, `PREPARING` or `READY`. A ticket that cannot be built is logged, passed over
+        and keeps waiting. `204` when none waits, also while `printTickets` is off. An unknown
+        `environmentId` is `404`; a missing one is `422`.
+      x-phase: 6
+      security:
+        - deviceAuth: []
+      parameters:
+        - name: environmentId
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/EntityId'
+          example: COZINHA
+      responses:
+        '200':
+          description: The ticket to print.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvironmentTicket'
+              example:
+                id: 7d4f1c2a-9b1e-4a57-8f3a-2c6d5e1b0a94
+                orderNumber: 20261225-0042
+                environmentId: COZINHA
+                paperColumns: 32
+                title: PEDIDO 42
+                text: "            COZINHA\n             MESA 7\n        25/12/2026 14:32\n--------------------------------\n2x Pastel de Carne\n   SEM:\n   - Cebola\n   Obs: bem passado\n--------------------------------\n  Este pedido também tem: BAR"
+        '204':
+          description: No ticket waits for this environment.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /v2/kitchen/tickets/{ticketId}/printed:
+    post:
+      tags: [Kitchen]
+      operationId: confirmKitchenTicketPrinted
+      summary: Confirm that a ticket was printed
+      description: |
+        Idempotent: confirming again is also `204`. An unknown ticket is `404`; a value that
+        is not a UUID is `422`. Confirmed only after the printer took the ticket, so a
+        program that stops in between prints it once more rather than losing it.
+      x-phase: 6
+      security:
+        - deviceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TicketId'
+      responses:
+        '204':
+          description: Confirmed (also when it already was).
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
   # ---------------------------------------------------------------- Admin
   /v2/admin/auth/login:
     post:
@@ -2154,6 +2245,110 @@ paths:
         '422':
           $ref: '#/components/responses/MenuInvalid'
 
+  /v2/admin/environments:
+    get:
+      tags: [Admin]
+      operationId: listEnvironments
+      summary: The store's environments ("Ambientes")
+      description: '`COZINHA` first, then in creation order. A store that never saved one answers only the built-in `COZINHA`.'
+      x-phase: 6
+      security:
+        - ownerAuth: []
+      responses:
+        '200':
+          description: The environments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Environment'
+              example:
+                - { id: COZINHA, name: Cozinha, paperColumns: 48, printTickets: false, isDefault: true }
+                - { id: BAR, name: Bar, paperColumns: 32, printTickets: true, isDefault: false }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v2/admin/environments/{environmentId}:
+    put:
+      tags: [Admin]
+      operationId: putEnvironment
+      summary: Create or replace an environment
+      description: |
+        The body `id` must be the path id. The name is stored without surrounding spaces and
+        must differ from every other environment's name ignoring case (`422
+        VALIDATION_FAILED`). A rename changes future tickets only.
+      x-phase: 6
+      security:
+        - ownerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EnvironmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Environment'
+            example: { id: BAR, name: Bar, paperColumns: 32, printTickets: true }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Environment'
+              example: { id: BAR, name: Bar, paperColumns: 32, printTickets: true, isDefault: false }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [Admin]
+      operationId: deleteEnvironment
+      summary: Delete an environment
+      description: |
+        Refused with `422 VALIDATION_FAILED` for `COZINHA`, and with `422 MENU_INVALID` while
+        an item lists it in `environmentIds`.
+      x-phase: 6
+      security:
+        - ownerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/EnvironmentId'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          description: '`COZINHA` (`VALIDATION_FAILED`), or an item still uses it (`MENU_INVALID`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                default:
+                  value:
+                    type: /problems/validation-failed
+                    title: Validation failed
+                    status: 422
+                    code: VALIDATION_FAILED
+                    errors:
+                      - field: id
+                        message: the default environment cannot be deleted
+                inUse:
+                  value:
+                    type: /problems/menu-invalid
+                    title: The menu would be broken
+                    status: 422
+                    code: MENU_INVALID
+                    errors:
+                      - field: environmentIds
+                        message: environment BAR does not exist
+                        rule: MISSING_LINK
+                        entity: { type: ITEM, id: cp-caldo-de-cana }
+
   /v2/admin/discount-rules:
     get:
       tags: [Admin]
@@ -2482,6 +2677,21 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/EntityId'
+    EnvironmentId:
+      name: environmentId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/EntityId'
+      example: BAR
+    TicketId:
+      name: ticketId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      example: 7d4f1c2a-9b1e-4a57-8f3a-2c6d5e1b0a94
 
   responses:
     NotModified:
@@ -3695,6 +3905,19 @@ components:
             `entities`.
           items:
             type: string
+        environmentIds:
+          type: array
+          nullable: true
+          minItems: 1
+          items:
+            type: string
+          description: |
+            Back office only (2.6.0): the environments whose tickets carry this product.
+            Saving without it (absent or `null`) means `["COZINHA"]`; `[]` is refused; an
+            unknown id is `422 MENU_INVALID` (`MISSING_LINK`); duplicates collapse. Back-office
+            reads always fill it. Never sent on a guest or waiter menu. No effect on option
+            and size items.
+          example: [BAR]
     PosEntityItem:
       description: |
         MODELS 5.9 and 5.10. `ITEM` is a product, an option inside a group, a size of a
@@ -3898,6 +4121,56 @@ components:
           example: '#4E3426'
         translations:
           $ref: '#/components/schemas/Translations'
+    PaperColumns:
+      type: integer
+      enum: [32, 48]
+      description: Characters per line. `32` for 56/58 mm paper, `48` for 80 mm.
+      example: 32
+    Environment:
+      type: object
+      x-comanda: true
+      description: A place of the store that gets its own order ticket (2.6.0).
+      required: [id, name, paperColumns, printTickets]
+      properties:
+        id:
+          $ref: '#/components/schemas/EntityId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: pt-BR, read by staff only.
+        paperColumns:
+          $ref: '#/components/schemas/PaperColumns'
+        printTickets:
+          type: boolean
+          description: '`false` = no ticket is queued, offered or alerted for this environment.'
+        isDefault:
+          type: boolean
+          readOnly: true
+          description: '`true` only for `COZINHA`, which cannot be deleted. Always answered, ignored in requests.'
+    EnvironmentTicket:
+      type: object
+      x-comanda: true
+      description: One environment's ticket of one order, as plain text (2.6.0).
+      required: [id, orderNumber, environmentId, paperColumns, title, text]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderNumber:
+          type: string
+        environmentId:
+          type: string
+        paperColumns:
+          $ref: '#/components/schemas/PaperColumns'
+        title:
+          type: string
+          description: '`PEDIDO <n>`; printed large, above `text`.'
+        text:
+          type: string
+          description: |
+            Lines separated by `\n`, at most `paperColumns` characters each, centred with
+            spaces, no printer control characters, no prices.
     LightMenuResponse:
       type: object
       description: |
