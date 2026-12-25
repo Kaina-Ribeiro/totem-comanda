@@ -88,20 +88,24 @@ def send(spool, printer, data, clock=time.monotonic, sleep=time.sleep, drop_left
         raise PrintError(SPOOLER_ERROR, describe(exc)) from None
 
 
-def clear_leftovers(spool, printer, clock=time.monotonic, sleep=time.sleep):
+def clear_leftovers(
+    spool, printer, clock=time.monotonic, sleep=time.sleep, taken_over=lambda: False
+):
     """Deletes our jobs left in the queue, for the one thread that prints on this printer.
     Raises PrintError when there was one (deleted, or stuck) or the queue cannot be read."""
     try:
-        require_no_leftover(spool, printer, True, clock, sleep)
+        require_no_leftover(spool, printer, True, clock, sleep, taken_over)
     except OSError as exc:
         raise PrintError(SPOOLER_ERROR, describe(exc)) from None
 
 
-def require_no_leftover(spool, printer, delete, clock, sleep):
+def require_no_leftover(spool, printer, delete, clock, sleep, taken_over=lambda: False):
     """A job of ours still queued was never confirmed, so its ticket is offered again: left
     there, it would print a second time by itself."""
     leftovers = spool.pending(printer)
-    if not leftovers:
+    # Asked after the listing: what was listed before another thread took the printer over
+    # cannot be a job of that thread.
+    if not leftovers or taken_over():
         return
     failure = PrintError(JOB_WAITING)
     if delete:

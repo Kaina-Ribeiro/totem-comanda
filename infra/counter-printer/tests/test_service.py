@@ -430,11 +430,9 @@ class OrphanJobTest(ServiceTestCase):
         made = self.service({"COZINHA": "BT-A"}, stop=threading.Event())
         self.addCleanup(made.close)
         made.start()
-        self.assertTrue(wait_until(lambda: self.api.next_calls))
+        line = "event=print outcome=failure printer=BT-B reason=previous_job_waiting"
+        self.assertTrue(wait_until(lambda: self.lines_with(line)))
         self.assertEqual((self.spool.cancelled, self.spool.queued), ([9], {}))
-        self.assertTrue(
-            self.lines_with("event=print outcome=failure printer=BT-B reason=previous_job_waiting")
-        )
 
     def test_at_start_a_printer_mapped_while_the_sweep_runs_is_left_to_its_own_thread(self):
         made = self.service({})
@@ -450,6 +448,53 @@ class OrphanJobTest(ServiceTestCase):
         made.clear_unmapped_queues()
         self.assertEqual((self.spool.cancelled, self.spool.queued), ([], {9: None}))
 
+    def test_at_start_a_printer_that_never_answers_does_not_hold_back_the_mapped_ones(self):
+        self.api.waiting = {"COZINHA": [FOOD]}
+        answered = threading.Event()
+        listing = self.spool.pending
+
+        def unreachable(printer):
+            if printer == "BT-B":
+                answered.wait()
+            return listing(printer)
+
+        self.spool.pending = unreachable
+        made = self.service({"COZINHA": "BT-A"}, stop=threading.Event())
+        self.addCleanup(answered.set)
+        self.addCleanup(made.close)
+        made.start()
+        self.assertTrue(wait_until(lambda: self.spool.jobs, timeout=2))
+        self.assertEqual(self.spool.jobs[0], ("BT-A", paper(FOOD)))
+
+    def test_at_start_a_printer_mapped_while_its_queue_is_listed_keeps_its_job(self):
+        made = self.service({})
+
+        def mapped_and_sent_meanwhile(printer):
+            if printer != "BT-B":
+                return []
+            made.choose_printer("COZINHA", "BT-B")
+            return [9]  # the job its own thread has just sent
+
+        self.spool.pending = mapped_and_sent_meanwhile
+        made.clear_unmapped_queues()
+        self.assertEqual(self.spool.cancelled, [])
+
+    def test_a_stuck_test_page_that_then_leaves_the_queue_clears_the_error(self):
+        self.api.environment_list = (Environment("COZINHA", "Cozinha", 32, False),)
+        made = self.service({"COZINHA": "BT-A"})
+        self.spool.polls = None
+        self.spool.cancel_removes = False
+        made.request_test("COZINHA")
+        with mock.patch.object(spooler, "JOB_TIMEOUT_SECONDS", 0):
+            with mock.patch.object(spooler, "CANCEL_TIMEOUT_SECONDS", 0):
+                made.worker("BT-A").step()
+        self.assertEqual(
+            self.states(made)["COZINHA"], "Erro: há uma impressão parada na fila do Windows"
+        )
+        self.spool.queued = {}
+        made.worker("BT-A").step()
+        self.assertEqual(self.states(made)["COZINHA"], service.PRINTING_OFF)
+
     def test_at_start_a_printer_that_fails_does_not_keep_the_others_or_the_program_back(self):
         self.orphan_on("BT-B")
         listing = self.spool.pending
@@ -464,7 +509,7 @@ class OrphanJobTest(ServiceTestCase):
         made = self.service({"COZINHA": "BT-A"}, stop=threading.Event())
         self.addCleanup(made.close)
         made.start()
-        self.assertTrue(wait_until(lambda: self.api.next_calls))
+        self.assertTrue(wait_until(lambda: self.spool.cancelled and self.api.next_calls))
         self.assertEqual(self.spool.cancelled, [9])
 
 

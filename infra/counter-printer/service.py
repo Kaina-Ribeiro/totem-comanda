@@ -8,6 +8,7 @@ The log has one line per change: order number, environment id and printer name, 
 device secret, the token or what a ticket says.
 """
 
+import functools
 import logging
 import queue
 import threading
@@ -282,6 +283,8 @@ class PrinterWorker:
             spooler.send(self.service.spool, self.printer, data)
         except spooler.PrintError as failure:
             self.status.print_failed(self.printer, failure, **context)
+            # The job is still queued: the pass that finds it gone must clear the error.
+            self.queue_failed |= failure.reason == spooler.JOB_STUCK
             return False
         self.status.recovered(self.printer)
         return True
@@ -340,8 +343,10 @@ class Service:
         threading.Thread(target=self.run, daemon=True).start()
 
     def run(self):
-        # Before the first tick, so no mapped printer's thread has started yet.
-        self.guarded("restart", self.clear_unmapped_queues)
+        # Beside the loop: an unused printer that is slow or never answers (an unreachable shared
+        # printer) must not hold back the mapped ones.
+        sweep = ("restart", self.clear_unmapped_queues)
+        threading.Thread(target=self.guarded, args=sweep, daemon=True).start()
         while not self.stop.is_set():
             self.stop.wait(self.guarded("service", self.tick))
 
@@ -349,12 +354,14 @@ class Service:
         """Once at start: a job left by the last run may sit on a printer that nothing is mapped
         to any more, which gets no thread to clear it."""
         for printer in self.spool.printers():
-            # Read at each printer's turn: one mapped while the sweep runs has its own thread, and
-            # the sweep must not delete the job that thread is sending.
+            # A printer with a thread of its own is left to it: the sweep must not delete the job
+            # that thread is sending. Both checks are made at this printer's turn, and the second
+            # after the listing, for one mapped while its queue was being read.
             if printer in self.settings.printers.values():
                 continue
+            has_thread = functools.partial(self.workers.__contains__, printer)
             try:
-                spooler.clear_leftovers(self.spool, printer)
+                spooler.clear_leftovers(self.spool, printer, taken_over=has_thread)
             except spooler.PrintError as failure:
                 self.log.event(
                     "print",

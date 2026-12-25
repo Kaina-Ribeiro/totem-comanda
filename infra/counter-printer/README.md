@@ -133,7 +133,9 @@ with order number, environment id and printer; never the secret or what a ticket
 | Why? | the same line: `event=print ... reason=printer_off`, `event=api ... step=next reason=unreachable detail=...`, `event=program ... reason=<error> at=<function>:<line>`; a Windows failure adds `winerror=<code>` |
 
 An environment deleted in the back office shows once as `event=environment outcome=gone`. A job
-that could not be deleted shows as `event=cancel outcome=failure`.
+that could not be cancelled after a failed send shows as `event=cancel outcome=failure`; a
+leftover job that cannot be deleted shows as `event=print` with `reason=job_stuck` or
+`reason=spooler_error`.
 
 ```powershell
 Select-String -Path $env:LOCALAPPDATA\ComandaImpressao\program.log -Pattern "outcome=failure"
