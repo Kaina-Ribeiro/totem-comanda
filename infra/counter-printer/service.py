@@ -195,7 +195,21 @@ class PrinterWorker:
                 )
 
     def serve(self, environment):
-        """One ticket of one environment. Returns the seconds to back off, or None."""
+        """One ticket of one environment, from next to confirm. Returns the seconds to back off,
+        or None."""
+        # After a change of printer, the old printer's thread may still be on this environment,
+        # and two threads would print the same ticket.
+        lock = self.service.environment_lock(environment.id)
+        if not lock.acquire(blocking=False):
+            return None
+        try:
+            if self.service.settings.printers.get(environment.id) != self.printer:
+                return None
+            return self.deliver(environment)
+        finally:
+            lock.release()
+
+    def deliver(self, environment):
         try:
             ticket = self.service.api.next_ticket(environment.id)
         except NotFound:
@@ -279,6 +293,7 @@ class Service:
         self.printed = deque(maxlen=REMEMBERED_TICKETS)
         self.workers = {}
         self.workers_lock = threading.Lock()
+        self.environment_locks = {}
         self.running = False
         self.reload_at = 0
 
@@ -346,6 +361,9 @@ class Service:
     def environments_to_print(self, printer):
         chosen = self.settings.printers
         return [e for e in self.environments if e.print_tickets and chosen.get(e.id) == printer]
+
+    def environment_lock(self, environment_id):
+        return self.environment_locks.setdefault(environment_id, threading.Lock())
 
     def worker(self, printer):
         with self.workers_lock:

@@ -190,6 +190,46 @@ class TicketTest(ServiceTestCase):
         self.assertTrue(wait_until(lambda: self.api.confirm_calls == ["t-2", "t-1"]))
 
 
+class ChangedPrinterTest(ServiceTestCase):
+    """The user picks another printer while the old printer's thread is busy."""
+
+    def block_first_job_of_bt_a(self, made):
+        """Runs BT-A's pass in a thread, held inside its first job. Returns what finishes it."""
+        started, release = threading.Event(), threading.Event()
+        self.spool.on_start = lambda printer: printer == "BT-A" and (
+            started.set(),
+            release.wait(10),
+        )
+        pass_of_a = threading.Thread(target=made.worker("BT-A").step, daemon=True)
+        pass_of_a.start()
+        self.addCleanup(release.set)
+        self.assertTrue(started.wait(5))
+
+        def finish():
+            release.set()
+            pass_of_a.join(5)
+
+        return finish
+
+    def test_the_new_printer_does_not_print_the_ticket_the_old_one_has_in_hand(self):
+        self.api.waiting = {"COZINHA": [FOOD]}
+        made = self.service({"COZINHA": "BT-A"})
+        finish = self.block_first_job_of_bt_a(made)
+        made.choose_printer("COZINHA", "BT-B")
+        made.worker("BT-B").step()
+        finish()
+        self.assertEqual(self.spool.jobs, [("BT-A", paper(FOOD))])
+        self.assertEqual(self.api.confirm_calls, ["t-1"])
+
+    def test_the_old_printer_drops_an_environment_moved_away_during_its_pass(self):
+        self.api.waiting = {"COZINHA": [FOOD], "BAR": [DRINK]}
+        made = self.service({"COZINHA": "BT-A", "BAR": "BT-A"})
+        finish = self.block_first_job_of_bt_a(made)
+        made.choose_printer("BAR", "BT-B")
+        finish()
+        self.assertEqual(self.api.next_calls, ["COZINHA"])
+
+
 class TestPageTest(ServiceTestCase):
     def test_it_prints_with_printing_off(self):
         self.api.environment_list = (Environment("BAR", "Bar", 32, False),)
