@@ -11,6 +11,8 @@ Python 3.13 standard library only (`ctypes`, `tkinter`); PyInstaller is used to 
 
 Windows 10 x64. Do the steps in order.
 
+**One PC only.** Do not run the program on two PCs: both would fetch and print the same tickets.
+
 ### 1. Add the printer
 
 Plug the thermal printer into USB and switch it on. Windows adds no printer by itself, so in
@@ -25,8 +27,9 @@ Add-Printer -Name "BT58" -DriverName "Generic / Text Only" -PortName USB001
 
 - **Always use the same USB socket.** Another socket can give the printer another port, and the
   program then says it is off or unplugged.
-- Leave the printer's "Keep printed documents" option off (the default): with it on, no job ever
-  leaves the queue, so no ticket is ever confirmed.
+- Leave the printer's "Keep printed documents" option off (the default). With it on, no job ever
+  leaves the queue: each one is cancelled after 15 s and **the same ticket prints again and
+  again**.
 
 ### 2. Build the program
 
@@ -34,7 +37,9 @@ On a Windows x64 PC (this one or any other), with internet:
 
 1. Install Python 3.13 (64-bit) from python.org, keeping "tcl/tk and IDLE" and the `py` launcher.
 2. Copy this folder to the PC.
-3. Run `build.cmd`. The result is `dist\ComandaImpressao.exe`.
+3. Run `build.cmd` (a double-click is enough; the window stays open at the end). The result is
+   `dist\ComandaImpressao.exe`. From a script or over SSH, set `NOPAUSE` so it does not wait for a
+   key: `set NOPAUSE=1&& build.cmd` in `cmd`, `$env:NOPAUSE=1; .\build.cmd` in PowerShell.
 
 Copy the `.exe` to a folder where it will stay, such as
 `%LOCALAPPDATA%\Programs\ComandaImpressao\`: it registers that path to start with Windows. The
@@ -43,10 +48,15 @@ counter PC needs neither Python nor this folder afterwards.
 If Windows Defender removes the file, change `--onefile` to `--onedir` in `build.cmd` and copy the
 whole `dist\ComandaImpressao\` folder instead.
 
-### 3. Create the device
+### 3. Create the device and set the width
 
-In the back office, "Aparelhos", create a `KITCHEN` device of its own (for example "Impressão do
-balcão"), so it can be disabled alone. Keep its id and secret at hand.
+In the back office:
+
+1. In "Aparelhos", create a `KITCHEN` device of its own (for example "Impressão do balcão"), so it
+   can be disabled alone. Keep its id and secret at hand.
+2. In "Ambientes", set the width of Cozinha to **"56/58 mm"** for the BT58: it starts at 80 mm.
+   Create the other environments (for example Bar) at the same width. Leave "Imprimir comandas"
+   off for now.
 
 ### 4. First run
 
@@ -62,12 +72,28 @@ delete that file.
 
 - The program runs only while its Windows user is signed in: keep it signed in.
 - Turn sleep off (`powercfg /change standby-timeout-ac 0`, as administrator).
-- Leave the window open or minimised. Closing it stops the printing.
+- Leave the window open or minimised. Closing it stops the printing (it first waits, up to 25 s,
+  for a ticket being printed).
 - In the waiter app, keep "Imprimir comandas da cozinha" (browser printing) off, or every order
   prints twice.
+- **Do not cancel jobs in the printer's queue by hand** unless the window says one is stuck. A job
+  you delete while the printer is on counts as printed, and that ticket is lost.
 
-To stop it from starting with Windows:
-`reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v ComandaImpressao /f`
+### 6. Turn printing on
+
+Last, when the test pages print right, the checklist below has passed and the waiter app with the
+warning and "Reimprimir" is in use: in the back office, "Ambientes", turn "Imprimir comandas" on
+for Cozinha and the other environments.
+
+### Stopping it for good
+
+The program writes its start-with-Windows entry again every time it starts, so removing the entry
+alone does not last. Close the program, delete `ComandaImpressao.exe` (and its folder), then
+remove the entry:
+
+```powershell
+reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v ComandaImpressao /f
+```
 
 ## What the window says
 
@@ -78,15 +104,16 @@ To stop it from starting with Windows:
 | Impressora não encontrada | Windows no longer has the chosen printer |
 | Impressão desligada no painel | "Imprimir comandas" is off in the back office; "Testar" still works |
 | Erro: impressora desligada ou desconectada | The USB printer is not there |
-| Erro: há uma impressão parada na fila do Windows | Open the printer's queue and cancel the job |
+| Erro: há uma impressão parada na fila do Windows | A job does not leave the queue. Open the printer's queue and cancel it; if it stays, restart the PC |
+| Erro: havia uma impressão parada na fila; tentando de novo | A job left from before was deleted; the ticket prints on the next try. Nothing to do |
 | Erro: a impressora não respondeu | The job did not leave the queue in 15 s; it was cancelled |
 | Erro: o Windows recusou a impressão / falha no serviço de impressão | See the log |
 
 An error stays until a ticket or a test page prints on that printer. The top line says
 "Conectado", "Sem conexão", "Credenciais recusadas" or "Aparelho desativado".
 
-**No paper is not detected.** The BT58 takes the job with the roll out, the ticket counts as
-printed and is lost; reprint it from the waiter app.
+**No paper and an open cover are not detected.** Tested on the BT58: the job leaves the queue as
+if printed, so the ticket counts as printed and is lost. Reprint it from the waiter app.
 
 ## Log
 
@@ -97,7 +124,9 @@ with order number, environment id and printer; never the secret or what a ticket
 | --- | --- |
 | Is it printing? | `event=ticket outcome=printed` followed by `outcome=confirmed` |
 | Did something fail? | `outcome=failure` |
-| Why? | the same line: `event=print ... reason=printer_off`, `event=api ... step=next reason=unreachable detail=...`, `event=program ... reason=<error> at=<function>:<line>` |
+| Why? | the same line: `event=print ... reason=printer_off`, `event=api ... step=next reason=unreachable detail=...`, `event=program ... reason=<error> at=<function>:<line>`; a Windows failure adds `winerror=<code>` |
+
+An environment deleted in the back office shows once as `event=environment outcome=gone`.
 
 ```powershell
 Select-String -Path $env:LOCALAPPDATA\ComandaImpressao\program.log -Pattern "outcome=failure"
@@ -105,7 +134,8 @@ Select-String -Path $env:LOCALAPPDATA\ComandaImpressao\program.log -Pattern "out
 
 ## Check the Windows side from a command line
 
-With Python on the PC, in this folder (also over SSH, without the window):
+With Python on the PC, in this folder (also over SSH, without the window). Close the program
+before `test`, or the two may get in each other's way; `test` never deletes a job already queued.
 
 ```powershell
 python spooler_check.py list           # printers, ports, USB device present, job of ours queued
@@ -123,7 +153,8 @@ Run it before turning "Imprimir comandas" on in a store (design, sections 8 and 
 - [ ] The same with the USB cable unplugged.
 - [ ] The same switched off in the middle of a long ticket (a repeat is expected, a loss is not).
 - [ ] On battery with the cable out: not confirmed.
-- [ ] No paper, and cover open: write down what happens. A ticket counted as printed here is lost.
+- [ ] No paper, and cover open: expected to count as printed and be lost (known on the BT58).
+      Another printer model may behave differently: write down what happens.
 - [ ] Restart Windows and sign in: the program opens by itself.
 - [ ] Open it twice: the second one says it is already open.
 
