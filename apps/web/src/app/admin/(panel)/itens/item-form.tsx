@@ -10,6 +10,7 @@ import {
   OptionRows,
   TextsFields,
 } from "@/components/admin/catalogue-fields";
+import { FieldError } from "@/components/admin/field";
 import { ActionForm, SubmitButton } from "@/components/admin/form";
 import { FormTabs } from "@/components/admin/form-tabs";
 import { LinkList } from "@/components/admin/link-list";
@@ -27,7 +28,7 @@ import {
   putItem,
   sectionsPart,
 } from "@/lib/admin/catalogue";
-import { type AdminItem, type Item, readItem, readOptionRows } from "@/lib/admin/catalogue-form";
+import { type AdminItem, type Environment, type Item, readItem, readOptionRows } from "@/lib/admin/catalogue-form";
 import { type FormState, saveBoth, text } from "@/lib/admin/form";
 import { openableGroups } from "@/lib/admin/group-options";
 import { sectionChanges, sectionIdsOf } from "@/lib/admin/item-sections";
@@ -74,6 +75,31 @@ async function saveItem(_: FormState, form: FormData): Promise<FormState> {
   // A new item goes to its page, where it gets groups, sizes, allergens and a category.
   if (createdId) redirect(`/admin/itens/${encodeURIComponent(createdId)}?novo=1`);
   return state;
+}
+
+/** None for an option in no category: it is never a line of its own, so no ticket carries it by itself. */
+const offeredEnvironments = (environments: Environment[], isOption: boolean, categories: string[]) =>
+  isOption && categories.length === 0 ? [] : environments;
+
+/**
+ * The environments whose tickets carry this product (contract 2.6.0); without a
+ * saved choice, the default one. Nothing to offer, no card: `environmentCard`
+ * tells `readItem` it was shown.
+ */
+function EnvironmentsCard({ environments, selected }: { environments: Environment[]; selected?: string[] | null }) {
+  if (!environments.length) return null;
+  const ticked = selected ?? environments.filter((e) => e.isDefault).map((e) => e.id);
+  return (
+    <Card className="flex flex-col gap-4">
+      <input type="hidden" name="environmentCard" value="on" />
+      <div>
+        <h2 className="text-lg font-bold tracking-[-0.01em]">Ambientes</h2>
+        <p className="text-sm text-muted">Só a equipe vê: define em quais comandas o produto sai.</p>
+      </div>
+      <CheckList name="environmentIds" choices={environments.map((e) => ({ value: e.id, label: e.name }))} selected={ticked} />
+      <FieldError name="environmentIds" />
+    </Card>
+  );
 }
 
 /** Create: the kind of item, its name and price (and a combo's parts). The rest is on its page. */
@@ -123,6 +149,7 @@ export function NewItemForm({ catalogue }: { catalogue: Catalogue }) {
           )}
         </fieldset>
       </Card>
+      <EnvironmentsCard environments={catalogue.environments} />
       <div>
         <SubmitButton pendingLabel="Criando…">Criar item</SubmitButton>
       </div>
@@ -213,6 +240,11 @@ export function ItemForm({ item, catalogue, takeOut = false }: { item: AdminItem
         />
         {!isOption && currentSections.length === 0 && <p className="text-sm font-semibold text-danger">Fora do cardápio: o totem não mostra este item.</p>}
       </Card>
+
+      <EnvironmentsCard
+        environments={offeredEnvironments(catalogue.environments, isOption, currentSections)}
+        selected={item.environmentIds}
+      />
 
       {item.type === "SIZED_ITEM" && (
         <Card className="flex flex-col gap-4">
