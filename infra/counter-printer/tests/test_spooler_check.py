@@ -42,6 +42,12 @@ class SpoolerCheckTest(unittest.TestCase):
         self.assertEqual(self.run_check("test", "BT58"), 1)
         self.assertRegex(self.lines[-1], r"^not confirmed: job_error status=0x2 in \d+ ms$")
 
+    def test_test_does_not_delete_a_job_the_program_may_be_printing(self):
+        self.spool.queued = {9: None}
+        self.assertEqual(self.run_check("test", "BT58"), 1)
+        self.assertRegex(self.lines[-1], r"^not confirmed: previous_job_waiting in \d+ ms$")
+        self.assertEqual(self.spool.cancelled, [])
+
     def test_anything_else_shows_how_to_use_it(self):
         for argv in ((), ("test",), ("list", "x"), ("print", "BT58")):
             with self.subTest(argv=argv):

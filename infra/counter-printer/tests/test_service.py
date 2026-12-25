@@ -156,6 +156,21 @@ class TicketTest(ServiceTestCase):
         self.assertEqual(self.api.confirm_calls, ["t-1"])
         self.assertEqual(self.states(made)["COZINHA"], "Pronta")
 
+    def test_a_leftover_job_is_deleted_and_the_ticket_then_prints_once(self):
+        self.api.waiting = {"COZINHA": [FOOD]}
+        self.spool.queued = {9: None}
+        made = self.service()
+        worker = made.worker("BT-A")
+        worker.step()
+        self.assertEqual((self.spool.cancelled, self.spool.jobs), ([9], []))
+        self.assertEqual(
+            self.states(made)["COZINHA"],
+            "Erro: havia uma impressão parada na fila; tentando de novo",
+        )
+        worker.step()
+        self.assertEqual(self.spool.jobs, [("BT-A", paper(FOOD))])
+        self.assertEqual(self.api.confirm_calls, ["t-1"])
+
     def test_two_environments_on_one_printer_print_one_at_a_time_as_separate_tickets(self):
         self.api.waiting = {"COZINHA": [FOOD], "BAR": [DRINK]}
         made = self.service({"COZINHA": "BT-A", "BAR": "BT-A"})

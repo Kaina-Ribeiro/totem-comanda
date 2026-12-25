@@ -11,7 +11,8 @@ import time
 import uuid
 from ctypes import wintypes
 
-DOCUMENT_NAME = "Comanda"
+# Jobs with this name are deleted when left over, so no other program may use it.
+DOCUMENT_NAME = "ComandaImpressao"
 
 JOB_STATUS_ERROR = 0x2
 JOB_STATUS_DELETING = 0x4
@@ -52,18 +53,43 @@ class PrintError(Exception):
         self.detail = detail
 
 
-def send(spool, printer, data, clock=time.monotonic, sleep=time.sleep):
-    """Prints one job and returns once it counts as printed; raises PrintError otherwise."""
+def send(spool, printer, data, clock=time.monotonic, sleep=time.sleep, drop_leftovers=True):
+    """Prints one job and returns once it counts as printed; raises PrintError otherwise.
+
+    `drop_leftovers` deletes jobs of ours found in the queue: only for the one thread that
+    prints on this printer, or it would delete a job that another one is printing.
+    """
     try:
         port = spool.port_of(printer)
-        if spool.pending(printer):
-            raise PrintError(JOB_WAITING)
+        require_no_leftover(spool, printer, drop_leftovers)
         require_device(spool, port)
         job = spool.start(printer, data)
-        follow(spool, printer, job, clock, sleep)
+        try:
+            follow(spool, printer, job, clock, sleep)
+        except OSError:
+            abandon(spool, printer, job)
+            raise
         require_device(spool, port)
     except OSError as exc:
         raise PrintError(SPOOLER_ERROR, type(exc).__name__) from None
+
+
+def require_no_leftover(spool, printer, delete):
+    """A job of ours still queued was never confirmed, so its ticket is offered again: left
+    there, it would print a second time by itself."""
+    leftovers = spool.pending(printer)
+    if not leftovers:
+        return
+    if delete:
+        for job in leftovers:
+            spool.cancel(printer, job)
+    raise PrintError(JOB_WAITING)
+
+
+def abandon(spool, printer, job):
+    """Best effort on the way out of a failure, so the job does not print by itself later."""
+    with contextlib.suppress(OSError, PrintError):
+        spool.cancel(printer, job)
 
 
 def require_device(spool, port):
@@ -247,9 +273,9 @@ class WindowsSpool:
     Failures are OSError, except a printer Windows does not have (PrintError).
     """
 
-    def __init__(self):
-        self.winspool = load_winspool()
-        self.setupapi = load_setupapi()
+    def __init__(self, winspool=None, setupapi=None):
+        self.winspool = winspool or load_winspool()
+        self.setupapi = setupapi or load_setupapi()
 
     def printers(self):
         flags = PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS
@@ -279,7 +305,7 @@ class WindowsSpool:
             return info.pPortName or ""
 
     def pending(self, printer):
-        """Whether a job of ours is still in the printer's queue."""
+        """The ids of our jobs still in the printer's queue."""
         returned = wintypes.DWORD()
         with self.opened(printer) as handle:
             listing = functools.partial(
@@ -289,7 +315,7 @@ class WindowsSpool:
                 lambda data, size, needed: listing(data, size, needed, ctypes.byref(returned))
             )
             jobs = records(JobInfo1, buffer, returned.value)
-            return any(job.pDocument == DOCUMENT_NAME for job in jobs)
+            return [job.JobId for job in jobs if job.pDocument == DOCUMENT_NAME]
 
     def start(self, printer, data):
         """Queues the bytes as one RAW job and returns its id."""
@@ -304,7 +330,10 @@ class WindowsSpool:
                 self.winspool.SetJobW(handle, job, 0, None, JOB_CONTROL_DELETE)
                 self.winspool.EndDocPrinter(handle)
                 raise
-            check(self.winspool.EndDocPrinter(handle))
+            if not self.winspool.EndDocPrinter(handle):
+                error = windows_error()
+                self.winspool.SetJobW(handle, job, 0, None, JOB_CONTROL_DELETE)
+                raise error
             return job
 
     def write_page(self, handle, data):

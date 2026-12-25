@@ -60,10 +60,40 @@ class SendTest(unittest.TestCase):
         self.assertEqual(error.detail, "after job_timeout")
         self.assertEqual(self.spool.cancelled, [1])
 
-    def test_nothing_is_sent_while_a_job_of_ours_is_still_queued(self):
-        self.spool.queued = {9: None}
+    def test_a_leftover_job_of_ours_is_deleted_and_nothing_is_sent_this_time(self):
+        self.spool.queued = {8: None, 9: None}
         self.fails("previous_job_waiting")
         self.assertEqual(self.spool.jobs, [])
+        self.assertEqual(self.spool.cancelled, [8, 9])
+        self.send()
+        self.assertEqual(self.spool.jobs, [("BT58", DATA)])
+
+    def test_a_leftover_is_left_alone_when_the_queue_may_be_in_use_by_another_program(self):
+        self.spool.queued = {9: None}
+        with self.assertRaises(spooler.PrintError):
+            spooler.send(self.spool, "BT58", DATA, drop_leftovers=False)
+        self.assertEqual((self.spool.cancelled, self.spool.jobs), ([], []))
+
+    def test_a_job_is_cancelled_when_it_cannot_be_followed(self):
+        def broken(printer, job):
+            raise PermissionError("access denied")
+
+        self.spool.polls = None
+        self.spool.state = broken
+        self.fails("spooler_error")
+        self.assertEqual(self.spool.cancelled, [1])
+        self.assertEqual(self.spool.queued, {})
+
+    def test_a_cancel_that_fails_too_still_reports_the_first_error(self):
+        def broken_state(printer, job):
+            raise PermissionError("access denied")
+
+        def broken_cancel(printer, job):
+            raise ConnectionError("spooler gone")
+
+        self.spool.state = broken_state
+        self.spool.cancel = broken_cancel
+        self.assertEqual(self.fails("spooler_error").detail, "PermissionError")
 
     def test_nothing_is_sent_to_a_usb_printer_that_is_off_or_unplugged(self):
         self.spool.absent = {"USB001"}

@@ -22,14 +22,17 @@ def list_printers(spool, out):
             usb = "not_usb"
         else:
             usb = "present" if spool.usb_present(port) else "absent"
-        out(f"printer={printer!r} port={port} usb={usb} our_job_queued={spool.pending(printer)}")
+        queued = bool(spool.pending(printer))
+        out(f"printer={printer!r} port={port} usb={usb} our_job_queued={queued}")
     return 0
 
 
 def test_printer(spool, printer, out):
     started = time.monotonic()
     try:
-        spooler.send(spool, printer, escpos.test_page(TEST_NAME, TEST_COLUMNS))
+        page = escpos.test_page(TEST_NAME, TEST_COLUMNS)
+        # The program may be printing on this printer: its job must not be deleted.
+        spooler.send(spool, printer, page, drop_leftovers=False)
         result, code = "confirmed", 0
     except spooler.PrintError as exc:
         detail = f" {exc.detail}" if exc.detail else ""

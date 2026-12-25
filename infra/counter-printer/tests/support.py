@@ -55,7 +55,7 @@ class FakeSpool:
         return port not in self.absent
 
     def pending(self, printer):
-        return any(self.owners.get(job, printer) == printer for job in list(self.queued))
+        return [job for job in list(self.queued) if self.owners.get(job, printer) == printer]
 
     def start(self, printer, data):
         self.on_start(printer)

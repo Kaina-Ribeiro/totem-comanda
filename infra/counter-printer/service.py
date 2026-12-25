@@ -43,10 +43,11 @@ CHOOSE_PRINTER = "Escolha a impressora"
 PRINTER_MISSING = "Impressora não encontrada"
 PRINTING_OFF = "Impressão desligada no painel"
 STUCK_QUEUE = "há uma impressão parada na fila do Windows"
+LEFTOVER_DROPPED = "havia uma impressão parada na fila; tentando de novo"
 FAILURES = {
     spooler.PRINTER_NOT_FOUND: "impressora não encontrada",
     spooler.PRINTER_OFF: "impressora desligada ou desconectada",
-    spooler.JOB_WAITING: STUCK_QUEUE,
+    spooler.JOB_WAITING: LEFTOVER_DROPPED,
     spooler.JOB_STUCK: STUCK_QUEUE,
     spooler.JOB_ERROR: "o Windows recusou a impressão",
     spooler.JOB_TIMEOUT: "a impressora não respondeu",
