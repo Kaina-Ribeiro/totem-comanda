@@ -79,6 +79,12 @@ class EventLog:
         self.last.pop(channel, None)
 
 
+def crash_fields(exc):
+    """What broke and where, never the message: it could quote a setting or a ticket."""
+    site = traceback.extract_tb(exc.__traceback__)[-1]
+    return {"outcome": "failure", "reason": type(exc).__name__, "at": f"{site.name}:{site.lineno}"}
+
+
 class Status:
     """What the window says about the API and about each printer's last job."""
 
@@ -295,15 +301,7 @@ class Service:
         try:
             return step()
         except Exception as exc:
-            site = traceback.extract_tb(exc.__traceback__)[-1]
-            self.log.change(
-                channel,
-                "program",
-                logging.ERROR,
-                outcome="failure",
-                reason=type(exc).__name__,
-                at=f"{site.name}:{site.lineno}",
-            )
+            self.log.change(channel, "program", logging.ERROR, **crash_fields(exc))
             return ERROR_WAIT_SECONDS
 
     def tick(self):

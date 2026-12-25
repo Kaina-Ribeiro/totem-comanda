@@ -16,7 +16,7 @@ from pathlib import Path
 import settings
 import spooler
 from api_client import ApiClient, ApiError, AuthRefused
-from service import DISABLED, REFUSED, Service
+from service import DISABLED, REFUSED, EventLog, Service, crash_fields
 
 APP_NAME = "ComandaImpressao"
 TITLE = "Comanda · Impressão"
@@ -114,6 +114,19 @@ def run(root):
     logger.info("event=program outcome=stopped")
 
 
+def log_crash(exc):
+    EventLog().event("program", logging.ERROR, **crash_fields(exc))
+
+
+def logged(step, root):
+    """Runs `step`, leaving a trace in the log when it crashes."""
+    try:
+        step(root)
+    except Exception as exc:
+        log_crash(exc)
+        raise
+
+
 def main():
     import tkinter
     from tkinter import messagebox
@@ -125,16 +138,9 @@ def main():
         messagebox.showinfo(TITLE, "O programa já está aberto.")
         return 0
     configure_logging(data_folder("LOCALAPPDATA") / "program.log")
-    logger = logging.getLogger(settings.LOGGER)
     # A window callback that fails would otherwise say so only on a console that is not there.
-    root.report_callback_exception = lambda kind, error, trace: logger.error(
-        "event=program outcome=failure reason=%s", kind.__name__, exc_info=(kind, error, trace)
-    )
-    try:
-        run(root)
-    except Exception:
-        logger.exception("event=program outcome=failure reason=crashed")
-        raise
+    root.report_callback_exception = lambda kind, error, trace: log_crash(error)
+    logged(run, root)
     return 0
 
 

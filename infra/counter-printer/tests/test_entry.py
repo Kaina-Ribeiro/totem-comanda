@@ -6,6 +6,8 @@ from pathlib import Path
 import comanda_impressao
 from api_client import ApiError, AuthRefused
 
+from .support import LogLines
+
 SECRET = "not-a-real-secret"
 
 
@@ -50,6 +52,19 @@ class CheckCredentialsTest(unittest.TestCase):
             with self.subTest(failure=failure.outcome):
                 self.failure = failure
                 self.assertEqual(self.check(), problem)
+
+
+class CrashTest(unittest.TestCase):
+    def test_a_crash_is_logged_by_type_and_place_never_by_its_message(self):
+        log = LogLines(self)
+
+        def broken(root):
+            raise ValueError("message that must stay out")
+
+        with self.assertRaises(ValueError):
+            comanda_impressao.logged(broken, None)
+        (line,) = log.lines
+        self.assertRegex(line, r"^event=program outcome=failure reason=ValueError at=broken:\d+$")
 
 
 class LoggingTest(unittest.TestCase):

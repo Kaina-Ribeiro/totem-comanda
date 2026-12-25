@@ -77,7 +77,8 @@ def follow(spool, printer, job, clock, sleep):
     deadline = clock() + JOB_TIMEOUT_SECONDS
     while (status := spool.state(printer, job)) is not None:
         if status & FAILED_JOB:
-            cancel(spool, printer, job, PrintError(JOB_ERROR, f"status={hex(status)}"), clock, sleep)
+            failure = PrintError(JOB_ERROR, f"status={hex(status)}")
+            cancel(spool, printer, job, failure, clock, sleep)
         if clock() >= deadline:
             cancel(spool, printer, job, PrintError(JOB_TIMEOUT), clock, sleep)
         sleep(QUEUE_POLL_SECONDS)
