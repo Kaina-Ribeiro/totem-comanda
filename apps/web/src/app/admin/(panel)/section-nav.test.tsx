@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SectionNav } from "./section-nav";
 
@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/admin" }));
 const link = (name: string) => screen.queryByRole("link", { name });
 
 describe("the back office menu: Ambientes (contract 2.6.0)", () => {
+  beforeEach(() => vi.stubEnv("CORE_UNSERVED", ""));
   afterEach(() => vi.unstubAllEnvs());
 
   it("has the entry when environments are served", async () => {

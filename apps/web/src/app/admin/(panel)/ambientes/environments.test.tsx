@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deleteEntity } from "../catalogue-actions";
@@ -15,6 +16,7 @@ vi.mock("@/lib/device/seal", () => ({
   unsealValue: () => ({ token: "t", expiresAt: Number.MAX_SAFE_INTEGER }),
 }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
+vi.mock("@/lib/admin/photos", () => ({ shrinkPhotos: vi.fn(async () => null) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -42,6 +44,7 @@ const form = (fields: Record<string, string>) => {
 
 beforeEach(() => {
   vi.stubEnv("DEVICE_COOKIE_SECRET", "test");
+  vi.stubEnv("CORE_UNSERVED", "");
   core.GET.mockResolvedValue(
     answer(200, [
       { id: "COZINHA", name: "Cozinha", paperColumns: 48, printTickets: false, isDefault: true },
@@ -64,6 +67,22 @@ describe("the Ambientes page (contract 2.6.0)", () => {
 
     expect(deleteButtonOf("Cozinha")).toBeNull();
     expect(deleteButtonOf("Bar")).not.toBeNull();
+  });
+
+  it("deletes the environment of the card after the owner confirms", async () => {
+    core.DELETE.mockResolvedValue(answer(204));
+    const user = userEvent.setup();
+    render(await EnvironmentList());
+
+    await user.click(deleteButtonOf("Bar")!);
+    await user.click(screen.getByRole("button", { name: "Sim, apagar" }));
+
+    await vi.waitFor(() =>
+      expect(core.DELETE).toHaveBeenCalledWith(
+        "/v2/admin/environments/{environmentId}",
+        expect.objectContaining({ params: { path: { environmentId: "BAR" } } }),
+      ),
+    );
   });
 
   it("is a 404 that asks for nothing when CORE_UNSERVED names environments", async () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { loadCatalogue } from "./catalogue";
 
@@ -14,6 +14,7 @@ vi.mock("./session", async (importOriginal) => ({
 const paths = () => get.mock.calls.map(([path]) => path);
 
 describe("loadCatalogue: environments (contract 2.6.0)", () => {
+  beforeEach(() => vi.stubEnv("CORE_UNSERVED", ""));
   afterEach(() => {
     vi.unstubAllEnvs();
     get.mockClear();

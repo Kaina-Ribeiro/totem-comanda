@@ -105,6 +105,14 @@ describe("item forms: the Ambientes card (contract 2.6.0)", () => {
     expect(form.getAll("environmentIds")).toEqual(["BAR"]);
   });
 
+  it("ticks both on an option in no category that lists the default and another one", () => {
+    const option = { ...drink, environmentIds: ["COZINHA", "BAR"] };
+
+    const form = posted(<ItemForm item={option} catalogue={catalogue({ groups: asOption })} />);
+
+    expect(form.getAll("environmentIds")).toEqual(["COZINHA", "BAR"]);
+  });
+
   it("names the check list and describes it with its hint", () => {
     posted(<NewItemForm catalogue={catalogue()} />);
 

@@ -101,6 +101,12 @@ describe("describeUses (a refused delete, COM-184)", () => {
     ).toEqual(["Categoria “Hambúrgueres”", "Oferta de troca “Turbine seu hambúrguer”"]);
   });
 
+  it("lists only the item that ticks the environment being deleted (contract 2.6.0)", () => {
+    expect(
+      describeUses([problem("MISSING_LINK", "ITEM", "1001", "environmentIds", "environment BAR does not exist")], nameOf),
+    ).toEqual(["Item “Hambúrguer clássico”"]);
+  });
+
   it("sends the owner to the menus page for a category on a menu", () => {
     expect(
       describeUses([problem("MISSING_LINK", "CATEGORY", "100", "menus[almoco].root[2]", "CATEGORY 100 does not exist")], nameOf),
