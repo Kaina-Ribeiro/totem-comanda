@@ -111,6 +111,7 @@ apps/web/                 the Next.js app: kiosk, kitchen, back office and the B
   mock/                   the stateful mock Core API (routes in mock/v2)
 deploy/cubeship/          Dockerfiles of the `web` and `mock` apps
 infra/kiosk/              kiosk board setup kit, with the optional print service (phase 4)
+infra/counter-printer/    Windows print program for the counter PC: prints each environment's order tickets
 ```
 
 The Core API's code is not in this repository yet; where it will live is Bruno's call.
