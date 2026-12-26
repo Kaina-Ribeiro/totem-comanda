@@ -155,3 +155,14 @@ no itodev. Do lado da Core (Bruno).
 ### Tech Debt: variável `CORE_API_V2_URL` sobrando no itodev
 
 O app `web` do itodev tem `CORE_API_V2_URL` apontando para o mock; o app não lê essa variável.
+
+### Bug: cancelar pedido de balcão fala em devolução pelo Mercado Pago
+
+Com o `cancel-order` ligado, a gaveta de um pedido de balcão oferece "Cancelar pedido" e o diálogo diz
+que a devolução é feita no painel do Mercado Pago, mas o balcão recebe fora dele (dinheiro, maquininha).
+Relacionado: COM-217. Não corrigido.
+
+### Tech Debt: relatório do admin diz "Pedidos pagos no totem"
+
+Quando a Core API criar pedidos de balcão, o relatório vai contá-los também. Relacionado: COM-217.
+Não corrigido.

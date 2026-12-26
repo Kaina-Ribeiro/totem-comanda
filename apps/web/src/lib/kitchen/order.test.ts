@@ -7,7 +7,7 @@ import {
   lineSummary,
   orderLabel,
   readyAt,
-  tableLabel,
+  originLabel,
   takeOutLabel,
   updatedAt,
 } from "./order";
@@ -164,17 +164,22 @@ describe("order times", () => {
   });
 });
 
-describe("table labels", () => {
-  it("names the table of a table order only", () => {
-    expect(tableLabel(order([]))).toBeNull();
-    expect(tableLabel({ ...order([]), tableNumber: "7" })).toBe("Mesa 7");
+describe("origin labels", () => {
+  // Placed by the cashier at the counter: paid, with no table and no basket.
+  const counter = (): KitchenOrder => ({ ...order([]), basketId: undefined });
+
+  it("names the table of a table order and the counter of a counter order", () => {
+    expect(originLabel(order([]))).toBeNull();
+    expect(originLabel({ ...order([]), tableNumber: "7", basketId: undefined })).toBe("Mesa 7");
+    expect(originLabel(counter())).toBe("Balcão");
   });
 
-  it("puts the table before the order number", () => {
+  it("puts the origin before the order number", () => {
     expect(orderLabel(order([]))).toBe("Pedido 42");
     expect(orderLabel({ ...order([]), tableNumber: "7", customerCheckNumber: "43" })).toBe(
       "Mesa 7, pedido 43",
     );
+    expect(orderLabel(counter())).toBe("Balcão, pedido 42");
   });
 });
 

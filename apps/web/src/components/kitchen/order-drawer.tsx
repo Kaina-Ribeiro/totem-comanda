@@ -10,7 +10,7 @@ import {
   type KitchenOrder,
   orderLabel,
   readyAt,
-  tableLabel,
+  originLabel,
   takeOutLabel,
 } from "@/lib/kitchen/order";
 
@@ -69,7 +69,7 @@ export function OrderDrawer({
 }) {
   const close = useRef<HTMLButtonElement>(null);
   const column = columnOf(order.status) ?? "PAID";
-  const table = tableLabel(order);
+  const origin = originLabel(order);
   const takeOut = takeOutLabel(order);
   const ready = column === "READY";
   const minutes = waitingMinutes(ready ? (readyAt(order) ?? order.placedAt) : order.placedAt, now);
@@ -112,7 +112,7 @@ export function OrderDrawer({
             <div className="flex items-center gap-[18px]">
               <span className="text-[100px] leading-[0.9] font-bold">{order.customerCheckNumber}</span>
               <span className="flex flex-col gap-2">
-                {table && <span className={`${chip} bg-ink text-on-dark`}>{table}</span>}
+                {origin && <span className={`${chip} bg-ink text-on-dark`}>{origin}</span>}
                 {takeOut && <span className={`${chip} bg-ink text-on-dark`}>{takeOut}</span>}
                 {STATUS_CHIP[column] && (
                   <span className={`${chip} ${STATUS_CHIP[column].className}`}>

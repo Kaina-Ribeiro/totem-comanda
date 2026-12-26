@@ -112,18 +112,23 @@ export const updatedAt = (order: KitchenOrder): string => order.history.at(-1)?.
 export const readyAt = (order: KitchenOrder): string | null =>
   order.status === "READY" ? (order.history.findLast((c) => c.status === "READY")?.at ?? null) : null;
 
-/** "Mesa 7" for an order a waiter sent to a table; null for a kiosk order. */
-export const tableLabel = (order: KitchenOrder): string | null =>
-  order.tableNumber ? `Mesa ${order.tableNumber}` : null;
+/** Placed by the cashier at the counter: the order has neither a table nor a basket. */
+export const isCounterOrder = (order: KitchenOrder): boolean => !order.tableNumber && !order.basketId;
+
+/** "Mesa 7" for a table order, "Balcão" for a counter order; null for a kiosk order. */
+export const originLabel = (order: KitchenOrder): string | null => {
+  if (order.tableNumber) return `Mesa ${order.tableNumber}`;
+  return isCounterOrder(order) ? "Balcão" : null;
+};
 
 /** "PARA LEVAR" for a take-out order (contract 2.3.0), so it gets packed; null otherwise. */
 export const takeOutLabel = (order: KitchenOrder): string | null =>
   order.orderType === "TAKE_OUT" ? "PARA LEVAR" : null;
 
-/** How the kitchen names an order: "Pedido 43", or "Mesa 7, pedido 43". */
+/** How the kitchen names an order: "Pedido 43", "Mesa 7, pedido 43" or "Balcão, pedido 43". */
 export function orderLabel(order: KitchenOrder): string {
-  const table = tableLabel(order);
-  return table
-    ? `${table}, pedido ${order.customerCheckNumber}`
+  const origin = originLabel(order);
+  return origin
+    ? `${origin}, pedido ${order.customerCheckNumber}`
     : `Pedido ${order.customerCheckNumber}`;
 }

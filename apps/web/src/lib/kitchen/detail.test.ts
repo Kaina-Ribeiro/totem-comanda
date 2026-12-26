@@ -103,3 +103,18 @@ describe("table orders", () => {
     });
   });
 });
+
+describe("counter orders", () => {
+  const paid = { status: "PAID", at: at("10:30"), by: "WAITER" } as const;
+  const counter = order({ basketId: undefined, history: [paid] });
+
+  it("says it was paid at the counter", () => {
+    expect(changeLabel(paid, undefined)).toBe("Pago no balcão");
+    expect(timesLine(counter)).toBe("Pago no balcão às 10:30");
+  });
+
+  it("keeps the usual label when a counter order steps back to Novos", () => {
+    const prep = { status: "PREPARING", at: at("10:33"), by: "KITCHEN" } as const;
+    expect(changeLabel({ ...paid, at: at("10:35") }, prep)).toBe("Voltou para Novos pelo garçom");
+  });
+});

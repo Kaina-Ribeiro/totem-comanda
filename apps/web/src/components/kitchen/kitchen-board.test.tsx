@@ -441,7 +441,16 @@ describe("KitchenBoard table orders (COM-180)", () => {
     orderItems: [{ id: "it-pastel-queijo", name: "Pastel de Queijo", quantity: 2 }],
   };
 
-  function renderBoard(initial: (typeof kiosk | typeof table)[]) {
+  // Placed by the cashier at the counter: PAID, with no table and no basket.
+  const counter = {
+    ...kiosk,
+    number: "20261110-0044",
+    customerCheckNumber: "44",
+    basketId: undefined,
+    history: [{ status: "PAID" as const, at: new Date().toISOString(), by: "WAITER" as const }],
+  };
+
+  function renderBoard(initial: (typeof kiosk | typeof table | typeof counter)[]) {
     render(<KitchenBoard initial={initial} initialCollected={[]} initialPace={null} />);
     act(() => FakeEventSource.last!.onopen?.());
   }
@@ -452,6 +461,17 @@ describe("KitchenBoard table orders (COM-180)", () => {
     const novos = screen.getByRole("region", { name: "Novos" });
     expect(novos.textContent).toContain("Mesa 7");
     expect(novos.textContent).toContain("2× Pastel de Queijo");
+  });
+
+  it("tells a counter order from a kiosk one", () => {
+    renderBoard([kiosk, counter]);
+    expect(screen.getByRole("button", { name: "Abrir balcão, pedido 44" }).closest("article")?.textContent).toContain(
+      "Balcão",
+    );
+    act(() => screen.getByRole("button", { name: "Abrir balcão, pedido 44" }).click());
+    expect(drawer().textContent).toContain("Balcão");
+    expect(drawer().textContent).toContain("Pago no balcão");
+    expect(drawer().textContent).not.toContain("Pago no totem");
   });
 
   it("starts a table order like a paid one", async () => {

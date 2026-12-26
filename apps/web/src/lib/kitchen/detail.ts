@@ -1,5 +1,5 @@
 import { columnOf, waitingMinutes, waitState } from "./board";
-import type { KitchenOrder, KitchenStatusChange as Change } from "./order";
+import { isCounterOrder, type KitchenOrder, type KitchenStatusChange as Change } from "./order";
 
 const time = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
@@ -42,15 +42,21 @@ const BY: Record<Change["by"], string> = {
   WAITER: " pelo garçom",
 };
 
-/** How an order started: paid at the kiosk, or sent to a table by a waiter. */
+/** How an order started: paid at the kiosk, or sent to a table by a waiter. A counter order is apart. */
 const FIRST: Partial<Record<Change["status"], string>> = {
   PAID: "Pago no totem",
   PLACED: "Lançado pelo garçom",
 };
 
+const COUNTER_START = "Pago no balcão";
+
 /** What one history entry says ("Pago no totem", "Voltou para Preparando"). */
 export function changeLabel(change: Change, previous: Change | undefined): string {
-  if (!previous) return FIRST[change.status] ?? FORWARD[change.status] ?? change.status;
+  if (!previous) {
+    // Only a counter order starts already paid by the staff: a table order starts PLACED.
+    if (change.status === "PAID" && change.by === "WAITER") return COUNTER_START;
+    return FIRST[change.status] ?? FORWARD[change.status] ?? change.status;
+  }
   const back = (RANK[change.status] ?? 99) < (RANK[previous.status] ?? -1);
   const label = (back ? BACK[change.status] : FORWARD[change.status]) ?? change.status;
   return label + BY[change.by];
@@ -85,11 +91,13 @@ export function historyRows(order: KitchenOrder, now: number): HistoryRow[] {
 }
 
 /**
- * The line under the number: "Pago no totem às 10:30 · começou às 10:33", or
- * "Lançado pelo garçom às 10:30" for a table order (paid later, at the check).
+ * The line under the number: "Pago no totem às 10:30 · começou às 10:33", "Lançado
+ * pelo garçom às 10:30" for a table order (paid later, at the check), or "Pago no
+ * balcão às 10:30" for a counter order.
  */
 export function timesLine(order: KitchenOrder): string {
-  const start = order.tableNumber ? "Lançado pelo garçom" : "Pago no totem";
+  const paidStart = isCounterOrder(order) ? COUNTER_START : FIRST.PAID;
+  const start = order.tableNumber ? FIRST.PLACED : paidStart;
   const parts = [`${start} às ${clockTime(order.placedAt)}`];
   const last = (status: Change["status"]) => order.history.findLast((c) => c.status === status);
   const started = last("PREPARING");

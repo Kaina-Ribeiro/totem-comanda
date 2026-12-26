@@ -21,6 +21,8 @@ A table order (`PLACED`, COM-180) sits in Novos with the paid ones: a status rea
 through `columnOf()` (`src/lib/kitchen/board.ts`), never by comparing to `"PAID"`, and an unknown status
 leaves the board. Its card has a "Mesa 7" strip under the band (`bg-chip`, 28 px), its drawer a "Mesa 7"
 chip, its history "Lançado pelo garçom", and it has no "Cancelar pedido".
+A counter order (`PAID` by `WAITER`, placed by the cashier: no `tableNumber` and no `basketId`, see
+`isCounterOrder()`) shows "Balcão" in the same strip and chip, and "Pago no balcão" in its history.
 "Indisponível" on an order line (instead of "Acabou") comes from the active menu: `listUnavailable()`
 (`src/lib/kitchen/core.ts`) reads `GET /v2/menus/active` with the kitchen's token when the board opens
 and with every slow reload (60 s live, 10 s polling), and `mergeUnavailable()` keeps a mark this tablet

@@ -20,6 +20,7 @@ const order = (id: string, status: string, placedAt: string) =>
     status,
     placedAt,
     orderType: "DINEIN",
+    basketId: "B-1",
     history: [],
     orderItems: [],
   }) as never;
